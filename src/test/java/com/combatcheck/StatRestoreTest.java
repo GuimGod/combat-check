@@ -124,7 +124,8 @@ public class StatRestoreTest
 			{1, 7576}, // the Jewelled Crabs
 			{5, 9416}, {5, 377}, // Phosani's Nightmare
 			{100, 7584}, // the Ice demon: "the standard rate of 1 per 100 ticks"
-			{100, GRAARDOR}, {100, 8340}, {100, 11278}, {100, 319}, // Graardor, Xarpus, Nex, the Corporeal Beast
+			{20, 319}, // the Corporeal Beast (Corporeal Beast/Strategies: "once every 20 ticks (12 seconds)")
+			{100, GRAARDOR}, {100, 8340}, {100, 11278}, // Graardor, Xarpus, Nex
 		};
 		for (int[] r : rates)
 		{
@@ -164,5 +165,25 @@ public class StatRestoreTest
 		// the Kalphite Queen keeps them (Kalphite Queen: "when the defence is lowered on KQ's first form it stays lowered
 		// on the second form")
 		assertFalse(DefenceDrains.resets(963, 965));
+	}
+
+	/**
+	 * The Corporeal Beast wins a level back every 20 ticks, the player in the room or not (Corporeal Beast/Strategies,
+	 * Stat regeneration): three Elder mauls take its Defence from 310 to 86, and 600 ticks after the first one (a solo
+	 * kill's trips to the pool) 30 levels have come back; the stats no special attack lowered stay full.
+	 */
+	@Test
+	public void theCorporealBeastWinsALevelBackEveryTwentyTicks()
+	{
+		DefenceDrains d = new DefenceDrains();
+		d.add(SpecialWeapon.ELDER_MAUL, 20, false, 0);
+		d.add(SpecialWeapon.ELDER_MAUL, 25, false, 4);
+		d.add(SpecialWeapon.ELDER_MAUL, 30, false, 8);
+		DefenceDrains.Levels full = levels(320, 320, 310, 350, 150, 150);
+		int corp = DefenceDrains.CORPOREAL_BEAST;
+		assertEquals(86, d.apply(full, false, 0, corp, 0).defence);
+		assertEquals(116, d.apply(full, false, 0, corp, 592).defence);
+		assertEquals(320, d.apply(full, false, 0, corp, 592).attack);
+		assertEquals(350, d.apply(full, false, 0, corp, 592).magic);
 	}
 }

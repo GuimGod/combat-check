@@ -86,4 +86,52 @@ public class DrainTrackerTest
 		// with no estimate in the Defence, nothing is marked whatever the option
 		assertTrue(!CombatCheckPlugin.marksEstimate(false, true));
 	}
+
+	/**
+	 * The Corporeal Beast left alive to restore the special attack (a solo kill draining its stats over trips to a pool:
+	 * before this, the Defence above it was full again each time the player came back): the one seen again at its
+	 * index takes over what was counted, and its stats go on coming back from the last special attack. Back after three
+	 * minutes, or a monster of another kind at that index, it starts again.
+	 */
+	@Test
+	public void theCorporealBeastKeepsItsDrainsWhileThePlayerIsAway()
+	{
+		DrainTracker t = new DrainTracker();
+		Object corp = new Object();
+		int corpId = DefenceDrains.CORPOREAL_BEAST;
+		t.add(22837, corp, SpecialWeapon.ELDER_MAUL, 20, false, 1000);
+		t.add(22837, corp, SpecialWeapon.ELDER_MAUL, 25, false, 1004);
+		// 310 after two Elder mauls: 202, then 132
+		assertEquals(132, t.of(22837, corp).apply(310, 100, 0, false, 0).defence);
+		t.park(22837, corp, corpId, 1010);
+		assertTrue(t.of(22837, corp) == null);
+		// back 35 ticks later: the new one is the same Corporeal Beast, with both drains and the last one's tick
+		Object back = new Object();
+		assertTrue(t.resume(22837, back, corpId, 1045, DefenceDrains.KEPT_OUT_OF_SIGHT_TICKS));
+		assertEquals(2, t.counted(22837, back));
+		assertEquals(132, t.of(22837, back).apply(310, 100, 0, false, 0).defence);
+		assertEquals(41, t.ticksSince(22837, back, 1045));
+		// a third Elder maul on the one come back: 86
+		t.add(22837, back, SpecialWeapon.ELDER_MAUL, 30, false, 1050);
+		assertEquals(86, t.of(22837, back).apply(310, 100, 0, false, 0).defence);
+
+		// away longer than three minutes: a fresh one
+		t.park(22837, back, corpId, 1060);
+		assertTrue(!t.resume(22837, new Object(), corpId, 1060 + DefenceDrains.KEPT_OUT_OF_SIGHT_TICKS + 1,
+			DefenceDrains.KEPT_OUT_OF_SIGHT_TICKS));
+
+		// another monster at the index: nothing carried over, and the kept drains are gone
+		Object corp2 = new Object();
+		t.add(7, corp2, SpecialWeapon.ELDER_MAUL, 20, false, 2000);
+		t.park(7, corp2, corpId, 2010);
+		Object other = new Object();
+		assertTrue(!t.resume(7, other, 2215, 2020, DefenceDrains.KEPT_OUT_OF_SIGHT_TICKS));
+		assertTrue(t.of(7, other) == null);
+		assertTrue(!t.resume(7, new Object(), corpId, 2030, DefenceDrains.KEPT_OUT_OF_SIGHT_TICKS));
+
+		// a monster that was never parked: nothing to take over
+		assertTrue(!t.resume(9, new Object(), corpId, 3000, DefenceDrains.KEPT_OUT_OF_SIGHT_TICKS));
+		assertTrue(DefenceDrains.keptOutOfSight(corpId));
+		assertTrue(!DefenceDrains.keptOutOfSight(2215));
+	}
 }

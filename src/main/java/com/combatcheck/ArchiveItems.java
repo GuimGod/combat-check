@@ -26,8 +26,10 @@ import net.runelite.client.game.ItemEquipmentStats;
  * <li>Zeal, the prayer that replaces Piety: 25% Attack, 28% Strength ({@link #ZEAL_ATTACK}).</li>
  * <li>The Ascension crossbows fire the Ascension bolts only, and the bolts' effect goes off half as often
  * ({@link #ascensionCrossbows}).</li>
- * <li>Zorya's tome: a powered staff of 3 ticks, +15% magic damage, held for its special attack. Its max hit by the Magic
- * level is not published (only "a base max hit of 18"): it gets no figure ({@link #isTome}).</li>
+ * <li>Zorya's tome: a powered staff of 3 ticks and two hands, held for its special attack. Its max hit before magic damage
+ * is a third of the Magic level, rounded down, less 10, at least 1 (OSRS Wiki, Zorya's tome, read 2026-12-06; the
+ * calculator's getPlayerMaxMagicHit, 3da927f: "Math.max(1, Math.trunc(magicLevel / 3) - 10)"), 18 at its 85 Magic; its
+ * +15% magic damage is in its bonuses ({@link SetCalc#staffBase}).</li>
  * </ul>
  */
 final class ArchiveItems
@@ -195,18 +197,17 @@ final class ArchiveItems
 
 	/**
 	 * A weapon of these that gets no figure anywhere (not the weapon notice, the bank line, the attack style, the pieces'
-	 * or the prayer's gain): the Obligator without charges (the OSRS Wiki does not say whether it attacks) and Zorya's
-	 * tome ({@link #isTome}).
+	 * or the prayer's gain): the Obligator without charges (the OSRS Wiki does not say whether it attacks). Zorya's tome
+	 * uncharged casts nothing ({@link Weapons#cannotAttackUncharged}); charged, it has its figure ({@link #isTome}).
 	 */
 	static boolean noFigure(String lowerName)
 	{
-		return lowerName.equals("obligator (uncharged)") || isTome(lowerName);
+		return lowerName.equals("obligator (uncharged)");
 	}
 
 	/**
-	 * Zorya's tome, charged or not. Its max hit by the Magic level is not published: the wiki and the Rewards Poll Blog
-	 * say only "a base max hit of 18, putting it below the Eye of Ayak" (the Eye's page gives its formula, the tome's
-	 * none), so it gets no figure ({@link SetCalc#plain}).
+	 * Zorya's tome, charged or not: its max hit is its own by the Magic level ({@link SetCalc#staffBase}), and uncharged
+	 * it does not attack ({@link Weapons#cannotAttackUncharged}).
 	 */
 	static boolean isTome(String lowerName)
 	{

@@ -651,6 +651,25 @@ final class DefenceDrains
 
 	private static final int[] THE_NIGHTMARE = {378, 9425, 9426, 9427, 9428, 9429, 9430, 9431, 9432, 9433, 9460};
 
+	/** The Corporeal Beast. */
+	static final int CORPOREAL_BEAST = 319;
+	/**
+	 * How long a Corporeal Beast out of the scene keeps its drains: three minutes from the player going (OSRS Wiki,
+	 * Corporeal Beast/Strategies: "It will fully heal after three minutes if no one has attacked it"). The player who
+	 * goes to restore his special attack and comes back finds it as it was, its stats won back at its own rate
+	 * ({@link #recovered}, "regardless of if there are players in the room"), its Defence not full again (Stat
+	 * draining: the special attacks spread over trips to a restoration pool, "teleport back repeatedly"). Not seen from
+	 * outside: one killed by someone else while the player is away (it comes back in 50 ticks, at its index, healed in
+	 * full as an unfought one is too); the kill this is for is in an empty room.
+	 */
+	static final int KEPT_OUT_OF_SIGHT_TICKS = 300;
+
+	/** True for a monster whose drains are kept while it is out of the scene ({@link #KEPT_OUT_OF_SIGHT_TICKS}). */
+	static boolean keptOutOfSight(int npcId)
+	{
+		return npcId == CORPOREAL_BEAST;
+	}
+
 	/** The standard time a monster takes to win back one level of each lowered stat, in ticks. */
 	static final int STANDARD_RESTORE_TICKS = 100;
 	/**
@@ -659,7 +678,10 @@ final class DefenceDrains
 	 * ticks"): Tekton 15, Vasa Nistirio 10, Vespula 10, the Vespine soldier flying 16 (walking, not said: the standard),
 	 * the Glowing crystal 9, the Skeletal Mystics 25, the Lizardman shamans of the Chambers 20, the Guardians of the
 	 * Chambers 8, the Abyssal portal 45, the Lux grubs 10000, the Jewelled Crabs 1; Phosani's Nightmare 5 (Phosani's
-	 * Nightmare/Strategies: "she recovers drained levels every 3 seconds (5 ticks) instead of every minute").
+	 * Nightmare/Strategies: "she recovers drained levels every 3 seconds (5 ticks) instead of every minute"); the
+	 * Corporeal Beast 20 (Corporeal Beast/Strategies, Stat regeneration, read 2026-12-09: "regenerates each drained stat
+	 * once every 20 ticks (12 seconds), regardless of if there are players in the room"; the Mod Ash post the page cites
+	 * reads "5 [in all stats] by default ... every 4.5 secs", taken here as the page's own text says).
 	 */
 	private static final int[][] RESTORE_TICKS = {
 		{15, 7540, 7541, 7542, 7543, 7544, 7545},
@@ -673,6 +695,7 @@ final class DefenceDrains
 		{45, 7533},
 		{10000, 7534, 7535, 7536, 7537},
 		{1, 7576, 7577, 7578, 7579},
+		{20, CORPOREAL_BEAST},
 		{5, 377, 9423, 9416, 9417, 9418, 9419, 9420, 9421, 9422, 9424, 11153, 11154, 11155},
 	};
 

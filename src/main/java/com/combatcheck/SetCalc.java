@@ -695,8 +695,7 @@ final class SetCalc
 		}
 		if (ArchiveItems.noFigure(n))
 		{
-			// the Obligator without charges: the OSRS Wiki does not say whether it attacks. Zorya's tome: its max hit by the
-			// Magic level is not published (ArchiveItems.isTome). No figure for either
+			// the Obligator without charges: the OSRS Wiki does not say whether it attacks. No figure
 			return false;
 		}
 		if (n.startsWith("dual macuahuitl") && l.bloodMoonSet)
@@ -734,7 +733,7 @@ final class SetCalc
 		if (cls == null || l.speed <= 0 || Weapons.cannotAttackUncharged(l.weaponName)
 			|| ArchiveItems.noFigure(l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT)))
 		{
-			// no figure, not even a lenient one: the Obligator uncharged, Zorya's tome (ArchiveItems.noFigure)
+			// no figure, not even a lenient one: the Obligator uncharged (ArchiveItems.noFigure)
 			return -1;
 		}
 		String immune = t.immune == null ? "" : t.immune;
@@ -2348,6 +2347,12 @@ final class SetCalc
 		if (lowerName.contains("eye of ayak"))
 		{
 			return Math.max(1, magicLevel / 3 - 6);
+		}
+		if (ArchiveItems.isTome(lowerName))
+		{
+			// Zorya's tome: a third of the Magic level less 10 (OSRS Wiki, Zorya's tome; the calculator's), its +15% magic
+			// damage in its bonuses
+			return Math.max(1, magicLevel / 3 - 10);
 		}
 		if (lowerName.contains("warped sceptre"))
 		{

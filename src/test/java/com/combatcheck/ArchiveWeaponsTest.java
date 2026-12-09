@@ -523,20 +523,15 @@ public class ArchiveWeaponsTest
 	}
 
 	/**
-	 * Zorya's tome: no figure anywhere, the lenient one included (its max hit by the Magic level is not published), none uncharged (it needs its charges to
-	 * cast), and it is held for its special attack. The Obligator uncharged: no figure (whether it attacks is not known).
+	 * Zorya's tome uncharged: no figure (it needs its charges to cast), and it is held for its special attack. The
+	 * Obligator uncharged: no figure anywhere, the lenient one included (whether it attacks is not known).
 	 */
 	@Test
-	public void theTomeAndTheUnchargedObligatorGetNoFigure() throws IOException
+	public void theUnchargedTomeAndObligatorGetNoFigure() throws IOException
 	{
 		StyleData data = new StyleData();
-		SetCalc.Loadout tome = new SetCalc.Loadout();
-		tome.weaponName = "Zorya's tome";
-		tome.category = data.category(ArchiveItems.ZORYAS_TOME);
-		tome.speed = 3;
-		tome.magic = 45;
-		tome.magicDamage = 15;
-		tome.twoHanded = true;
+		SetCalc.Loadout tome = tome(data, "Zorya's tome (uncharged)");
+		tome.category = data.category(ArchiveItems.ZORYAS_TOME_UNCHARGED);
 		assertEquals(StyleCalc.MAGIC, SetCalc.combatClass(tome));
 		assertFalse(SetCalc.plain(tome));
 		assertTrue(Weapons.cannotAttackUncharged("Zorya's tome (uncharged)"));
@@ -557,6 +552,64 @@ public class ArchiveWeaponsTest
 		assertTrue(SetCalc.plain(obligator(data)));
 		assertFalse(SetEffects.isSpecialAttackWeapon("Obligator"));
 	}
+
+	/**
+	 * A magic set for the Deranged archaeologist with Zorya's tome: Ancestral hat, robe top and bottom, Imbued ancient max cape, Occult necklace,
+	 * Confliction gauntlets, Avernic treads (max), Magus ring, Rada's blessing 4; the calculator's data of 2026-11-18
+	 * (3da927f): magic attack 187, magic damage 42%. Two-handed: the Confliction gauntlets do nothing with it.
+	 */
+	private static SetCalc.Loadout tome(StyleData data, String name)
+	{
+		SetCalc.Loadout l = new SetCalc.Loadout();
+		l.weaponName = name;
+		l.category = data.category(ArchiveItems.ZORYAS_TOME);
+		l.speed = 3;
+		l.magic = 187;
+		l.magicDamage = 42;
+		l.twoHanded = true;
+		l.conflictionGauntlets = true;
+		return l;
+	}
+
+	/**
+	 * Zorya's tome's max hit: a third of the Magic level, rounded down, less 10, at least 1 (OSRS Wiki, Zorya's tome, read
+	 * 2026-12-06; the calculator's getPlayerMaxMagicHit at 3da927f: "Math.max(1, Math.trunc(magicLevel / 3) - 10)"), its
+	 * 15% magic damage in its bonuses. Against the calculator of 2026-11-18 with that set on the Deranged archaeologist
+	 * (7806), Augury, 99 Magic: max hit 39 and 6.19564 damage a tick with a saturated heart (112), 37 with 9 boosted
+	 * (108), 33 unboosted; its 3 ticks, every figure within 0.1%.
+	 */
+	@Test
+	public void theTomesMaxHitIsTheCalculators() throws IOException
+	{
+		assertEquals("85 Magic, the wiki's base max hit of 18", 18, SetCalc.staffBase("zorya's tome", 85));
+		assertEquals(23, SetCalc.staffBase("zorya's tome", 99));
+		assertEquals(27, SetCalc.staffBase("zorya's tome", 112));
+		assertEquals(1, SetCalc.staffBase("zorya's tome", 33));
+		assertEquals("at least 1", 1, SetCalc.staffBase("zorya's tome", 30));
+		assertEquals("at least 1", 1, SetCalc.staffBase("zorya's tome", 1));
+
+		StyleData data = new StyleData();
+		SetCalc.Loadout tome = tome(data, "Zorya's tome");
+		assertEquals(StyleCalc.MAGIC, SetCalc.combatClass(tome));
+		assertTrue(SetCalc.plain(tome));
+		SetCalc.Target deranged = data.monster(7806).target();
+		// boosted Magic level, the calculator's max hit and damage per tick
+		double[][] calculator = {{112, 39, 6.19564}, {108, 37, 5.86858}, {99, 33, 5.21150}};
+		for (double[] k : calculator)
+		{
+			SetCalc.Player p = new SetCalc.Player();
+			p.magic = (int) k[0];
+			p.prayerMagic = 125;
+			p.prayerMagicDamage = 4;
+			SetCalc.Attack a = SetCalc.attack(tome, p, deranged);
+			assertNotNull(a);
+			assertEquals("max hit at " + k[0], (int) k[1], a.damage.length - 1);
+			assertEquals(3, a.speed, 0);
+			double got = SetCalc.perTick(tome, p, deranged, false);
+			assertTrue("at " + k[0] + ": " + got + ", calculator " + k[2], Math.abs(got - k[2]) <= 0.001 * k[2]);
+		}
+	}
+
 
 	/**
 	 * The Thrust reaches the monsters on the tile of the one fought nearest the player and on the two tiles behind it, two

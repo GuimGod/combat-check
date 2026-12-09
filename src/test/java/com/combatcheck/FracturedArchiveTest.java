@@ -162,10 +162,12 @@ public class FracturedArchiveTest
 	@Test
 	public void theFiguresAreTheCalculators() throws IOException
 	{
-		// 99 since 2026-11-19: the Ascension crossbows with diamond and onyx ascension bolts (e) on Xarth and Ocellus
-		assertEquals(99, SetCalcTest.figuresOf(ARCHIVE).size());
+		// 99 since 2026-11-19: the Ascension crossbows with diamond and onyx ascension bolts (e) on Xarth and Ocellus;
+		// 110 since 2026-12-06: Zorya's tome on each boss, with its own max hit (ArchiveWeaponsTest)
+		assertEquals(110, SetCalcTest.figuresOf(ARCHIVE).size());
 		Map<String, SetCalcTest.Case> inFlight = on(16659);
 		first(inFlight, "tbow", "blowpipe");
+		first(inFlight, "shadow", "zoryas-tome");
 		first(inFlight, "harmonised-fire-surge", "harmonised-earth-surge");
 		first(inFlight, "noxious-halberd", "scythe");
 		assertEquals(0, inFlight.get("scythe").got, 0);

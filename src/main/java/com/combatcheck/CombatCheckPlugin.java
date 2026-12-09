@@ -950,8 +950,17 @@ public class CombatCheckPlugin extends Plugin
 			// as a dead one, so it is forgotten after the same short time
 			targetNpc = null;
 		}
-		// whatever lowered its Defence is gone with it: a monster seen again is a new one to the game's index
-		drains.forget(event.getNpc().getIndex(), event.getNpc());
+		// whatever lowered its Defence is gone with it: a monster seen again is a new one to the game's index; but the
+		// Corporeal Beast the player leaves alive keeps its drains for when he comes back (DefenceDrains.keptOutOfSight)
+		NPC gone = event.getNpc();
+		if (DefenceDrains.keptOutOfSight(gone.getId()) && !gone.isDead() && gone.getHealthRatio() != 0)
+		{
+			drains.park(gone.getIndex(), gone, gone.getId(), client.getTickCount());
+		}
+		else
+		{
+			drains.forget(gone.getIndex(), gone);
+		}
 		hydra.forget(event.getNpc());
 		bork.forget(event.getNpc());
 		ezekiel.forget(event.getNpc());
@@ -969,6 +978,7 @@ public class CombatCheckPlugin extends Plugin
 	public void onNpcSpawned(net.runelite.api.events.NpcSpawned event)
 	{
 		NPC npc = event.getNpc();
+		drains.resume(npc.getIndex(), npc, npc.getId(), client.getTickCount(), DefenceDrains.KEPT_OUT_OF_SIGHT_TICKS);
 		hydra.form(npc, npc.getId(), client.getTickCount());
 		borkArmour.bork(npc.getId());
 		countWaitingSpecs(npc);
@@ -1544,6 +1554,7 @@ public class CombatCheckPlugin extends Plugin
 	public void onNpcChanged(NpcChanged event)
 	{
 		NPC npc = event.getNpc();
+		drains.resume(npc.getIndex(), npc, npc.getId(), client.getTickCount(), DefenceDrains.KEPT_OUT_OF_SIGHT_TICKS);
 		hydra.form(npc, npc.getId(), client.getTickCount());
 		StyleData d = data;
 		if (d == null || event.getOld() == null)
