@@ -16,7 +16,8 @@ import net.runelite.client.plugins.specialcounter.SpecialWeapon;
  * monster loaded.
  *
  * <p>The game gives an index to another monster once one goes away, and the message does not say which monster it was:
- * a message waits {@link #WAIT_TICKS} ticks at most, and only the first monster to come in at its index takes it.
+ * a message waits {@link #WAIT_TICKS} ticks at most, and only the first monster to come in at its index takes it. On a
+ * monster whose drains are kept while it is out of the scene (the Corporeal Beast) it waits as long as they do.
  */
 final class WaitingSpecs
 {
@@ -32,9 +33,12 @@ final class WaitingSpecs
 		/** The tick its message came. */
 		final int received;
 		final int playerId;
+		/** How many ticks it waits. */
+		final int wait;
 
-		Spec(int npcIndex, SpecialWeapon weapon, int hit, int received, int playerId)
+		Spec(int npcIndex, SpecialWeapon weapon, int hit, int received, int playerId, int wait)
 		{
+			this.wait = wait;
 			this.npcIndex = npcIndex;
 			this.weapon = weapon;
 			this.hit = hit;
@@ -48,12 +52,18 @@ final class WaitingSpecs
 	/** A party message on the monster at {@code npcIndex}, which is not in the scene, on tick {@code tick}. */
 	void add(int npcIndex, SpecialWeapon weapon, int hit, int tick, int playerId)
 	{
-		waiting.add(new Spec(npcIndex, weapon, hit, tick, playerId));
+		add(npcIndex, weapon, hit, tick, playerId, WAIT_TICKS);
+	}
+
+	/** The same, waiting {@code wait} ticks at most. */
+	void add(int npcIndex, SpecialWeapon weapon, int hit, int tick, int playerId, int wait)
+	{
+		waiting.add(new Spec(npcIndex, weapon, hit, tick, playerId, wait));
 	}
 
 	/**
 	 * A monster came into the scene at {@code npcIndex} on tick {@code now}: the messages that waited for that index, in the
-	 * order they came, the ones older than {@link #WAIT_TICKS} left out. None waits for that index any more.
+	 * order they came, the ones that waited too long left out. None waits for that index any more.
 	 */
 	List<Spec> arrived(int npcIndex, int now)
 	{
@@ -66,7 +76,7 @@ final class WaitingSpecs
 				continue;
 			}
 			i.remove();
-			if (now - s.received <= WAIT_TICKS && now >= s.received)
+			if (now - s.received <= s.wait && now >= s.received)
 			{
 				out.add(s);
 			}
@@ -74,10 +84,10 @@ final class WaitingSpecs
 		return out;
 	}
 
-	/** Drops the messages older than {@link #WAIT_TICKS} on tick {@code now}. */
+	/** Drops the messages that waited too long on tick {@code now}. */
 	void expire(int now)
 	{
-		waiting.removeIf(s -> now - s.received > WAIT_TICKS || now < s.received);
+		waiting.removeIf(s -> now - s.received > s.wait || now < s.received);
 	}
 
 	/** True when no message waits. */

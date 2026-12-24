@@ -72,6 +72,8 @@ final class SetCalc
 		int mask;
 		/** Salve amulet worn: one of the {@code SetEffects.SALVE} kinds, or 0. */
 		int salve;
+		/** Amulet of avarice worn: a fifth more accuracy and damage against the revenants. */
+		boolean avarice;
 		/** Crystal armour worn, weighted as the game does (helm 1, legs 2, body 3): counts with a crystal bow. */
 		int crystal;
 		/** The whole Void set worn, for melee, for ranged and for magic: 0 none, 1 Void, 2 Elite Void. */
@@ -132,6 +134,8 @@ final class SetCalc
 		int strength;
 		int ranged;
 		int magic;
+		/** The Magic level without a boost, for the chance to freeze ({@link Target#freezeThreshold}); 0 for the boosted one. */
+		int magicUnboosted;
 		int prayerAttack = 100;
 		int prayerStrength = 100;
 		int prayerRanged = 100;
@@ -174,6 +178,8 @@ final class SetCalc
 		int standard;
 		int heavy;
 		int size = 1;
+		/** How many of the three tiles of the Obligator's Thrust it stands on ({@link ArchiveItems#thrustTiles}); 0 for its size. */
+		int thrustTiles;
 		/** The higher of the monster's Magic level and magic attack bonus: what the Twisted bow scales with. */
 		int tbowMagic;
 		/** Taken off every melee and ranged hit that lands (negative adds to it). */
@@ -241,6 +247,13 @@ final class SetCalc
 		 */
 		boolean leastHalfMax;
 		boolean demonbaneKills;
+		/**
+		 * The magic attack bonus at which a freeze always lands on it, whatever its defence ({@link SetCalc#freezeThreshold});
+		 * 0 for a monster a freeze rolls against as any spell.
+		 */
+		int freezeThreshold;
+		/** The Corpse of Xarth, which a water spell holds as a freeze does. */
+		boolean waterFreezes;
 		/** Its magic defence is rolled with its Defence level, not its Magic level (the Ice demon, Verzik Vitur). */
 		boolean magicDefenceFromDefence;
 		/** How much of a demonbane weapon's bonus a demon takes, in percent. */
@@ -504,14 +517,20 @@ final class SetCalc
 	}
 
 	/**
-	 * What the Slayer helmet or the Salve amulet does for a combat class, as numerator, denominator and the
-	 * percentage the amulet adds to magic (the helmet multiplies magic; the amulet adds to it). The OSRS Wiki
-	 * calculator's rules: the amulet first, against the undead; otherwise the helmet, on a task.
+	 * What the Slayer helmet, the Salve amulet or the Amulet of avarice does for a combat class, as numerator, denominator and
+	 * the percentage the amulet adds to magic (the helmet multiplies magic; the amulets add to it). The OSRS Wiki
+	 * calculator's rules: the Amulet of avarice first, against the revenants (24/20, "do not stack with the Slayer helmet
+	 * (i)": OSRS Wiki, Amulet of avarice; the 15% more of the Forinthry surge is not counted); then the Salve amulet, against
+	 * the undead; otherwise the helmet, on a task.
 	 */
 	static int[] headOrNeck(Loadout l, Target t, String combatClass)
 	{
 		boolean melee = StyleCalc.MELEE.equals(combatClass);
 		boolean magic = StyleCalc.MAGIC.equals(combatClass);
+		if (l.avarice && t.name != null && t.name.startsWith("Revenant"))
+		{
+			return magic ? new int[]{1, 1, 20} : new int[]{6, 5, 0};
+		}
 		if (t.undead && l.salve != 0)
 		{
 			boolean enchanted = l.salve == SetEffects.SALVE_E || l.salve == SetEffects.SALVE_EI;
@@ -617,6 +636,7 @@ final class SetCalc
 		q.strength = p.strength;
 		q.ranged = p.ranged;
 		q.magic = p.magic;
+		q.magicUnboosted = p.magicUnboosted;
 		q.prayerAttack = p.prayerAttack;
 		q.prayerStrength = p.prayerStrength;
 		q.prayerRanged = p.prayerRanged;
@@ -1617,10 +1637,13 @@ final class SetCalc
 		return best < 0 ? -1 : best;
 	}
 
-	/** A hit's scaling with the Obligator's Thrust's 20% or 40% more on a large monster first, rounded down. */
+	/**
+	 * A hit's scaling with the Obligator's Thrust's 20% or 40% more on a large monster first, rounded down: by the tiles of
+	 * it in the Thrust's reach where they are fewer than its size ({@link Target#thrustTiles}).
+	 */
 	static Scale obligatorSized(Scale scale, Target t)
 	{
-		int[] size = ArchiveItems.obligatorSize(t.size);
+		int[] size = ArchiveItems.obligatorSize(t.thrustTiles > 0 ? Math.min(t.size, t.thrustTiles) : t.size);
 		return size[0] == size[1] ? scale : scale.first(size[0], size[1]);
 	}
 
@@ -2066,11 +2089,60 @@ final class SetCalc
 			average = high < low ? 0 : sum / (high - low + 1);
 		}
 		double chance = t.wardenP2 || t.everyAttackLands ? 1 : withDefenceless(t, magicChance(l, roll, defenceRoll));
+		if (t.freezeThreshold > 0 && (iceSpell(l.spell) || t.waterFreezes && "water".equals(element)))
+		{
+			chance = freezeChance(roll, p.magicUnboosted > 0 ? p.magicUnboosted : p.magic, t.freezeThreshold);
+		}
 		// the damage as chances, while ticksToKill listens: the Sanguinesti staff's 8 more in one hit of five included
 		double[] chances = !listening() || ahrims || twinflame || limit > 0 ? null
 			: sanguinesti ? withChanceOf(chance, sanguinestiDamage(low, high, noArmour, perHit))
 			: withChanceOf(chance, landedDamage(low, high, noArmour, perHit));
 		return better(-1, chance * average / speed, chances, speed);
+	}
+
+	/**
+	 * The magic attack bonus at which a freeze always lands on this monster, 0 for the others (the calculator's
+	 * FREEZE_THRESHOLD_NPCS, 69eb3b4 of 2026-11-23): 140 on the Nylocas Matomenos of the Maiden, in Entry, normal and Hard
+	 * Mode, and on the Fremennik warband; 75 on the Corpse of Xarth.
+	 */
+	static int freezeThreshold(int npcId)
+	{
+		switch (npcId)
+		{
+			case 10820:
+			case 8366:
+			case 10828:
+			case 12814:
+			case 12815:
+			case 12816:
+				return 140;
+			case XARTH_CORPSE:
+				return 75;
+			default:
+				return 0;
+		}
+	}
+
+	/** Ice Rush, Burst, Blitz and Barrage by their autocast number: the last of each four of the Ancient Magicks. */
+	static boolean iceSpell(int spell)
+	{
+		return spell >= 31 && spell <= 46 && (spell - 31) % 4 == 3;
+	}
+
+	/** The Corpse of Xarth, dry: the row the calculator's rule is for (doused it is another id, held already). */
+	static final int XARTH_CORPSE = 16687;
+
+	/**
+	 * The chance an ice spell (or a water spell on the Corpse of Xarth) lands on a monster with a threshold: its defence does
+	 * not count, only the attack roll, from none at (Magic + 9) x 64 to always at (Magic + 9) x (threshold + 64), with the
+	 * Magic level without a boost (the calculator's getHitChance; OSRS Wiki, Nylocas Matomenos and Corpse (Xarth): "a magic
+	 * accuracy roll of (Base Magic level + 9) x (75 + 64) or higher").
+	 */
+	static double freezeChance(long roll, int magicUnboosted, int threshold)
+	{
+		long least = (magicUnboosted + 9) * 64L;
+		long most = (magicUnboosted + 9) * (threshold + 64L);
+		return Math.max(0, Math.min(1, (roll - least + 1) / (double) (most - least)));
 	}
 
 	/**

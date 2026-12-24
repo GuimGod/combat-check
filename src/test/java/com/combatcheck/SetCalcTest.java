@@ -39,6 +39,8 @@ public class SetCalcTest
 	{
 		String set;
 		int npc;
+		/** The line's columns. */
+		String[] columns;
 		double expected;
 		double got;
 		/** In the files of the raids: the monster's health now, the raid level (-1 for none) and the party read. */
@@ -116,6 +118,7 @@ public class SetCalcTest
 				l.magicDamage = Double.parseDouble(c[15]);
 				Case k = new Case();
 				k.set = c[0];
+				k.columns = c;
 				k.npc = asNpc.applyAsInt(Integer.parseInt(c[6]));
 				k.expected = Double.parseDouble(c[16]);
 				StyleData.Monster monster = data.monster(k.npc);
@@ -319,7 +322,13 @@ public class SetCalcTest
 	/** Checks that every case of a file is within {@link #FIGURE} of the calculator's figure; returns the cases. */
 	static List<Case> figuresOf(String file) throws IOException
 	{
+		return figuresOf(file, k -> true);
+	}
+
+	static List<Case> figuresOf(String file, java.util.function.Predicate<Case> counted) throws IOException
+	{
 		List<Case> all = cases(file);
+		all.removeIf(counted.negate());
 		List<String> off = new ArrayList<>();
 		for (Case k : all)
 		{

@@ -29,6 +29,9 @@ final class HydraShield
 	/** The game tick each Hydra's phase began on, while its reduction is up; by the NPC itself. */
 	private final Map<Object, Integer> since = new HashMap<>();
 
+	/** The game tick the vent took each Hydra's reduction off on, in the phase it is in. */
+	private final Map<Object, Integer> off = new HashMap<>();
+
 	/**
 	 * The NPC seen in a form on game tick {@code tick}, spawned or changed into it: a phase that starts with the reduction
 	 * puts it up, the last phase takes it off, and the change of colour between two phases keeps what was.
@@ -38,6 +41,7 @@ final class HydraShield
 		if (has(SHIELDED, npcId))
 		{
 			since.put(npc, tick);
+			off.remove(npc);
 		}
 		else if (has(UNSHIELDED, npcId))
 		{
@@ -56,7 +60,19 @@ final class HydraShield
 		if (start != null && tick > start && has(SHIELDED, npcId) && roar(text))
 		{
 			since.remove(npc);
+			off.put(npc, tick);
 		}
+	}
+
+	/**
+	 * True when a special attack whose hit lands on game tick {@code hitTick} met the reduction. It counts from the attack,
+	 * not from the hit: one made the tick before the vent is cut though its hit lands with the roar.
+	 * The Bandos godsword's and the Barrelchest anchor's land the tick after the attack.
+	 */
+	boolean shielded(Object npc, int hitTick)
+	{
+		Integer roar = off.get(npc);
+		return shielded(npc) || roar != null && hitTick - 1 < roar;
 	}
 
 	/** True while this Hydra's damage reduction is up. */
@@ -69,11 +85,13 @@ final class HydraShield
 	void forget(Object npc)
 	{
 		since.remove(npc);
+		off.remove(npc);
 	}
 
 	void clear()
 	{
 		since.clear();
+		off.clear();
 	}
 
 	/** The roar, which the wiki writes "Roaaaaaaaaaaar!" (the a's are not counted). */

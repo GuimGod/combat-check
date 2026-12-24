@@ -29,6 +29,8 @@ final class SetEffects
 		boolean ancientSpellbook;
 		/** The element of the spell on autocast ("water", "earth", "fire", "air"), or null. */
 		String autocastElement;
+		/** The spell on autocast by its number in the game's setting; 0 for none. */
+		int autocastSpell;
 		/** Names of everything worn and carried, to tell which void set is in use. */
 		Collection<String> ownedNames;
 		/**
@@ -93,9 +95,6 @@ final class SetEffects
 		// diary and utility items carried for their teleports and perks; their +1 bonuses are not why they are there
 		"Karamja gloves", "Explorer's ring", "Slayer ring", "Ardougne cloak", "Desert amulet", "Morytania legs",
 		"Fremennik sea boots", "Kandarin headgear", "Falador shield", "Varrock armour", "Western banner", "Wilderness sword",
-		// worn for its healing when the player wants it, never for its bonuses: not asked for over a damage amulet (kept
-		// over the Amulet of rancour only: SetEffects.keptOver)
-		"Amulet of blood fury",
 	};
 
 	private SetEffects()
@@ -146,10 +145,13 @@ final class SetEffects
 	 * The Elemental amulet, or the amulet of the element on autocast, while a staff casts it: 2 more on the spell's base
 	 * (the calculator's hasMatchingElementalAmulet), more than the Occult necklace's 5% magic damage on any elemental
 	 * spell, which the bonuses alone would rank first. So on an elemental spell, never the Occult.
+	 * Not for a surge on the undead with a Salve amulet(ei) owned: its 20% of accuracy and damage are more. On the smaller
+	 * base of the other spells the 2 can be the better, as can they over the 15% of the Salve amulet(i).
 	 */
 	static boolean elementalAmuletInUse(String itemName, Context c)
 	{
-		if (itemName == null || c == null || !c.castingStaff || c.autocastElement == null)
+		if (itemName == null || c == null || !c.castingStaff || c.autocastElement == null
+			|| Boolean.TRUE.equals(c.undead) && c.autocastSpell >= FIRST_SURGE && ownsSalveEi(c))
 		{
 			return false;
 		}
@@ -181,26 +183,6 @@ final class SetEffects
 			}
 		}
 		return broken;
-	}
-
-	/**
-	 * The element of the fragment the game says was broken ("You break open the fragment of burning fire and consume its
-	 * power. Fire spells will have an increased max hit of +2."), or null for any other message.
-	 */
-	static String brokenFragment(String message)
-	{
-		if (message == null || !message.contains("spells will have an increased max hit"))
-		{
-			return null;
-		}
-		for (String element : new String[]{"fire", "water", "earth", "air"})
-		{
-			if (message.toLowerCase(java.util.Locale.ROOT).contains(element + " spells will have"))
-			{
-				return element;
-			}
-		}
-		return null;
 	}
 
 	/**
@@ -294,6 +276,11 @@ final class SetEffects
 			return 0;
 		}
 		String n = itemName.toLowerCase(java.util.Locale.ROOT);
+		if (n.equals("v's helm"))
+		{
+			// the leagues' helmet "acts as an imbued slayer helm" (OSRS Wiki, V's helm)
+			return MASK_IMBUED;
+		}
 		if (!n.contains("slayer helmet") && !n.startsWith("black mask"))
 		{
 			return 0;
@@ -321,7 +308,7 @@ final class SetEffects
 	private static final String[] DAMAGE_SPECIAL_ATTACK_WEAPONS = {
 		"dragon claws", "burning claws", "voidwaker", "armadyl godsword", "crimson kisten", "dragon dagger", "abyssal dagger",
 		"granite maul", "dark bow", "magic shortbow", "dragon thrownaxe", "dragon knife", "dragon halberd", "crystal halberd",
-		"dragon mace", "dragon longsword", "dragon sword", "dragon 2h sword", "saradomin sword", "saradomin's blessed sword",
+		"dragon mace", "dragon longsword", "dragon sword", "dragon shortsword", "dragon 2h sword", "saradomin sword", "saradomin's blessed sword",
 		"vesta's longsword", "vesta's spear", "statius's warhammer", "morrigan's javelin", "morrigan's throwing axe",
 		"dragon crossbow", "armadyl crossbow", "light ballista", "heavy ballista", "volatile nightmare staff",
 		"eldritch nightmare staff", "rune claws", "brine sabre",
@@ -409,6 +396,14 @@ final class SetEffects
 	}
 
 	/** True when a Salve amulet that works for the class in use is worn or carried: the helmet adds nothing to it. */
+	private static boolean ownsSalveEi(Context c)
+	{
+		return c.ownedNames != null && c.ownedNames.stream().anyMatch(n -> salveKind(n) == SALVE_EI);
+	}
+
+	/** The number of the first surge, Wind Surge, in the game's autocast setting: no elemental spell comes after the four. */
+	static final int FIRST_SURGE = 48;
+
 	private static boolean ownsWorkingSalve(Context c)
 	{
 		if (c.ownedNames == null)
@@ -459,6 +454,25 @@ final class SetEffects
 			return null;
 		}
 		return monsterCategories.contains(key);
+	}
+
+	/**
+	 * The monsters of the two tasks a TzHaar task can be changed for, by the task's name ({@link #taskKey}): "While completing
+	 * these tasks, the player will obtain slayer experience from every volcanic creature killed in their respective area and
+	 * benefits from the slayer helmet's bonus for the entire run" (OSRS Wiki, Slayer task/TzHaar, 2026-12-22): every monster
+	 * of the Fight Caves for TzTok-Jad, of the Inferno for TzKal-Zuk. They are tasks of their own in the game's table
+	 * (RuneLite's DBTableID.SlayerTask.Row.SLAYER_TARGET_JAD and _ZUK), not boss tasks.
+	 */
+	private static final java.util.Map<String, java.util.Set<String>> CAVE_TASKS = java.util.Map.of(
+		"tztok-jad", java.util.Set.of("Tz-Kih", "Tz-Kek", "Tok-Xil", "Yt-MejKot", "Ket-Zek", "Yt-HurKot", "TzTok-Jad"),
+		"tzkal-zuk", java.util.Set.of("Jal-Nib", "Jal-MejRah", "Jal-Ak", "Jal-AkRek-Mej", "Jal-AkRek-Xil", "Jal-AkRek-Ket",
+			"Jal-ImKot", "Jal-Xil", "Jal-Zek", "JalTok-Jad", "Yt-HurKot", "Jal-MejJak", "TzKal-Zuk"));
+
+	/** Whether a monster is of the task of the Fight Caves or of the Inferno ({@link #CAVE_TASKS}); null for any other task. */
+	static Boolean onCaveTask(String taskName, String monsterName)
+	{
+		java.util.Set<String> cave = CAVE_TASKS.get(taskKey(taskName));
+		return cave == null || monsterName == null ? null : (Boolean) cave.contains(monsterName);
 	}
 
 	/**
@@ -578,6 +592,18 @@ final class SetEffects
 	{
 		return wornName != null && carriedName != null
 			&& wornName.startsWith("Amulet of blood fury") && carriedName.startsWith("Amulet of rancour");
+	}
+
+	/**
+	 * {@link #carriedForUse(String)} with the weapon in hand known: the Amulet of blood fury too with a bow or a staff,
+	 * where its healing does nothing ("on melee attacks only", OSRS Wiki, Amulet of blood fury), so its few ranged and magic
+	 * bonuses ask for it over nothing. With a melee weapon it is a piece like any other, and worn it stays over the
+	 * Amulet of rancour ({@link #keptOver}).
+	 */
+	static boolean carriedForUse(String itemName, Context c)
+	{
+		return carriedForUse(itemName) || itemName != null && itemName.startsWith("Amulet of blood fury")
+			&& c != null && c.combatClass != null && !StyleCalc.MELEE.equals(c.combatClass);
 	}
 
 	/** True for an item that is carried to be used (a teleport) and must never be listed as a switch piece. */

@@ -216,6 +216,12 @@ final class DefenceDrains
 		return landed.isEmpty();
 	}
 
+	/** The tick the last one counted landed on; 0 for none. */
+	int lastTick()
+	{
+		return landed.isEmpty() ? 0 : landed.get(landed.size() - 1).tick;
+	}
+
 	/**
 	 * The levels left after these special attacks, from the monster's full ones ({@code defence}, {@code magic},
 	 * {@code magicDefence}) when its other levels are not known: a Bandos godsword's damage then stops at Defence.
@@ -507,6 +513,11 @@ final class DefenceDrains
 	 */
 	static int floor(int npcId, int defence)
 	{
+		if (npcId == OcellusLastPhase.OCELLUS && defence == OcellusLastPhase.LAST_DEFENCE)
+		{
+			// the last quadrant's Defence, 166, "can be lowered to 150" (The Fractured Archive/Strategies): his floor before it
+			return 150;
+		}
 		if (has(ARCHIVE_SIXTY_PERCENT, npcId))
 		{
 			// "an NPC with 100 Defence could have it reduced down to 60, but no further": every base of the table gives a

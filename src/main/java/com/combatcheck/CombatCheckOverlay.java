@@ -208,13 +208,17 @@ class CombatCheckOverlay extends Overlay
 				WRONG_BACK, WRONG_EDGE);
 			y += h + 3;
 		}
+		// the Fractured Archive's reminders: the item they name, if any, and their words; no figure of the Defence in them, so
+		// no "~" ("Spec 70% unused")
+		boolean marksFigures = estimated;
+		estimated = false;
 		for (ArchiveNotices.Notice note : archive)
 		{
-			// the Fractured Archive's reminders: the item they name, if any, and their words
 			box(graphics, fm, 0, y, h, note.itemId > 0 ? new BufferedImage[]{icon(note.itemId)} : new BufferedImage[0], 0,
 				note.text, WRONG_BACK, WRONG_EDGE);
 			y += h + 3;
 		}
+		estimated = marksFigures;
 		if (defence != null)
 		{
 			// the monster's Defence after the special attacks: information, not a mistake, so in the neutral colours; it

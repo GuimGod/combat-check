@@ -70,11 +70,11 @@ public class MonsterTableTest
 		assertEquals("plugin: " + set + " on " + k.npc, 0, k.got, 0);
 	}
 
-	/** Every case within 0.1% of the calculator. */
+	/** Every case within 0.1% of the calculator, but the water spell on Fareed (his weakness is the wiki's, not in it). */
 	@Test
 	public void figuresAreTheCalculators() throws IOException
 	{
-		assertTrue(SetCalcTest.figuresOf(FILE).size() > 250);
+		assertTrue(SetCalcTest.figuresOf(FILE, k -> k.npc != 3456 || !k.set.equals("kodai-water-surge")).size() > 250);
 	}
 
 	/**

@@ -40,8 +40,8 @@ public class SweepTest
 		WIKI_DECIDES.put(5914, StyleCalc.MELEE);
 		// a halberd hurts Vespula in flight (the game's change of 6 August 2025)
 		WIKI_DECIDES.put(7530, StyleCalc.MELEE);
-		// Fareed takes "any kind of Ranged weapon", not arrows only
-		WIKI_DECIDES.put(3456, StyleCalc.RANGED);
+		// Fareed takes "any kind of Ranged weapon", not arrows only, and is 30% weak to water (the calculator has none)
+		WIKI_DECIDES.put(3456, "any");
 		// the Ruptura araxyte takes the max hit as the Acidic and Mirrorback ones do (the same sentence on the three pages)
 		WIKI_DECIDES.put(13673, "any");
 	}

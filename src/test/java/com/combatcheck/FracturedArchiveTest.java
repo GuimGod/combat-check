@@ -111,7 +111,7 @@ public class FracturedArchiveTest
 			assertEquals("demonbane on " + id, 80, data.monster(id).demonbane);
 		}
 		assertEquals(195, data.monster(16667).level);
-		assertNull("Moia's weakness is not confirmed", data.monster(16667).weakness);
+		assertEquals("air", data.monster(16667).weakness);
 		for (int id : new int[]{16673, 16674})
 		{
 			assertEquals(215, data.monster(id).level);
@@ -862,7 +862,7 @@ public class FracturedArchiveTest
 	/**
 	 * The hitpoints by the size of the team (the OSRS Wiki's tables, each boss's "Hitpoints", 2026-10-26, and the post of
 	 * 2026-11-11), for when the boss health bar does not show the monster fought: the bar wins where it does. A solo raid as
-	 * a duo, the base x 1.10 since 2026-11-11 (worked out, not measured: the exact figure); more than 8 as 8; no team, no
+	 * a duo, the base (the 10% more of 2026-11-11 was taken back on 2026-11-18); more than 8 as 8; no team, no
 	 * table (the Dagon'hai, The Blade) or a monster outside the raid: nothing. A trio and up is the rule measured in
 	 * recorded fights: the base x 1.45 for 3 and 0.42 more for each player after, to the nearest ten, the two the wiki
 	 * leaves empty (Dreadnoth with 7, Ezekiel with 8) included; Bork's, the Smorks' and Xarth's new bases measured so in a
@@ -871,8 +871,8 @@ public class FracturedArchiveTest
 	@Test
 	public void theRaidsHitpointsComeFromTheTeamsTable() throws IOException
 	{
-		assertEquals(1815, ArchiveScaling.hitpoints(16640, 1));
-		assertEquals(1815, ArchiveScaling.hitpoints(16640, 2));
+		assertEquals(1650, ArchiveScaling.hitpoints(16640, 1));
+		assertEquals(1650, ArchiveScaling.hitpoints(16640, 2));
 		assertEquals(2390, ArchiveScaling.hitpoints(16640, 3));
 		assertEquals(5160, ArchiveScaling.hitpoints(16640, 7));
 		assertEquals(5860, ArchiveScaling.hitpoints(16640, 9));
@@ -892,19 +892,19 @@ public class FracturedArchiveTest
 		assertEquals(2390, ArchiveScaling.hitpoints(16640, 3));
 		assertEquals(940, ArchiveScaling.hitpoints(16641, 3));
 		assertEquals(3550, ArchiveScaling.hitpoints(16684, 3));
-		// a solo and a duo, the base x 1.10 (2026-11-11): every boss
-		int[][] duos = {{16659, 605}, {16660, 1210}, {16640, 1815}, {16641, 715}, {16652, 3300}, {16667, 2090},
-			{16665, 2310}, {16684, 2695}, {16673, 2750}, {16674, 2750}, {16677, 5775}};
+		// a solo and a duo, the base again since 2026-11-18: every boss
+		int[][] duos = {{16659, 550}, {16660, 1100}, {16640, 1650}, {16641, 650}, {16652, 3000}, {16667, 1900},
+			{16665, 2100}, {16684, 2450}, {16673, 2500}, {16674, 2500}, {16677, 5250}};
 		for (int[] d : duos)
 		{
 			assertEquals("solo on " + d[0], d[1], ArchiveScaling.hitpoints(d[0], 1));
 			assertEquals("duo on " + d[0], d[1], ArchiveScaling.hitpoints(d[0], 2));
 		}
-		// Moia by the rule from her measured base: 1,900 (the duos of 2026-10-31; 2,090 since 2026-11-11), 2,760 in a trio
+		// Moia by the rule from her base: 1,900, and 2,760 for three
 		int moia = 1900;
 		for (int team = 1; team <= 8; team++)
 		{
-			int rule = team <= 2 ? moia * 11 / 10 : ((moia * (145 + 42 * (team - 3)) + 500) / 1000) * 10;
+			int rule = team <= 2 ? moia : ((moia * (145 + 42 * (team - 3)) + 500) / 1000) * 10;
 			assertEquals("Moia with " + team, rule, ArchiveScaling.hitpoints(16667, team));
 		}
 		assertEquals(2760, ArchiveScaling.hitpoints(16667, 3));
@@ -914,19 +914,16 @@ public class FracturedArchiveTest
 		}
 
 		StyleData data = new StyleData();
-		// the base is the row's (the Archive Guardian on the ground aside: its row has the shield's 550, the wiki 1100)
+		// the base is the row's
 		int[][] bases = {{16659, 550}, {16660, 1100}, {16640, 1650}, {16641, 650}, {16652, 3000}, {16665, 2100}, {16684, 2450},
 			{16673, 2500}, {16674, 2500}, {16677, 5250}};
 		for (int[] b : bases)
 		{
 			int id = b[0];
-			if (id != 16660)
-			{
-				assertEquals("row of " + id, b[1], data.monster(id).hitpoints);
-			}
+			assertEquals("row of " + id, b[1], data.monster(id).hitpoints);
 			for (int team = 1; team <= 8; team++)
 			{
-				int rule = team <= 2 ? b[1] * 11 / 10 : ((b[1] * (145 + 42 * (team - 3)) + 500) / 1000) * 10;
+				int rule = team <= 2 ? b[1] : ((b[1] * (145 + 42 * (team - 3)) + 500) / 1000) * 10;
 				assertEquals(id + " with " + team, rule, ArchiveScaling.hitpoints(id, team));
 			}
 		}

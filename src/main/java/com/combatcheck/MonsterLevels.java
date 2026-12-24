@@ -64,6 +64,24 @@ final class MonsterLevels
 	}
 
 	/**
+	 * Vardorvis, whose Defence falls in a straight line with his health: from the row's at full health to the calculator's at
+	 * none (its lib/scaling/Vardorvis.ts, 69eb3b4): 215 to 145 after the quest, 180 to 130 during it, 268 to 181 awakened
+	 * (OSRS Wiki, Vardorvis: "his Strength increases and his Defence decreases as he loses health"). Rounded down, as there.
+	 * With his health not known (0), and for any other monster, it is left as it is.
+	 */
+	static DefenceDrains.Levels vardorvis(StyleData.Monster monster, DefenceDrains.Levels l, int health)
+	{
+		if (!"Vardorvis".equals(monster.name) || health <= 0 || l.hitpoints <= 0 || health >= l.hitpoints)
+		{
+			return l;
+		}
+		int least = monster.level == 268 ? 181 : monster.level == 180 ? 130 : monster.level == 215 ? 145 : monster.level;
+		DefenceDrains.Levels e = l.copy();
+		e.defence = least + (int) ((long) (monster.level - least) * health / l.hitpoints);
+		return e;
+	}
+
+	/**
 	 * The Wardens of the Tombs of Amascut's third phase once enraged: Defence 180 instead of 150 (the calculator's Enraged
 	 * version; OSRS Wiki: below 5% of its hitpoints for the first time, the Warden heals 20% and its Defence is set to
 	 * 180, which the drains can take down to 120 again). Any other monster, or a Warden not enraged, is left as it is.

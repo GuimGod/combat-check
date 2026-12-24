@@ -51,7 +51,7 @@ public class SetEffectsTest
 		p.setBonus = SetEffects.scoreBonus(name, c);
 		p.name = name;
 		p.keep = SetEffects.keep(name);
-		p.carriedForUse = SetEffects.carriedForUse(name);
+		p.carriedForUse = SetEffects.carriedForUse(name, c);
 		return p;
 	}
 
@@ -217,9 +217,28 @@ public class SetEffectsTest
 		assertTrue(SetEffects.keptOver("Amulet of blood fury", "Amulet of rancour (s)"));
 		assertFalse(SetEffects.keptOver("Amulet of blood fury", "Amulet of torture"));
 		assertFalse(SetEffects.keptOver("Amulet of rancour", "Amulet of blood fury"));
-		// carried: never asked for, not over a weaker amulet nor into an empty neck
-		assertTrue(SwitchSet.missing(StyleCalc.MELEE, StyleCalc.SLASH, worn(glory), Arrays.asList(bloodFury)).isEmpty());
-		assertTrue(SwitchSet.missing(StyleCalc.MELEE, StyleCalc.SLASH, worn(), Arrays.asList(bloodFury)).isEmpty());
+		// carried, with a melee weapon: asked for as any amulet, over a worse one and into an empty neck
+		SetEffects.Context toMelee = melee;
+		SwitchSet.Piece wornAnguish = piece("Necklace of anguish", NECK, toMelee, 0, 0, 0, 0, 15, 5, 0, 0);
+		for (SwitchSet.Piece[] on : new SwitchSet.Piece[][]{worn(wornAnguish), worn(glory), worn()})
+		{
+			assertEquals(Arrays.asList(bloodFury.itemId),
+				SwitchSet.missing(StyleCalc.MELEE, StyleCalc.SLASH, on, Arrays.asList(bloodFury)));
+		}
+		// with the Rancour in the bag too, the one that deals more: and then the Rancour stays on
+		assertEquals(Arrays.asList(rancour.itemId),
+			SwitchSet.missing(StyleCalc.MELEE, StyleCalc.SLASH, worn(wornAnguish), Arrays.asList(bloodFury, rancour)));
+		assertTrue(SwitchSet.missing(StyleCalc.MELEE, StyleCalc.SLASH, worn(rancour), Arrays.asList(bloodFury)).isEmpty());
+		// worn, a Torture in the bag is asked for: the exception is the Rancour's alone
+		SwitchSet.Piece torture = piece("Amulet of torture", NECK, melee, 15, 15, 15, 10, 0, 0, 0, 0);
+		assertEquals(Arrays.asList(torture.itemId),
+			SwitchSet.missing(StyleCalc.MELEE, StyleCalc.SLASH, worn(bloodFury), Arrays.asList(torture)));
+		// with a bow or a staff its healing does nothing: not asked for, not into an empty neck
+		for (SetEffects.Context c : new SetEffects.Context[]{ranged, magic})
+		{
+			SwitchSet.Piece carried = piece("Amulet of blood fury", NECK, c, 10, 10, 10, 8, 10, 0, 10, 0);
+			assertTrue(SwitchSet.missing(c.combatClass, null, worn(), Arrays.asList(carried)).isEmpty());
+		}
 		// a plain Amulet of fury is no exception
 		assertFalse(SetEffects.carriedForUse("Amulet of fury"));
 	}

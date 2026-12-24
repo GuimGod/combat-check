@@ -40,7 +40,7 @@ final class XarthShield
 		}
 	}
 
-	/** Xarth died: his index may be another Xarth's in the next raid. */
+	/** Xarth went away, dead or not: his index may be another Xarth's in the next raid. */
 	void died(int npcIndex)
 	{
 		charged.remove(npcIndex);

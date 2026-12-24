@@ -558,7 +558,8 @@ public interface CombatCheckConfig extends Config
 		keyName = "searingPages",
 		name = "Tome of Fire: searing pages",
 		description = "Your Tome of Fire is charged with searing pages: a fire spell's least hit is a tenth of its max hit. "
-			+ "Ticked or unticked when the game says which pages you charged it with or when you check it",
+			+ "Read for each account when the game says which pages you charged it with or when you check it; "
+			+ "set here, it is this account's until then",
 		position = 5,
 		section = elemental
 	)

@@ -1,6 +1,6 @@
 # The tables the plugin can fetch at startup. stamp: when they were made (UTC). Each file: its SHA-256,
 # over its text with "\n" line ends.
-stamp	2026-11-19T15:30
+stamp	2026-12-24T20:45
 weapons.tsv	44a5ec41acb2fe4da77820156792ab0de64e60f18c6c41723e9fd827a2549a92
 styles.tsv	e36b4670a28e269ef14c024f749698355a7e8ec9937dd2c8aa03b997bf497a45
-monsters.tsv	de92ecdbc4cd095414ce8e6e5692a198edcdd14cdb35ba3888b500671f916d5b
+monsters.tsv	4752521d3367ebae4e92a7845801df69309e11eaeb5efcd748498bc20bc5cf5c

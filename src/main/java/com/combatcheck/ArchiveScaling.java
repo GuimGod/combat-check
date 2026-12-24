@@ -26,8 +26,8 @@ import java.util.Map;
  * Smorks' 50 more (650) and Xarth's 150 less (2,450), and "the base HP for solos/duos" 10% more for every boss. A trio
  * and up is the new base by the same rule as before: measured in a recorded trio of 2026-11-11 (the hitsplats added
  * up), the Guardian 2,400 as before, Bork 2,390, the Smorks 940 and Xarth 3,550 (1,650, 650 and 2,450 x 1.45 to the
- * nearest ten). A solo or a duo is the base x 1.10, worked out and not measured yet: how the game rounds it is not known,
- * so the exact figure (every base here is a multiple of ten, so it is a whole number).
+ * nearest ten). A solo or a duo has the base: the official post "Quest Month - Week 3 & TFA Practice Mode" (2026-11-18)
+ * took those 10% back, and the wiki's tables have the base again.
  */
 final class ArchiveScaling
 {
@@ -39,20 +39,20 @@ final class ArchiveScaling
 
 	static
 	{
-		// a solo or a duo: the base x 1.10 (2026-11-11, worked out); a trio and up: the base x 1.45, 1.87, 2.29, 2.71,
+		// a solo or a duo: the base; a trio and up: the base x 1.45, 1.87, 2.29, 2.71,
 		// 3.13, 3.55 to the nearest ten
-		HITPOINTS.put(16659, new int[]{605, 605, 800, 1030, 1260, 1490, 1720, 1950}); // Archive Guardian, in flight
-		HITPOINTS.put(16660, new int[]{1210, 1210, 1600, 2060, 2520, 2980, 3440, 3910}); // and on the ground
-		HITPOINTS.put(16640, new int[]{1815, 1815, 2390, 3090, 3780, 4470, 5160, 5860}); // Bork (base 1,650 since 2026-11-11)
-		HITPOINTS.put(16641, new int[]{715, 715, 940, 1220, 1490, 1760, 2030, 2310}); // the Smorks (base 650 since 2026-11-11)
-		HITPOINTS.put(16652, new int[]{3300, 3300, 4350, 5610, 6870, 8130, 9390, 10650}); // Ezekiel
-		HITPOINTS.put(16667, new int[]{2090, 2090, 2760, 3550, 4350, 5150, 5950, 6750}); // Moia (her base measured)
-		HITPOINTS.put(16665, new int[]{2310, 2310, 3050, 3930, 4810, 5690, 6570, 7460}); // Dreadnoth the Jellied
-		HITPOINTS.put(16684, new int[]{2695, 2695, 3550, 4580, 5610, 6640, 7670, 8700}); // Xarth (base 2,450 since 2026-11-11)
-		int[] ocellusFirst = {2750, 2750, 3630, 4680, 5730, 6780, 7830, 8880};
+		HITPOINTS.put(16659, new int[]{550, 550, 800, 1030, 1260, 1490, 1720, 1950}); // Archive Guardian, in flight
+		HITPOINTS.put(16660, new int[]{1100, 1100, 1600, 2060, 2520, 2980, 3440, 3910}); // and on the ground
+		HITPOINTS.put(16640, new int[]{1650, 1650, 2390, 3090, 3780, 4470, 5160, 5860}); // Bork (base 1,650 since 2026-11-11)
+		HITPOINTS.put(16641, new int[]{650, 650, 940, 1220, 1490, 1760, 2030, 2310}); // the Smorks (base 650 since 2026-11-11)
+		HITPOINTS.put(16652, new int[]{3000, 3000, 4350, 5610, 6870, 8130, 9390, 10650}); // Ezekiel
+		HITPOINTS.put(16667, new int[]{1900, 1900, 2760, 3550, 4350, 5150, 5950, 6750}); // Moia (OSRS Wiki)
+		HITPOINTS.put(16665, new int[]{2100, 2100, 3050, 3930, 4810, 5690, 6570, 7460}); // Dreadnoth the Jellied
+		HITPOINTS.put(16684, new int[]{2450, 2450, 3550, 4580, 5610, 6640, 7670, 8700}); // Xarth (base 2,450 since 2026-11-11)
+		int[] ocellusFirst = {2500, 2500, 3630, 4680, 5730, 6780, 7830, 8880};
 		HITPOINTS.put(16673, ocellusFirst); // Ocellus, his first phase
 		HITPOINTS.put(16674, ocellusFirst);
-		HITPOINTS.put(16677, new int[]{5775, 5775, 7610, 9820, 12020, 14230, 16430, 18640}); // and the rest
+		HITPOINTS.put(16677, new int[]{5250, 5250, 7610, 9820, 12020, 14230, 16430, 18640}); // and the rest
 	}
 
 	private ArchiveScaling()

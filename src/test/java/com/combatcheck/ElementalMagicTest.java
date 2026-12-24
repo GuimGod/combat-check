@@ -146,16 +146,7 @@ public class ElementalMagicTest
 		assertTrue("even at " + even + " (the simulator: between 20 and 25)", even >= 18 && even <= 27);
 		assertTrue("1% ahead at " + first + " (the simulator: about 17)", first >= 13 && first <= 21);
 
-		// the game's messages and the varbits seen in recorded fights
-		assertEquals("fire", SetEffects.brokenFragment("You break open the fragment of burning fire and consume its power. "
-			+ "Fire spells will have an increased max hit of +2."));
-		assertEquals("earth", SetEffects.brokenFragment("You break open the fragment of living earth and consume its power. "
-			+ "Earth spells will have an increased max hit of +2."));
-		assertEquals("water", SetEffects.brokenFragment("You break open the fragment of deep water and consume its power. "
-			+ "Water spells will have an increased max hit of +2."));
-		assertEquals("air", SetEffects.brokenFragment("You break open the fragment of whispering wind and consume its "
-			+ "power. Air spells will have an increased max hit of +2."));
-		assertNull(SetEffects.brokenFragment("Untradeable drop: Fragment of burning fire"));
+		// the varbits of the broken fragments
 		assertEquals(16436, SetEffects.FRAGMENT_FIRE_VARBIT);
 		assertEquals(16434, SetEffects.FRAGMENT_EARTH_VARBIT);
 		// RuneLite's game values: TFA_MOTE_FIRE/WATER/EARTH/AIR_UNLOCKED

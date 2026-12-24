@@ -50,7 +50,7 @@ public class SlayerTaskTest
 		p.rangedStrength = strength;
 		p.setBonus = SetEffects.scoreBonus(name, c);
 		p.keep = SetEffects.keep(name, c);
-		p.carriedForUse = SetEffects.carriedForUse(name);
+		p.carriedForUse = SetEffects.carriedForUse(name, c);
 		p.mask = SetEffects.maskKind(name);
 		p.salve = SetEffects.salveKind(name);
 		p.blessing = c.ammoFree && SetEffects.isBlessing(name);

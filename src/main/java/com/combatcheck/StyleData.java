@@ -340,6 +340,8 @@ final class StyleData
 			t.leastHalfMax = "Respiratory system".equals(name);
 			t.demonbaneKills = t.leastHalfMax;
 			t.undead = undead;
+			t.freezeThreshold = SetCalc.freezeThreshold(id);
+			t.waterFreezes = id == SetCalc.XARTH_CORPSE;
 			t.demon = demon;
 			t.dragon = dragon;
 			t.kalphite = kalphite;

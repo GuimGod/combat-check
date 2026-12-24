@@ -371,18 +371,11 @@ public class CombatCheckPlugin extends Plugin
 		}
 		if (event.getType() == net.runelite.api.ChatMessageType.MESBOX || event.getType() == net.runelite.api.ChatMessageType.GAMEMESSAGE)
 		{
-			// what adds to the elemental spells, as the game says it: a fragment broken, the pages in the Tome of Fire
-			String said = net.runelite.client.util.Text.removeTags(event.getMessage());
-			String fragment = SetEffects.brokenFragment(said);
-			if (fragment != null)
-			{
-				configManager.setConfiguration(CONFIG_GROUP, fragmentKey(fragment), true);
-				return;
-			}
-			Boolean searing = SetEffects.searingPages(said);
+			// the pages in the Tome of Fire, as the game says them: this account's, not the settings profile's
+			Boolean searing = SetEffects.searingPages(net.runelite.client.util.Text.removeTags(event.getMessage()));
 			if (searing != null)
 			{
-				configManager.setConfiguration(CONFIG_GROUP, "searingPages", searing);
+				configManager.setRSProfileConfiguration(CONFIG_GROUP, SEARING_KEY, searing);
 				return;
 			}
 		}
@@ -406,16 +399,18 @@ public class CombatCheckPlugin extends Plugin
 		configManager.setRSProfileConfiguration(CONFIG_GROUP, dartKey(kind), dart);
 	}
 
-	/** The option of the fragment of an element ("fire" → "fragmentFire"). */
-	private static String fragmentKey(String element)
+	/** Whether this account's Tome of Fire holds searing pages, as the game last said, or the option was last set. */
+	static final String SEARING_KEY = "searingPagesHeld";
+
+	private boolean searingPages()
 	{
-		return "fragment" + Character.toUpperCase(element.charAt(0)) + element.substring(1);
+		String held = configManager.getRSProfileConfiguration(CONFIG_GROUP, SEARING_KEY);
+		return held == null ? config.searingPages() : "true".equals(held);
 	}
 
 	/**
 	 * The elemental fragments the player broke: read from the game's varbits (all four); the plugin's options, ticked by
-	 * the game's message on breaking one or by hand, only add one the varbits do not show (logged out, or a varbit the
-	 * game moved).
+	 * hand, only add one the varbits do not show (a varbit the game moved).
 	 */
 	private java.util.Set<String> fragments()
 	{
@@ -836,6 +831,8 @@ public class CombatCheckPlugin extends Plugin
 		ezekiel.clear();
 		borkArmour.clear();
 		ocellus.clear();
+		ocellusLast.clear();
+		guardian.clear();
 		specWeapon = null;
 		specTarget = null;
 		specEnergy = -1;
@@ -964,11 +961,14 @@ public class CombatCheckPlugin extends Plugin
 		hydra.forget(event.getNpc());
 		bork.forget(event.getNpc());
 		ezekiel.forget(event.getNpc());
+		ocellusLast.forget(event.getNpc());
+		guardian.forget(event.getNpc());
 		// and the Defence drawn above it, until the next tick works the list out again
 		dropAbove(event.getNpc());
 		borkArmour.bork(event.getNpc().getId());
-		if (event.getNpc().getId() == XarthShield.XARTH && event.getNpc().isDead())
+		if (event.getNpc().getId() == XarthShield.XARTH)
 		{
+			// dead or left behind (a raid lost): his index may be the next raid's Xarth
 			xarth.died(event.getNpc().getIndex());
 		}
 	}
@@ -994,6 +994,10 @@ public class CombatCheckPlugin extends Plugin
 			hydra.says(npc, npc.getId(), event.getOverheadText(), client.getTickCount());
 			bork.says(npc, npc.getId(), event.getOverheadText(), client.getTickCount());
 			ezekiel.says(npc, npc.getId(), event.getOverheadText());
+			if (ocellusLast.says(npc, npc.getId(), event.getOverheadText(), client.getTickCount()))
+			{
+				drains.forget(npc.getIndex(), npc);
+			}
 			borkArmour.says(npc.getId(), event.getOverheadText());
 		}
 	}
@@ -1019,6 +1023,10 @@ public class CombatCheckPlugin extends Plugin
 	private final BorkArmour borkArmour = new BorkArmour();
 	/** Ocellus's first phase out of melee's reach ({@link OcellusReach}). */
 	private final OcellusReach ocellus = new OcellusReach();
+	/** Ocellus's third phase in the air and in the last quadrant ({@link OcellusLastPhase}). */
+	private final OcellusLastPhase ocellusLast = new OcellusLastPhase();
+	/** The Archive Guardian's levels by the damage it took on the ground ({@link GuardianLevels}). */
+	private final GuardianLevels guardian = new GuardianLevels();
 	/** Xarth out of melee's reach until his first charge ({@link XarthShield}). */
 	private final XarthShield xarth = new XarthShield();
 	/** The tick a Jelly of Dreadnoth's was last attacked. */
@@ -1423,7 +1431,7 @@ public class CombatCheckPlugin extends Plugin
 		if (hit != null)
 		{
 			// the damage rolled, where the Alchemical Hydra's reduction cut the hitsplat
-			int rolled = HydraShield.rolled(specWeapon, hit, hydra.shielded(specTarget));
+			int rolled = HydraShield.rolled(specWeapon, hit, hydra.shielded(specTarget, specTick));
 			// by the tick its hit lands: an Elder maul is read 2 ticks before it, the others on that tick
 			drains.add(specTarget.getIndex(), specTarget, specWeapon, rolled, DefenceDrains.tekton(specTarget.getId()),
 				specTick);
@@ -1462,15 +1470,19 @@ public class CombatCheckPlugin extends Plugin
 			{
 				drains.dropEstimated(npc.getIndex(), npc, event.getPlayerId(), event.getWeapon(),
 					client.getTickCount() - ESTIMATE_REPLACED_TICKS);
-				int rolled = HydraShield.rolled(event.getWeapon(), event.getHit(), hydra.shielded(npc));
+				int rolled = HydraShield.rolled(event.getWeapon(), event.getHit(), hydra.shielded(npc,
+					partyHitTick(event.getWeapon(), client.getTickCount())));
 				drains.add(npc.getIndex(), npc, event.getWeapon(), rolled, DefenceDrains.tekton(npc.getId()),
 					partyHitTick(event.getWeapon(), client.getTickCount()));
 			}
 			else
 			{
 				// a monster not in the scene yet (the player is outside its room): counted when it comes in
+				// or back in, as long as the drains on it are kept (the Corporeal Beast)
 				waitingSpecs.add(event.getNpcIndex(), event.getWeapon(), event.getHit(), client.getTickCount(),
-					event.getPlayerId());
+					event.getPlayerId(), drains.parked(event.getNpcIndex(), client.getTickCount(),
+						DefenceDrains.KEPT_OUT_OF_SIGHT_TICKS) ? DefenceDrains.KEPT_OUT_OF_SIGHT_TICKS
+						: WaitingSpecs.WAIT_TICKS);
 			}
 		});
 	}
@@ -1492,7 +1504,7 @@ public class CombatCheckPlugin extends Plugin
 		{
 			if (!npc.isDead())
 			{
-				int rolled = HydraShield.rolled(s.weapon, s.hit, hydra.shielded(npc));
+				int rolled = HydraShield.rolled(s.weapon, s.hit, hydra.shielded(npc, partyHitTick(s.weapon, s.received)));
 				drains.add(npc.getIndex(), npc, s.weapon, rolled, DefenceDrains.tekton(npc.getId()),
 					partyHitTick(s.weapon, s.received));
 			}
@@ -1611,8 +1623,9 @@ public class CombatCheckPlugin extends Plugin
 		}
 		DefenceDrains.Levels left = DefenceDrains.left(monster, npc.getId(), full, drains.of(npc.getIndex(), npc),
 			drains.ticksSince(npc.getIndex(), npc, client.getTickCount()));
-		// Bork stunned keeps his Defence level (BorkStun, as the calculator counts him)
-		return left;
+		// Bork stunned keeps his Defence level (BorkStun, as the calculator counts him); the Archive Guardian has the lower
+		// of the drained Defence and the one its damage on the ground gives
+		return guardian.lowered(npc, left);
 	}
 
 	/**
@@ -1623,7 +1636,13 @@ public class CombatCheckPlugin extends Plugin
 	{
 		DefenceDrains.Levels full = MonsterLevels.scaled(monster, raid, tobRaid, toaRaid);
 		full = MonsterLevels.fromBar(monster, full, archiveHitpoints(monster));
-		full = MonsterLevels.enraged(monster, full, healthNow(monster, full.hitpoints));
+		int health = healthNow(monster, full.hitpoints);
+		full = MonsterLevels.vardorvis(monster, MonsterLevels.enraged(monster, full, health), health);
+		NPC npc = targetNpc;
+		if (npc != null && monster.fracturedArchive && tableMonster(npc) == monster)
+		{
+			full = guardian.full(npc, ocellusLast.levels(npc, full));
+		}
 		return MonsterLevels.wardenEnraged(monster, full, wardenEnraged);
 	}
 
@@ -1882,8 +1901,8 @@ public class CombatCheckPlugin extends Plugin
 			{
 				continue;
 			}
-			DefenceDrains.Levels left = DefenceDrains.left(monster, npc.getId(), full, drains.of(npc.getIndex(), npc),
-				drains.ticksSince(npc.getIndex(), npc, client.getTickCount()));
+			DefenceDrains.Levels left = guardian.lowered(npc, DefenceDrains.left(monster, npc.getId(), full,
+				drains.of(npc.getIndex(), npc), drains.ticksSince(npc.getIndex(), npc, client.getTickCount())));
 			int floor = Math.max(DefenceDrains.floor(monster.id, full.defence), DefenceDrains.floor(npc.getId(), full.defence));
 			List<DefenceLine.Row> rows = DefenceLine.rows(config.language(), drains.byWeapon(npc.getIndex(), npc),
 				marksEstimate(true, config.estimateSpecs()));
@@ -1923,6 +1942,7 @@ public class CombatCheckPlugin extends Plugin
 		int health = npc.getHealthScale() > 0 && npc.getHealthRatio() > 0
 			? Math.max(1, (int) ((long) full.hitpoints * npc.getHealthRatio() / npc.getHealthScale())) : 0;
 		full = MonsterLevels.enraged(monster, full, health);
+		full = guardian.full(npc, ocellusLast.levels(npc, full));
 		return MonsterLevels.wardenEnraged(monster, full, wardenEnraged);
 	}
 
@@ -2039,7 +2059,7 @@ public class CombatCheckPlugin extends Plugin
 		wardenEnraged = now;
 	}
 
-	/** Where each Ocellus of the first phase stands ({@link OcellusReach}). Read each game tick. */
+	/** Where each Ocellus of the first phase stands ({@link OcellusReach}), and the Archive Guardian's health. Read each game tick. */
 	private void readOcellus()
 	{
 		if (client.getGameState() != GameState.LOGGED_IN)
@@ -2051,6 +2071,13 @@ public class CombatCheckPlugin extends Plugin
 			if (npc != null && OcellusReach.firstPhase(npc.getId()) && npc.getWorldLocation() != null)
 			{
 				ocellus.at(npc, npc.getId(), npc.getWorldLocation().getX(), npc.getWorldLocation().getY(), client.getTickCount());
+			}
+			else if (npc != null && npc.getId() == GuardianLevels.GROUND)
+			{
+				// the boss health bar gives it exactly, the bar above it in hundredths
+				boolean shown = displayedHitpoints(npc) > 0;
+				guardian.health(npc, npc.getId(), shown ? client.getVarbitValue(VarbitID.HPBAR_HUD_HP) : npc.getHealthRatio(),
+					shown ? displayedHitpoints(npc) : npc.getHealthScale());
 			}
 		}
 	}
@@ -2253,7 +2280,7 @@ public class CombatCheckPlugin extends Plugin
 		for (SpecEstimate.Landed l : estimate.resolve(client.getTickCount()))
 		{
 			// a Bandos godsword's drain is the damage rolled, where the Alchemical Hydra's reduction cut the hitsplat
-			int hit = HydraShield.rolled(l.weapon, l.hit, hydra.shielded(l.npc));
+			int hit = HydraShield.rolled(l.weapon, l.hit, hydra.shielded(l.npc, l.hitTick));
 			drains.addEstimated(l.npcIndex, l.npc, l.weapon, hit, l.tekton, l.hitTick, l.playerId);
 		}
 		NPC npc = targetNpc;
@@ -2297,6 +2324,7 @@ public class CombatCheckPlugin extends Plugin
 		{
 			NPC npc = (NPC) event.getActor();
 			bork.animation(npc, npc.getId(), npc.getAnimation(), client.getTickCount());
+			ocellusLast.animation(npc, npc.getId(), npc.getAnimation());
 			xarth.animation(npc.getIndex(), npc.getId(), npc.getAnimation());
 			if (DefenceDrains.bloat(npc.getId()) && npc.getAnimation() == DefenceDrains.BLOAT_SLEEP_ANIMATION)
 			{
@@ -2406,6 +2434,8 @@ public class CombatCheckPlugin extends Plugin
 			ezekiel.clear();
 			borkArmour.clear();
 			ocellus.clear();
+			ocellusLast.clear();
+			guardian.clear();
 			xarth.clear();
 			lastJellyTick = Integer.MIN_VALUE / 2;
 			jellyMagicUntil = -1;
@@ -2662,6 +2692,7 @@ public class CombatCheckPlugin extends Plugin
 				targetId = form.id;
 			}
 		}
+		remember(interacting);
 		StyleData.Monster monster = targetId == -1 ? null : targetRow;
 		if (monster != null)
 		{
@@ -2824,7 +2855,7 @@ public class CombatCheckPlugin extends Plugin
 
 		// 3b. the other of ruby and diamond bolts (e), when it deals more at the monster's current health
 		boltAdvice = monster != null && targetTicks <= afterAttackTicks(config.boltsAfterAttack()) && config.boltReminder() && !boltPluginOn()
-			? betterBolts(on, carried, weaponId, target(monster)) : null;
+			? betterBolts(on, carried, weaponId, target(monster), monster) : null;
 		if (boltAdvice == null && config.boltReminder() && !boltPluginOn())
 		{
 			boltAdvice = boltsToPutOn(on, carried, weaponId);
@@ -2992,6 +3023,7 @@ public class CombatCheckPlugin extends Plugin
 		c.weaponName = weaponId > 0 ? itemManager.getItemComposition(weaponId).getName() : "";
 		c.castingStaff = "Staff".equals(category) || "Bladed Staff".equals(category);
 		c.ancientSpellbook = client.getVarbitValue(VarbitID.SPELLBOOK) == ANCIENT_SPELLBOOK;
+		c.autocastSpell = c.castingStaff ? client.getVarbitValue(VarbitID.AUTOCAST_SPELL) : 0;
 		c.autocastElement = c.castingStaff ? SetEffects.autocastElement(client.getVarbitValue(VarbitID.AUTOCAST_SPELL)) : null;
 		c.ownedNames = ownedNames(worn);
 		c.onTask = onTask(fought);
@@ -3009,6 +3041,31 @@ public class CombatCheckPlugin extends Plugin
 		// its levels in this fight: the raid's scaling, then the special attacks counted on it
 		DefenceDrains.Levels levels = levels(monster);
 		SetCalc.Target t = monster.target(levels);
+		circumstances(t, monster, levels);
+		if (targetNpc != null && targetNpc.getId() == monster.id && ocellusLast.open(targetNpc, client.getTickCount()))
+		{
+			OcellusLastPhase.open(t);
+		}
+		return t;
+	}
+
+	/**
+	 * The monster as a weapon or bolts are chosen against it: itself; Ocellus in his third phase, in each of its moments, for
+	 * the choice not to follow them ({@link OcellusLastPhase#moments}).
+	 */
+	private List<SetCalc.Target> moments(StyleData.Monster monster, SetCalc.Target now)
+	{
+		if (monster.id != OcellusLastPhase.OCELLUS)
+		{
+			return Collections.singletonList(now);
+		}
+		DefenceDrains.Levels full = fullLevels(monster);
+		return OcellusLastPhase.moments(monster, full, t -> circumstances(t, monster, full));
+	}
+
+	/** What the fight adds to the monster of the table: the task, the raid, its health, what reaches it. */
+	private void circumstances(SetCalc.Target t, StyleData.Monster monster, DefenceDrains.Levels levels)
+	{
 		t.onTask = Boolean.TRUE.equals(onTask(monster));
 		t.inWilderness = client.getVarbitValue(net.runelite.api.Varbits.IN_WILDERNESS) == 1;
 		t.undead = monster.undead;
@@ -3033,7 +3090,6 @@ public class CombatCheckPlugin extends Plugin
 				BorkStun.stun(t);
 			}
 		}
-		return t;
 	}
 
 	/** True while the monster fought is Bork stunned ({@link BorkStun}). */
@@ -3090,7 +3146,8 @@ public class CombatCheckPlugin extends Plugin
 	 * slot, to the monster at the health it has now (the best of them); null when there are none or the worn ones are as
 	 * good.
 	 */
-	private WeaponAdvice betterBolts(SwitchSet.Piece[] on, List<SwitchSet.Piece> carried, int weaponId, SetCalc.Target target)
+	private WeaponAdvice betterBolts(SwitchSet.Piece[] on, List<SwitchSet.Piece> carried, int weaponId, SetCalc.Target target,
+		StyleData.Monster monster)
 	{
 		SwitchSet.Piece ammo = shotAmmo(on, weaponId);
 		int worn = ammo == null ? 0 : SetCalc.boltKind(ammo.name);
@@ -3100,6 +3157,7 @@ public class CombatCheckPlugin extends Plugin
 			return null;
 		}
 		SetCalc.Player stats = stats();
+		List<SetCalc.Target> moments = moments(monster, target);
 		if (worn == 0)
 		{
 			// no bolts on at all (an empty slot, a blessing, arrows): the best of the carried ruby, diamond and onyx bolts
@@ -3119,7 +3177,11 @@ public class CombatCheckPlugin extends Plugin
 				}
 				SwitchSet.Piece[] with = on.clone();
 				with[SwitchSet.AMMO] = p;
-				double d = SetCalc.perTick(loadout(with, weaponId), stats, target, true);
+				double d = 0;
+				for (SetCalc.Target t : moments)
+				{
+					d += SetCalc.perTick(loadout(with, weaponId), stats, t, true) / moments.size();
+				}
 				if (bestOfKind[kind] == null || d > mostOfKind[kind])
 				{
 					bestOfKind[kind] = p;
@@ -3159,6 +3221,8 @@ public class CombatCheckPlugin extends Plugin
 		// the best of the other kinds carried (ruby, diamond, onyx), each kind once (the first of it, the quiver's first)
 		SwitchSet.Piece best = null;
 		double bestGain = Double.NaN;
+		// the least gain over the moments of the monster's phase, which the choice goes by
+		double bestLeast = Double.NaN;
 		java.util.Set<Integer> tried = new java.util.HashSet<>();
 		for (SwitchSet.Piece p : others)
 		{
@@ -3171,13 +3235,20 @@ public class CombatCheckPlugin extends Plugin
 			with[SwitchSet.AMMO] = p;
 			double then = SetCalc.perTick(loadout(with, weaponId), stats, target, true);
 			double gain = SetCalc.gain(now, then);
-			if (!Double.isNaN(gain) && (best == null || gain > bestGain))
+			double least = moments.size() == 1 ? gain : Double.POSITIVE_INFINITY;
+			for (int m = 0; moments.size() > 1 && m < moments.size(); m++)
+			{
+				least = Math.min(least, SetCalc.gain(SetCalc.perTick(loadout(on, weaponId), stats, moments.get(m), true),
+					SetCalc.perTick(loadout(with, weaponId), stats, moments.get(m), true)));
+			}
+			if (!Double.isNaN(gain) && !Double.isNaN(least) && (best == null || least > bestLeast))
 			{
 				best = p;
 				bestGain = gain;
+				bestLeast = least;
 			}
 		}
-		if (best == null || (bestGain < 0.1 && !config.boltAlwaysShow()))
+		if (best == null || (Math.min(bestGain, bestLeast) < 0.1 && !config.boltAlwaysShow()))
 		{
 			return null;
 		}
@@ -3185,8 +3256,9 @@ public class CombatCheckPlugin extends Plugin
 		advice.itemId = best.itemId;
 		advice.gain = bestGain;
 		// with "all the time" on, the other bolts are shown while they are still the worse ones, in red
-		advice.worse = bestGain < 0.1;
-		advice.text = SetCalc.boltName(SetCalc.boltKind(best.name)) + " " + differenceText(bestGain)
+		advice.worse = Math.min(bestGain, bestLeast) < 0.1;
+		advice.text = SetCalc.boltName(SetCalc.boltKind(best.name)) + " "
+			+ differenceText(advice.worse ? Math.min(bestGain, bestLeast) : bestGain)
 			+ (best == quiver ? " (quiver)" : "");
 		return advice;
 	}
@@ -3237,8 +3309,12 @@ public class CombatCheckPlugin extends Plugin
 		{
 			return Boolean.FALSE;
 		}
-		return bossTask ? SetEffects.onBossTask(taskName, monsterName, awakened, master == KONAR)
-			: SetEffects.onTask(taskName, monsterCategories, knownCategories);
+		if (bossTask)
+		{
+			return SetEffects.onBossTask(taskName, monsterName, awakened, master == KONAR);
+		}
+		Boolean cave = SetEffects.onCaveTask(taskName, monsterName);
+		return cave != null ? cave : SetEffects.onTask(taskName, monsterCategories, knownCategories);
 	}
 
 	/**
@@ -3330,6 +3406,14 @@ public class CombatCheckPlugin extends Plugin
 		{
 			current = Math.max(current, SetCalc.perTick(finished, statsNow, target, false));
 		}
+		// the choice is made on the monster in every moment of its phase, the figure is of the one it is in now
+		List<SetCalc.Target> moments = moments(monster, target);
+		double[] currents = new double[moments.size()];
+		for (int m = 0; m < currents.length; m++)
+		{
+			currents[m] = moments.get(m) == target ? current : Math.max(SetCalc.perTick(now, statsNow, moments.get(m), false),
+				SetCalc.plain(finished) ? SetCalc.perTick(finished, statsNow, moments.get(m), false) : -1);
+		}
 		// the time it takes to kill the monster (a wave Ischyros: one of them, small and big in their share), the
 		// weapon in hand with its switch finished or not, whichever kills sooner; only when weapons are compared by it,
 		// and not on Verzik's first phase
@@ -3350,6 +3434,8 @@ public class CombatCheckPlugin extends Plugin
 		}
 		SetEffects.Context mine = context;
 		WeaponAdvice best = null;
+		// the least gain of the best one over the moments
+		double bestLeast = Double.NaN;
 		double minimum = minimumGain(config.weaponMinimumGain());
 		List<Integer> seen = new ArrayList<>();
 		// the NPC itself, for the forms that pray against a class (Akkha): the table's row may be another id of it
@@ -3403,6 +3489,7 @@ public class CombatCheckPlugin extends Plugin
 					SwitchSet.Piece[] after = SwitchSet.after(cls, null, with, carried);
 					int bolts = 0;
 					double other = -1;
+					double most = -1;
 					// the set the figure is for, for the time it takes to kill
 					SetCalc.Loadout chosen = null;
 					if ("Crossbow".equals(bare.category))
@@ -3423,10 +3510,11 @@ public class CombatCheckPlugin extends Plugin
 							SwitchSet.Piece[] shot = after.clone();
 							shot[SwitchSet.AMMO] = b;
 							SetCalc.Loadout l = loadout(shot, id);
-							double d = SetCalc.plain(l) ? SetCalc.perTick(l, with0, target, false) : -1;
-							if (d > other)
+							double d = SetCalc.plain(l) ? leastOver(l, with0, moments, currents) : -1;
+							if (d > most)
 							{
-								other = d;
+								most = d;
+								other = SetCalc.perTick(l, with0, target, false);
 								bolts = b == ready ? 0 : b.itemId;
 								chosen = l;
 							}
@@ -3469,8 +3557,17 @@ public class CombatCheckPlugin extends Plugin
 					// the time it takes to kill, where both weapons have one: what is dealt beyond the hitpoints is wasted
 					double ticksOther = Double.isNaN(ticksNow) || chosen == null ? Double.NaN : killTicks(chosen, with0, target, monster);
 					double gain = comparedGain(config.weaponComparison(), perTickGain, ticksNow, ticksOther);
-					if (pointsAt(gain, minimum) && beats(gain, other, best))
+					double least = gain;
+					if (moments.size() > 1)
 					{
+						// by the damage alone: the time it takes to kill him is another in each moment
+						gain = perTickGain;
+						least = chosen == null ? Double.NaN : (leastOver(chosen, with0, moments, currents) - 1) * 100;
+					}
+					if (pointsAt(least, minimum) && pointsAt(gain, moments.size() > 1 ? 0 : minimum)
+						&& (moments.size() > 1 ? best == null || least > bestLeast : beats(gain, other, best)))
+					{
+						bestLeast = least;
 						best = new WeaponAdvice();
 						best.itemId = id;
 						best.alsoItemId = bolts;
@@ -3487,6 +3584,25 @@ public class CombatCheckPlugin extends Plugin
 			context = mine;
 		}
 		return best;
+	}
+
+	/**
+	 * What a set is worth against the monster, to choose by: its figure; over more than one moment, the least it deals in one
+	 * of them to what the weapon in hand deals there ({@code currents}). Negative when it has no figure.
+	 */
+	private static double leastOver(SetCalc.Loadout l, SetCalc.Player p, List<SetCalc.Target> moments, double[] currents)
+	{
+		if (currents.length == 1)
+		{
+			return SetCalc.perTick(l, p, moments.get(0), false);
+		}
+		double least = Double.POSITIVE_INFINITY;
+		for (int m = 0; m < currents.length; m++)
+		{
+			double d = SetCalc.perTick(l, p, moments.get(m), false);
+			least = Math.min(least, currents[m] <= 0 ? -1 : d / currents[m]);
+		}
+		return least;
 	}
 
 	/** The range of the setting "Weapon: minimum gain", in percent. */
@@ -3903,6 +4019,7 @@ public class CombatCheckPlugin extends Plugin
 			l.inquisitor += p.inquisitor;
 			l.mask = Math.max(l.mask, p.mask);
 			l.salve = Math.max(l.salve, p.salve);
+			l.avarice |= p.name != null && p.name.startsWith("Amulet of avarice");
 			names.add(p.name);
 		}
 		// the crystal armour, the Void, Dharok's, Ahrim's and obsidian sets, the Berserker necklace
@@ -3942,7 +4059,7 @@ public class CombatCheckPlugin extends Plugin
 		if (element != null)
 		{
 			l.tome = element;
-			l.searingPages = "fire".equals(element) && config.searingPages();
+			l.searingPages = "fire".equals(element) && searingPages();
 			if (SetEffects.tomeInUse(shield.name, context))
 			{
 				// the piece carries the tome as plain magic damage, to be ranked; the figure applies it as the game does
@@ -3960,6 +4077,7 @@ public class CombatCheckPlugin extends Plugin
 		p.strength = client.getBoostedSkillLevel(Skill.STRENGTH);
 		p.ranged = client.getBoostedSkillLevel(Skill.RANGED);
 		p.magic = client.getBoostedSkillLevel(Skill.MAGIC);
+		p.magicUnboosted = client.getRealSkillLevel(Skill.MAGIC);
 		p.mining = client.getBoostedSkillLevel(Skill.MINING);
 		boolean zeal = zealOn();
 		p.prayerAttack = zeal ? ArchiveItems.ZEAL_ATTACK : 100 + prayer(Prayer.PIETY, 20, Prayer.CHIVALRY, 15,
@@ -4074,6 +4192,8 @@ public class CombatCheckPlugin extends Plugin
 		SetCalc.Player me = obligator ? stats() : null;
 		SetCalc.Target fought = obligator ? target(monster) : null;
 		List<SetCalc.Target> alsoHit = obligator ? thrustAlsoHits() : Collections.emptyList();
+		int[] defences = monster.id == OcellusLastPhase.OCELLUS ? OcellusLastPhase.defences(monster)
+			: new int[]{obligator ? fought.defenceLevel : in.defenceLevel};
 		int best = -1;
 		double bestScore = 0;
 		double selectedScore = -1;
@@ -4095,8 +4215,18 @@ public class CombatCheckPlugin extends Plugin
 			{
 				meleeTypes = 2;
 			}
-			double score = obligator ? SetCalc.styleFigure(held, me, fought, alsoHit, s)
-				: StyleCalc.expectedHit(in, s.type, s.stance);
+			double score = 0;
+			for (int defence : defences)
+			{
+				// one, the Defence it has; Ocellus's third phase, all of the phase's, for the style not to follow its moments
+				if (obligator)
+				{
+					fought.defenceLevel = defence;
+				}
+				in.defenceLevel = defence;
+				score += obligator ? SetCalc.styleFigure(held, me, fought, alsoHit, s)
+					: StyleCalc.expectedHit(in, s.type, s.stance);
+			}
 			if (score > bestScore)
 			{
 				bestScore = score;
@@ -4115,7 +4245,7 @@ public class CombatCheckPlugin extends Plugin
 		Advice a = new Advice();
 		a.weaponItemId = weaponId;
 		a.bestIndex = index[best];
-		a.text = bestStyle.name + " (" + bestStyle.type + ")";
+		a.text = styleText(bestStyle, styles);
 		a.gain = selectedScore <= 0 ? 100 : (bestScore / selectedScore - 1) * 100;
 		// a gain of nothing is the selected style itself or a tie: never a mistake, even with the minimum at 0
 		a.selected = a.gain <= 0;
@@ -4127,9 +4257,44 @@ public class CombatCheckPlugin extends Plugin
 	}
 
 	/**
+	 * The style as the notice names it, "Lash (slash)"; with its stance too when another style of the weapon has the same name
+	 * and type ("Thrust (crush, Aggressive)": the Obligator's two Thrusts are two buttons).
+	 */
+	static String styleText(StyleData.Style style, List<StyleData.Style> styles)
+	{
+		int same = 0;
+		for (StyleData.Style s : styles)
+		{
+			same += s.name.equals(style.name) && s.type.equals(style.type) ? 1 : 0;
+		}
+		return style.name + " (" + style.type + (same > 1 ? ", " + style.stance : "") + ")";
+	}
+
+	/** The overhead prayers' sprites in the game's cache, and the places in them with Protect from Melee, alone or with others. */
+	private static final int PRAYER_ICONS = net.runelite.api.gameval.SpriteID.HEADICONS_PRAYER;
+	private static final java.util.Set<Integer> PROTECT_FROM_MELEE = java.util.stream.Stream.of(net.runelite.api.HeadIcon.MELEE,
+		net.runelite.api.HeadIcon.RANGE_MELEE, net.runelite.api.HeadIcon.MAGE_MELEE, net.runelite.api.HeadIcon.RANGE_MAGE_MELEE)
+		.map(Enum::ordinal).collect(java.util.stream.Collectors.toSet());
+
+	/** Whether these overhead icons (each its archive and its place in it) have Protect from Melee. */
+	static boolean protectsFromMelee(int[] archives, short[] sprites)
+	{
+		for (int i = 0; archives != null && sprites != null && i < archives.length && i < sprites.length; i++)
+		{
+			if (archives[i] == PRAYER_ICONS && PROTECT_FROM_MELEE.contains((int) sprites[i]))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * The other monsters of the table the Obligator's Thrust would hit now along with the one fought, in a multicombat
 	 * area ({@link ArchiveItems#obligatorReach}: on its tile nearest the player or up to two tiles behind, two at most),
-	 * each with its own levels; none elsewhere, or with nothing in that line.
+	 * each with its own levels and the tiles of the line it stands on; none elsewhere, with nothing in that line, or while the
+	 * one fought has Protect from Melee over its head ("This pierce effect does not apply if the main target has Protect from
+	 * Melee active", OSRS Wiki, Obligator).
 	 */
 	private List<SetCalc.Target> thrustAlsoHits()
 	{
@@ -4137,7 +4302,8 @@ public class CombatCheckPlugin extends Plugin
 		NPC npc = targetNpc;
 		net.runelite.api.coords.WorldArea area = npc == null ? null : npc.getWorldArea();
 		net.runelite.api.coords.WorldPoint at = player == null ? null : player.getWorldLocation();
-		if (area == null || at == null || client.getVarbitValue(VarbitID.MULTIWAY_INDICATOR) != 1)
+		if (area == null || at == null || client.getVarbitValue(VarbitID.MULTIWAY_INDICATOR) != 1
+			|| protectsFromMelee(npc.getOverheadArchiveIds(), npc.getOverheadSpriteIds()))
 		{
 			return Collections.emptyList();
 		}
@@ -4157,7 +4323,9 @@ public class CombatCheckPlugin extends Plugin
 		List<SetCalc.Target> hit = new ArrayList<>();
 		for (int i : ArchiveItems.obligatorReach(at.getX(), at.getY(), area.getX(), area.getY(), area.getWidth(), tiles))
 		{
-			hit.add(otherTarget(rows.get(i)));
+			SetCalc.Target t = otherTarget(rows.get(i));
+			t.thrustTiles = ArchiveItems.thrustTiles(at.getX(), at.getY(), area.getX(), area.getY(), area.getWidth(), tiles.get(i));
+			hit.add(t);
 		}
 		return hit;
 	}
@@ -4282,7 +4450,7 @@ public class CombatCheckPlugin extends Plugin
 		p.speed = e.getAspeed();
 		p.inquisitor = Weapons.inquisitorWeight(name);
 		p.keep = SetEffects.keep(name, context);
-		p.carriedForUse = SetEffects.carriedForUse(name);
+		p.carriedForUse = SetEffects.carriedForUse(name, context);
 		p.mask = SetEffects.maskKind(name);
 		p.salve = SetEffects.salveKind(name);
 		p.blessing = context != null && context.ammoFree && SetEffects.isBlessing(name);
@@ -4410,19 +4578,67 @@ public class CombatCheckPlugin extends Plugin
 	/** Between startUp and shutDown: tables that arrive after the plugin was turned off are dropped. */
 	private volatile boolean running;
 
+	/** The last monster the player fought, for a report, and whether the fight is still on. */
+	private ReportWindow.Monster lastFought;
+	private boolean fightOn;
+
+	/** Keeps the monster the player attacks, one of the table or with a combat level (not a banker). */
+	private void remember(Actor attacked)
+	{
+		NPC npc = attacked instanceof NPC && !isFollower((NPC) attacked) ? (NPC) attacked : null;
+		boolean monster = npc != null && npc.getName() != null && (npc.getCombatLevel() > 0 || tableMonster(npc) != null);
+		if (monster)
+		{
+			lastFought = new ReportWindow.Monster(npc.getName(), npc.getId());
+		}
+		fightOn = monster || targetId != -1;
+	}
+
+	/** A click on "Bug or suggestion" whose window has not opened yet. Only on the Swing thread. */
+	private boolean reportAsked;
+
 	/** "Bug or suggestion" in the settings works as a button: each click opens the report window, whichever way the box ends up. */
 	@Subscribe
 	public void onConfigChanged(ConfigChanged event)
 	{
-		if ("combatcheck".equals(event.getGroup()) && "reportBug".equals(event.getKey()) && event.getNewValue() != null)
+		if (CONFIG_GROUP.equals(event.getGroup()) && "searingPages".equals(event.getKey()) && event.getNewValue() != null
+			&& javax.swing.SwingUtilities.isEventDispatchThread())
 		{
+			// set by hand in the settings (a settings profile loaded comes on another thread): this account's from now on
+			configManager.setRSProfileConfiguration(CONFIG_GROUP, SEARING_KEY, event.getNewValue());
+		}
+		if (ReportWindow.clicked(event, "combatcheck"))
+		{
+			reportAsked = true;
 			clientThread.invokeLater(() ->
 			{
-				final NPC monster = targetNpc;
-				final String name = monster == null ? null : monster.getName();
-				final String context = ReportWindow.context(client, monster);
-				javax.swing.SwingUtilities.invokeLater(() -> ReportWindow.open(client.getCanvas(), name, context, okHttpClient));
+				final String name = lastFought == null ? null : lastFought.name;
+				final String context = ReportWindow.context(client, lastFought, fightOn);
+				javax.swing.SwingUtilities.invokeLater(() ->
+				{
+					if (reportAsked)
+					{
+						reportAsked = false;
+						showReport(name, context);
+					}
+				});
 			});
 		}
+	}
+
+	/**
+	 * The settings' "Reset" puts "Bug or suggestion" back with all the others, which looks like a click on it, and calls
+	 * this right after: no report was asked for.
+	 */
+	@Override
+	public void resetConfiguration()
+	{
+		reportAsked = false;
+	}
+
+	/** Opens the report window. On the Swing thread. */
+	void showReport(String monster, String context)
+	{
+		ReportWindow.open(client.getCanvas(), monster, context, okHttpClient);
 	}
 }

@@ -49,7 +49,7 @@ final class DrainTracker
 		Object npc;
 		final List<Record> records = new ArrayList<>();
 		DefenceDrains drains = new DefenceDrains();
-		/** The game tick of the last special attack counted. */
+		/** The game tick of the last special attack that lowered something. */
 		int lastTick;
 
 		Entry(Object npc)
@@ -64,6 +64,12 @@ final class DrainTracker
 			{
 				drains.add(r.weapon, r.hit, r.tekton, r.tick);
 			}
+		}
+
+		/** The levels won back count from the last special attack that lowered one: a miss after it takes none away. */
+		void landed()
+		{
+			lastTick = drains.lastTick();
 		}
 	}
 
@@ -111,7 +117,7 @@ final class DrainTracker
 	{
 		Entry e = entry(index, npc);
 		insert(e, new Record(weapon, hit, tekton, tick, EXACT));
-		e.lastTick = Math.max(e.lastTick, tick);
+		e.landed();
 	}
 
 	/**
@@ -122,7 +128,7 @@ final class DrainTracker
 	{
 		Entry e = entry(index, npc);
 		insert(e, new Record(weapon, hit, tekton, tick, playerId));
-		e.lastTick = Math.max(e.lastTick, tick);
+		e.landed();
 	}
 
 	/** Puts the record after every one counted on the same tick or before; a later tick (an estimate) goes in its place. */
@@ -157,6 +163,7 @@ final class DrainTracker
 			return false;
 		}
 		e.rebuild();
+		e.landed();
 		return true;
 	}
 
@@ -168,12 +175,13 @@ final class DrainTracker
 	}
 
 	/**
-	 * How many special attacks are counted on this monster, the ones that lowered nothing too.
+	 * How many special attacks are counted on this monster, the ones that missed too; not Dinh's bulwark's, which lowers
+	 * nothing.
 	 */
 	int counted(int index, Object npc)
 	{
 		Entry e = byIndex.get(index);
-		return e == null || e.npc != npc ? 0 : e.records.size();
+		return e == null || e.npc != npc ? 0 : (int) e.records.stream().filter(r -> r.weapon != SpecialWeapon.BULWARK).count();
 	}
 
 	/** The special attacks of one weapon counted on a monster: how many, and the hits of theirs that landed. */
@@ -240,7 +248,7 @@ final class DrainTracker
 		return weapon == SpecialWeapon.TONALZTICS_OF_RALOS;
 	}
 
-	/** How many ticks ago, at tick {@code now}, the last special attack was counted on this monster; 0 for none. */
+	/** How many ticks ago, at tick {@code now}, the last special attack that lowered this monster landed; 0 for none. */
 	int ticksSince(int index, Object npc, int now)
 	{
 		Entry e = byIndex.get(index);
@@ -277,6 +285,13 @@ final class DrainTracker
 			byIndex.remove(index);
 			parked.put(index, new Parked(e, npcId, tick));
 		}
+	}
+
+	/** True when the drains of a monster gone from this index no more than {@code withinTicks} ago are kept for its return. */
+	boolean parked(int index, int tick, int withinTicks)
+	{
+		Parked p = parked.get(index);
+		return p != null && tick - p.tick <= withinTicks;
 	}
 
 	/**

@@ -177,6 +177,28 @@ final class ArchiveItems
 		return hit;
 	}
 
+	/**
+	 * How many of the Thrust's three tiles, in the line of {@link #obligatorReach}, a monster ({x, y, size} of its south-west
+	 * tile) stands on: its bonus damage is by them, "based on the number of tiles they occupy within the player's 3x1 attack
+	 * range: 20% damage for 2 tiles, and 40% damage for 3 tiles" (OSRS Wiki, Obligator, Large enemies). So Xarth behind a
+	 * Corpse one tile in front of him takes 20% more, not 40%.
+	 */
+	static int thrustTiles(int playerX, int playerY, int x, int y, int size, int[] other)
+	{
+		int nearX = Math.max(x, Math.min(playerX, x + size - 1));
+		int nearY = Math.max(y, Math.min(playerY, y + size - 1));
+		int dx = Integer.signum(nearX - playerX);
+		int dy = Integer.signum(nearY - playerY);
+		int tiles = 0;
+		for (int step = 0; step < 3 && (dx != 0 || dy != 0); step++)
+		{
+			int tx = nearX + step * dx;
+			int ty = nearY + step * dy;
+			tiles += tx >= other[0] && tx < other[0] + other[2] && ty >= other[1] && ty < other[1] + other[2] ? 1 : 0;
+		}
+		return tiles;
+	}
+
 	/** The Obligator's Smash style, by its name in Combat Options. */
 	static boolean smash(String styleName)
 	{
