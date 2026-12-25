@@ -461,6 +461,28 @@ public class WornSetsTest
 		assertTrue(lower.toString(), set.test(lower));
 	}
 
+	/** The next attack a tick sooner: 33% after one hit that lands, 1 - 0.67 x 0.67 = 55.11% after both. */
+	@Test
+	public void theBloodMoonArmour()
+	{
+		assertEquals(0, WornSets.bloodMoonTicks(0), 0);
+		assertEquals(0.5511, WornSets.bloodMoonTicks(1), 1e-12);
+		// a chance of a half: the first lands alone in a quarter of the attacks, and both do in another
+		assertEquals(0.25 * 0.33 + 0.25 * 0.5511, WornSets.bloodMoonTicks(0.5), 1e-12);
+	}
+
+	/** By the autocast setting: Ice Rush, Burst, Blitz and Barrage; Ghostly, Skeletal and Undead Grasp; no other. */
+	@Test
+	public void theBlueMoonArmour()
+	{
+		List<Integer> ice = Arrays.asList(34, 38, 42, 46);
+		List<Integer> grasp = Arrays.asList(56, 57, 58);
+		for (int spell = 0; spell < 70; spell++)
+		{
+			assertEquals("" + spell, ice.contains(spell) ? 0.2 : grasp.contains(spell) ? 0.5 : 0, WornSets.blueMoonAttacks(spell), 0);
+		}
+	}
+
 	/** One step is 5% accuracy and 2.5% damage. */
 	private static void assertCrystal(double accuracy, double damage, String item)
 	{

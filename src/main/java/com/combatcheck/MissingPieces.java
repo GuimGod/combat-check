@@ -6,41 +6,47 @@ package com.combatcheck;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
-import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.TreeMap;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import java.util.Set;
+import java.util.stream.DoubleStream;
 
 /**
- * What is left of a switch ({@link SwitchSet}), without the pieces to put on or to take off that would not add any damage to
- * the monster fought, and how much the rest add together.
+ * The pieces of a switch still to put on and to take off, chosen by the damage they add to the monster fought, and how much
+ * they add together. With no monster, or nothing to say of the damage, they are the ones {@link SwitchSet} tells by their
+ * bonuses.
  */
 final class MissingPieces
 {
 	/** Two figures whose ratio is this close to 1 are the same one. */
 	private static final double SAME = 1e-9;
-	/** What the pieces ranked by an effect are told apart by, besides their slot: the Salve amulets. */
-	private static final int SALVE = -1;
-	/** And the sets: the Void, and the one that goes with the weapon in hand. */
-	private static final int VOID = SwitchSet.SLOTS;
-	private static final int OWN_SET = VOID + 1;
+	/** What adds less than this share is not asked for: it would read "+0.0%". */
+	private static final double LEAST = 0.0005;
+	/** How many slots are gone over at the most from each start: all of them two or three times is enough for nearly every one. */
+	private static final int STEPS = 8 * SwitchSet.SLOTS;
+
+	/**
+	 * What adds more together than piece by piece: the Void, the set that goes with the weapon in hand, and Inquisitor's. And
+	 * the Salve amulets, next to which a Slayer helmet adds nothing (OSRS Wiki, Salve amulet).
+	 */
+	private enum Family
+	{
+		VOID, OWN_SET, INQUISITOR, SALVE
+	}
 
 	/** What a set of worn pieces deals to the monster fought, per tick; below 0 when it cannot be worked out. */
 	interface Damage
 	{
-		/** With the player's levels and the monster as they are at this moment. */
+		/** With the player's levels and the monster as they are at this moment. Below 0 too for an effect not counted. */
 		double now(SwitchSet.Piece[] worn);
 
-		/**
-		 * With the monster as it usually is: first at the levels of now, then at the player's own and at each one a potion
-		 * takes them through. NaN when the pieces have an effect that is not counted.
-		 */
+		/** With the monster as it usually is, at the levels of now. NaN when the pieces have an effect that is not weighed. */
+		double usual(SwitchSet.Piece[] worn);
+
+		/** With the monster as it usually is, at the player's own levels and at each one a potion takes them through. */
 		double[] byLevel(SwitchSet.Piece[] worn);
 
 		/** Whether a potion has the levels the weapon hits with above the player's own. */
@@ -48,17 +54,33 @@ final class MissingPieces
 	}
 
 	/** The items carried to put on, in inventory order. */
-	final List<Integer> missing;
+	final List<Integer> missing = new ArrayList<>();
 	/** The worn items to take off, in slot order. */
-	final List<Integer> off;
+	final List<Integer> off = new ArrayList<>();
+	/** What is worn once all that is done, by slot. */
+	final SwitchSet.Piece[] finished;
 	/** How much more the finished switch deals, in percent; NaN when that is not known. */
 	final double gain;
 
-	private MissingPieces(List<Integer> missing, List<Integer> off, double gain)
+	private MissingPieces(SwitchSet.Piece[] worn, List<SwitchSet.Piece> carried, SwitchSet.Piece[] finished, Damage damage)
 	{
-		this.missing = missing;
-		this.off = off;
-		this.gain = gain;
+		this.finished = finished;
+		for (SwitchSet.Piece p : carried)
+		{
+			if (finished[p.slot] == p)
+			{
+				missing.add(p.itemId);
+			}
+		}
+		for (int slot = 0; slot < finished.length; slot++)
+		{
+			if (finished[slot] == null && worn[slot] != null)
+			{
+				off.add(worn[slot].itemId);
+			}
+		}
+		gain = damage == null || missing.isEmpty() && off.isEmpty() ? Double.NaN
+			: SetCalc.gain(damage.now(worn), damage.now(finished));
 	}
 
 	/**
@@ -70,274 +92,332 @@ final class MissingPieces
 	static MissingPieces find(String combatClass, String meleeType, SwitchSet.Piece[] worn, List<SwitchSet.Piece> carried,
 		boolean takeOff, Damage damage)
 	{
-		return new Search(combatClass, meleeType, worn, takeOff, damage).find(carried);
+		SwitchSet.Piece[] finished = SwitchSet.after(combatClass, meleeType, worn, carried);
+		for (int slot = 0; slot < worn.length; slot++)
+		{
+			if (finished[slot] == null && !takeOff)
+			{
+				finished[slot] = worn[slot];
+			}
+		}
+		if (damage != null && combatClass != null)
+		{
+			finished = new Search(combatClass, meleeType, worn, carried, takeOff, damage).finished(finished);
+		}
+		return new MissingPieces(worn, carried, finished, damage);
 	}
 
+	/** The switch that deals the most to the monster, of all that the pieces worn and carried make. */
 	private static final class Search
 	{
 		private final String combatClass;
 		private final String meleeType;
 		private final SwitchSet.Piece[] worn;
+		private final List<SwitchSet.Piece> carried;
 		private final boolean takeOff;
 		private final Damage damage;
-		/** What each switch gone through deals, by level: the ways to finish one have many in common. */
-		private final Map<List<SwitchSet.Piece>, double[]> known = new HashMap<>();
+		/** Whether a Salve amulet works against the monster, worn or carried. */
+		private final boolean salve;
+		/** What each slot can hold in the end: first what it holds now, null for nothing. */
+		private final List<List<SwitchSet.Piece>> choices = new ArrayList<>();
+		/** What each switch gone through deals: the ways to finish one have many in common. */
+		private final Map<List<SwitchSet.Piece>, Deals> known = new HashMap<>();
 
-		Search(String combatClass, String meleeType, SwitchSet.Piece[] worn, boolean takeOff, Damage damage)
+		Search(String combatClass, String meleeType, SwitchSet.Piece[] worn, List<SwitchSet.Piece> carried, boolean takeOff,
+			Damage damage)
 		{
 			this.combatClass = combatClass;
 			this.meleeType = meleeType;
 			this.worn = worn;
+			this.carried = carried;
 			this.takeOff = takeOff;
 			this.damage = damage;
+			salve = SwitchSet.salveWorks(worn, carried);
+			for (int slot = 0; slot < worn.length; slot++)
+			{
+				choices.add(choices(slot));
+			}
 		}
 
 		/**
-		 * A Slayer helmet on the task, a Salve amulet against the undead, the Elemental amulet and the Chaos gauntlets are
-		 * ranked above any other piece of their slots ({@link SetEffects#TASK_PIECE}), and the pieces of a whole set above
-		 * those ({@link SetEffects#VOID_PIECE}). But the helmet adds nothing to the Salve amulet, the two amulets take the same
-		 * slot, a set may be worth less than a helmet it leaves no room for, and accuracy can be worth more than the 2 or 3 the
-		 * last two add to a spell. So the switch is finished with each way to rank some of them by their effect and the others
-		 * like any piece, and the one that deals the most stands. Each way is gone through twice: once with all the pieces worn
-		 * for an effect left out together, and once with only one piece at a time, as a single one of them may be worth putting
-		 * on.
+		 * From each switch to start with, every slot takes whichever of its pieces deals the most next to the others, over and
+		 * over. The one that deals the most in the end stands, without what adds next to nothing.
 		 */
-		private MissingPieces find(List<SwitchSet.Piece> carried)
+		SwitchSet.Piece[] finished(SwitchSet.Piece[] byBonuses)
 		{
-			TreeMap<Integer, List<SwitchSet.Piece>> effects = effects(carried);
-			int best = 0;
-			Left asked = new Left(carried);
-			double[] most = null;
-			for (int way = 0; damage != null && way < 2 << effects.size(); way++)
+			SwitchSet.Piece[] best = null;
+			for (SwitchSet.Piece[] start : starts(byBonuses))
 			{
-				rank(effects, way / 2);
-				Left left = new Left(carried);
-				double[] deals = deals(withoutSpare(left, way % 2 == 0));
-				if (most == null || against(most, deals) < 1 - SAME)
+				SwitchSet.Piece[] done = climbed(start);
+				if (best == null || against(done, best, SAME) > 1 + SAME)
 				{
-					most = deals;
-					best = way / 2;
-					asked = left;
+					best = done;
 				}
 			}
-			rank(effects, best);
-			SwitchSet.Piece[] done = finished(asked);
-			List<Integer> missing = SwitchSet.missing(combatClass, meleeType, worn, asked.carried);
-			List<Integer> off = new ArrayList<>();
-			for (int slot = 0; slot < done.length; slot++)
-			{
-				if (done[slot] == null && worn[slot] != null)
-				{
-					off.add(worn[slot].itemId);
-				}
-			}
-			// the pieces are given back ranked as they came
-			rank(effects, 0);
-			return new MissingPieces(missing, off, damage == null || missing.isEmpty() && off.isEmpty() ? Double.NaN
-				: SetCalc.gain(damage.now(worn), damage.now(done)));
+			return worthIt(best);
 		}
 
-		/** Leaves out what is not worth a change of gear; the switch finished with the rest. */
-		private SwitchSet.Piece[] withoutSpare(Left left, boolean together)
+		private List<SwitchSet.Piece> choices(int slot)
 		{
-			SwitchSet.Piece[] done = finished(left);
-			for (List<SwitchSet.Piece> spare = spare(done, together); !spare.isEmpty(); spare = spare(done, together))
+			SwitchSet.Piece on = worn[slot];
+			List<SwitchSet.Piece> of = new ArrayList<>();
+			of.add(on);
+			SwitchSet.Piece weapon = worn[SwitchSet.WEAPON];
+			if (slot == SwitchSet.WEAPON || slot == SwitchSet.AMMO || slot == SwitchSet.SHIELD && weapon != null && weapon.twoHanded)
 			{
-				for (SwitchSet.Piece p : spare)
+				return of;
+			}
+			double least = on == null ? 0 : least(on);
+			if (on != null && takeOff && least == 0 && !on.carriedForUse && holdsBack(on))
+			{
+				of.add(null);
+			}
+			for (SwitchSet.Piece p : carried)
+			{
+				if (p.slot == slot && !p.carriedForUse && offers(p) && p.setBonus >= least
+					&& !(on != null && SetEffects.keptOver(on.name, p.name))
+					&& of.stream().noneMatch(other -> other != null && other.itemId == p.itemId))
 				{
-					if (worn[p.slot] == p)
+					of.add(p);
+				}
+			}
+			return of;
+		}
+
+		/**
+		 * The least effect a carried piece needs to take the place of a worn one, 0 for none. A set worn whole stays on whatever
+		 * it deals, but for the pieces of the Elite Void; and one worn for something no figure tells, but for a set's piece.
+		 */
+		private double least(SwitchSet.Piece on)
+		{
+			Family set = family(on);
+			boolean whole = (set == Family.VOID || set == Family.OWN_SET) && (SetEffects.wornForMore(on) || carried.stream()
+				.noneMatch(p -> family(p) == set && (worn[p.slot] == null || family(worn[p.slot]) != set)));
+			return whole ? Math.nextUp(on.setBonus)
+				: SwitchSet.keeps(on, salve) && on.setBonus < SetEffects.NECKLACE ? SetEffects.VOID_PIECE : 0;
+		}
+
+		/** Whether a carried piece has a bonus or an effect for the weapon in hand. */
+		private boolean offers(SwitchSet.Piece p)
+		{
+			return p.setBonus > 0 || SetEffects.EFARITAYS_AID.equals(p.name) || bonuses(p).anyMatch(bonus -> bonus > 0);
+		}
+
+		/** Whether a worn piece has a bonus below 0 for the weapon in hand: an empty slot may do more. */
+		private boolean holdsBack(SwitchSet.Piece on)
+		{
+			return bonuses(on).anyMatch(bonus -> bonus < 0);
+		}
+
+		private DoubleStream bonuses(SwitchSet.Piece p)
+		{
+			return StyleCalc.MAGIC.equals(combatClass) ? DoubleStream.of(p.magic, p.magicDamage)
+				: StyleCalc.RANGED.equals(combatClass) ? DoubleStream.of(p.ranged, p.rangedStrength)
+				: DoubleStream.of(p.stab, p.slash, p.crush, p.strength);
+		}
+
+		/**
+		 * The switches to start from: the one the bonuses give and what is worn; then, as a set may only be worth it whole and
+		 * a Salve amulet with another helmet, the first of them with no set and no such amulet, and with each one alone.
+		 */
+		private List<SwitchSet.Piece[]> starts(SwitchSet.Piece[] byBonuses)
+		{
+			SwitchSet.Piece[] first = worn.clone();
+			SwitchSet.Piece[] asWorn = worn.clone();
+			SwitchSet.Piece[] none = worn.clone();
+			Set<Family> families = EnumSet.noneOf(Family.class);
+			for (int slot = 0; slot < worn.length; slot++)
+			{
+				List<SwitchSet.Piece> of = choices.get(slot);
+				SwitchSet.Piece p = byBonuses[slot];
+				if (p != null && always(p))
+				{
+					// put on whatever it deals
+					first[slot] = asWorn[slot] = none[slot] = p;
+				}
+				else if (of.size() > 1)
+				{
+					first[slot] = of.contains(p) ? p : worn[slot];
+					SwitchSet.Piece plain = highest(slot, null);
+					none[slot] = first[slot] == null || family(first[slot]) == null ? first[slot]
+						: plain != null || of.contains(null) ? plain : worn[slot];
+					of.stream().filter(o -> o != null && family(o) != null).forEach(o -> families.add(family(o)));
+				}
+			}
+			List<SwitchSet.Piece[]> starts = new ArrayList<>(Arrays.asList(first, asWorn));
+			if (!families.isEmpty())
+			{
+				starts.add(none);
+			}
+			for (Family family : families)
+			{
+				SwitchSet.Piece[] with = none.clone();
+				for (int slot = 0; slot < with.length; slot++)
+				{
+					SwitchSet.Piece of = with[slot] != null && always(with[slot]) ? null : highest(slot, family);
+					with[slot] = of == null ? with[slot] : of;
+				}
+				starts.add(with);
+			}
+			return starts;
+		}
+
+		/** The choice for a slot with the highest bonuses of a family, or of none for null; null when there is no such piece. */
+		private SwitchSet.Piece highest(int slot, Family family)
+		{
+			SwitchSet.Piece highest = null;
+			for (SwitchSet.Piece p : choices.get(slot))
+			{
+				if (p != null && family(p) == family && (highest == null
+					|| p.score(combatClass, meleeType) > highest.score(combatClass, meleeType)))
+				{
+					highest = p;
+				}
+			}
+			return highest;
+		}
+
+		private SwitchSet.Piece[] climbed(SwitchSet.Piece[] start)
+		{
+			SwitchSet.Piece[] done = start;
+			// until every slot was gone over with nothing changed
+			int same = 0;
+			for (int step = 0; same < done.length && step < STEPS; step++)
+			{
+				int slot = step % done.length;
+				SwitchSet.Piece before = done[slot];
+				for (SwitchSet.Piece p : before != null && always(before) ? Arrays.asList(before) : choices.get(slot))
+				{
+					SwitchSet.Piece[] with = with(done, slot, p);
+					if (p != done[slot] && against(with, done, SAME) > 1 + SAME)
 					{
-						left.staysOn.add(p);
-					}
-					else
-					{
-						// not asked for; without it another carried piece may be
-						left.carried.remove(p);
+						done = with;
 					}
 				}
-				done = finished(left);
+				same = done[slot] == before ? same + 1 : 1;
 			}
 			return done;
 		}
 
-		/** The pieces ranked by an effect, worn and carried, by what they are told apart by ({@link #effect}). */
-		private TreeMap<Integer, List<SwitchSet.Piece>> effects(List<SwitchSet.Piece> carried)
+		/** A switch without the changes that add next to nothing, the one that adds the least undone first. */
+		private SwitchSet.Piece[] worthIt(SwitchSet.Piece[] done)
 		{
-			TreeMap<Integer, List<SwitchSet.Piece>> effects = Stream.concat(Arrays.stream(worn), carried.stream())
-				.filter(p -> p != null && p.setBonus >= SetEffects.TASK_PIECE && !SetEffects.wornForMore(p))
-				.collect(Collectors.groupingBy(MissingPieces::effect, TreeMap::new, Collectors.toList()));
-			// a whole set that is worn stays on: only one with a piece still to be put on is weighed
-			effects.keySet().removeIf(set -> set >= VOID && carried.stream().noneMatch(p -> effect(p) == set
-				&& (worn[p.slot] == null || effect(worn[p.slot]) != set)));
-			return effects;
-		}
-
-		/** The worn pieces once every missing one is put on, and off the ones to take off. */
-		private SwitchSet.Piece[] finished(Left left)
-		{
-			SwitchSet.Piece[] done = SwitchSet.after(combatClass, meleeType, worn, left.carried);
+			SwitchSet.Piece[] most = null;
 			for (int slot = 0; slot < done.length; slot++)
 			{
-				if (done[slot] == null && (!takeOff || left.staysOn.contains(worn[slot])))
+				if (done[slot] != worn[slot] && (done[slot] == null || !always(done[slot])))
 				{
-					done[slot] = worn[slot];
+					SwitchSet.Piece[] without = with(done, slot, worn[slot]);
+					if (most == null || against(without, most, SAME) > 1 + SAME)
+					{
+						most = without;
+					}
 				}
 			}
-			return done;
+			// where nothing can be said of the two, the bonuses stand
+			return most != null && against(done, most, LEAST) < 1 + LEAST ? worthIt(most) : done;
+		}
+
+		private static SwitchSet.Piece[] with(SwitchSet.Piece[] pieces, int slot, SwitchSet.Piece p)
+		{
+			SwitchSet.Piece[] with = pieces.clone();
+			with[slot] = p;
+			return with;
 		}
 
 		/**
-		 * What to leave out of the finished switch: of all that can be ({@link #groups}), what it does best without, if it deals
-		 * as much or more then, or if it deals less than what is worn ({@link #least}). Empty when all of it is worth the
-		 * change, or when nothing can be said of now, with it, without that or as things are.
-		 */
-		private List<SwitchSet.Piece> spare(SwitchSet.Piece[] done, boolean together)
-		{
-			List<SwitchSet.Piece> spare = Collections.emptyList();
-			double[] most = null;
-			for (List<SwitchSet.Piece> group : groups(done, together))
-			{
-				SwitchSet.Piece[] rest = done.clone();
-				group.forEach(p -> rest[p.slot] = worn[p.slot]);
-				double[] without = deals(rest);
-				if (most == null || against(most, without) < 1 - SAME)
-				{
-					most = without;
-					spare = group;
-				}
-			}
-			double[] all = deals(done);
-			double[] least = least(done);
-			return most != null && (most[0] >= 0 || least[0] >= 0)
-				&& (against(most, all) > 1 - SAME || against(all, least) < 1 - SAME) ? spare : Collections.emptyList();
-		}
-
-		/** What the worn pieces deal with the ones put on that are never left out: what the others have to add to. */
-		private double[] least(SwitchSet.Piece[] done)
-		{
-			SwitchSet.Piece[] least = worn.clone();
-			for (int slot = 0; slot < done.length; slot++)
-			{
-				least[slot] = done[slot] != null && always(done[slot]) ? done[slot] : worn[slot];
-			}
-			return deals(least);
-		}
-
-		/** What a switch deals, by level. */
-		private double[] deals(SwitchSet.Piece[] pieces)
-		{
-			return known.computeIfAbsent(Arrays.asList(pieces), of -> damage.byLevel(pieces));
-		}
-
-		/**
-		 * What may be left out of the finished switch: each piece put on, each one taken off (told by the piece itself, that
-		 * stays on), and all the ones worn for an effect together.
-		 */
-		private List<List<SwitchSet.Piece>> groups(SwitchSet.Piece[] done, boolean together)
-		{
-			List<List<SwitchSet.Piece>> groups = new ArrayList<>();
-			List<SwitchSet.Piece> effects = new ArrayList<>();
-			for (int slot = 0; slot < done.length; slot++)
-			{
-				SwitchSet.Piece p = done[slot];
-				if (p == worn[slot] || p != null && always(p))
-				{
-					continue;
-				}
-				groups.add(Collections.singletonList(p == null ? worn[slot] : p));
-				if (p != null && p.setBonus > 0)
-				{
-					effects.add(p);
-				}
-			}
-			if (together && effects.size() > 1)
-			{
-				groups.add(effects);
-			}
-			return groups;
-		}
-
-		/**
-		 * What one switch deals for each point of another; NaN when they cannot be compared. With no potion on, at the level of
-		 * now, unless they deal the same at it. With one, over all the levels it goes through: a point of strength raises the
-		 * max hit at one level and not at the next, and judged by the level of now a piece would come and go as the potion
+		 * What one switch deals for each point of another; NaN when they cannot be compared. With no potion on, at the levels of
+		 * now, unless they deal the same at them. With one, over all the levels it goes through: a point of strength raises the
+		 * max hit at one level and not at the next, and judged by the levels of now a piece would come and go as the potion
 		 * wears off.
 		 */
-		private double against(double[] one, double[] other)
+		private double against(SwitchSet.Piece[] one, SwitchSet.Piece[] other, double same)
 		{
-			if (Double.isNaN(one[0]) || Double.isNaN(other[0]))
+			Deals first = deals(one);
+			Deals second = deals(other);
+			if (Double.isNaN(first.now) || Double.isNaN(second.now))
 			{
 				return Double.NaN;
 			}
-			if (one[0] < 0 != other[0] < 0)
+			if (first.now < 0 != second.now < 0)
 			{
 				// one of them alone has a figure now
-				return one[0] < 0 ? 0 : Double.POSITIVE_INFINITY;
+				return first.now < 0 ? 0 : Double.POSITIVE_INFINITY;
 			}
-			if (!damage.potion() && Math.abs(one[0] / other[0] - 1) > SAME)
+			if (!damage.potion() && first.now >= 0 && differ(first.now, second.now, same))
 			{
-				return one[0] / other[0];
+				return first.now / second.now;
 			}
 			double a = 0;
 			double b = 0;
+			int both = 0;
 			int more = 0;
-			for (int level = 1; level < one.length; level++)
+			for (int level = 0; level < first.byLevel().length; level++)
 			{
-				if (one[level] >= 0 && other[level] >= 0)
+				boolean has = first.byLevel()[level] >= 0;
+				boolean otherHas = second.byLevel()[level] >= 0;
+				if (has && otherHas)
 				{
-					a += one[level];
-					b += other[level];
+					a += first.byLevel()[level];
+					b += second.byLevel()[level];
+					both++;
 				}
-				else
-				{
-					more += (one[level] >= 0 ? 1 : 0) - (other[level] >= 0 ? 1 : 0);
-				}
+				more += (has ? 1 : 0) - (otherHas ? 1 : 0);
 			}
-			// where they deal the same, the one with a figure at more of the levels
-			return more == 0 || Math.abs(a / b - 1) > SAME ? a / b : more > 0 ? Double.POSITIVE_INFINITY : 0;
+			if (more != 0 && !differ(a, b, same))
+			{
+				// where they deal the same, the one with a figure at more of the levels
+				return more > 0 ? Double.POSITIVE_INFINITY : 0;
+			}
+			// two that deal nothing are the same
+			return both == 0 ? Double.NaN : a == b ? 1 : a / b;
 		}
-	}
 
-	/** What is still in question of a switch: the pieces that may be put on, and the worn ones that are not taken off. */
-	private static final class Left
-	{
-		final List<SwitchSet.Piece> carried;
-		final Collection<SwitchSet.Piece> staysOn = new HashSet<>();
-
-		Left(List<SwitchSet.Piece> carried)
+		private static boolean differ(double a, double b, double same)
 		{
-			this.carried = new ArrayList<>(carried);
+			return Math.abs(a - b) > same * Math.max(a, b);
+		}
+
+		private Deals deals(SwitchSet.Piece[] pieces)
+		{
+			return known.computeIfAbsent(Arrays.asList(pieces), of -> new Deals(damage, pieces));
 		}
 	}
 
-	/** The slot of a piece; or, for one ranked by its effect, that of the Salve amulets or of the set it is a part of. */
-	private static int effect(SwitchSet.Piece p)
+	/** What one switch deals: at the levels of now, and by level the first time that is asked for. */
+	private static final class Deals
+	{
+		private final Damage damage;
+		private final SwitchSet.Piece[] pieces;
+		final double now;
+		private double[] byLevel;
+
+		Deals(Damage damage, SwitchSet.Piece[] pieces)
+		{
+			this.damage = damage;
+			this.pieces = pieces;
+			now = damage.usual(pieces);
+		}
+
+		double[] byLevel()
+		{
+			if (byLevel == null)
+			{
+				byLevel = damage.byLevel(pieces);
+			}
+			return byLevel;
+		}
+	}
+
+	/** The family a piece belongs to with the weapon in hand and this monster, or null. */
+	private static Family family(SwitchSet.Piece p)
 	{
 		if (p.setBonus >= SetEffects.VOID_PIECE)
 		{
-			return p.name.toLowerCase(Locale.ROOT).contains("void ") ? VOID : OWN_SET;
+			return p.name.toLowerCase(Locale.ROOT).contains("void ") ? Family.VOID : Family.OWN_SET;
 		}
-		return p.salve > 0 ? SALVE : p.slot;
-	}
-
-	/** Ranks the pieces of each effect by it, but those whose bit is in {@code out}: they are like any other of their slot. */
-	private static void rank(TreeMap<Integer, List<SwitchSet.Piece>> effects, int out)
-	{
-		int bit = 1;
-		for (Map.Entry<Integer, List<SwitchSet.Piece>> effect : effects.entrySet())
-		{
-			boolean by = (out & bit) == 0;
-			double bonus = effect.getKey() >= VOID ? SetEffects.VOID_PIECE : SetEffects.TASK_PIECE;
-			for (SwitchSet.Piece p : effect.getValue())
-			{
-				if (p.keep != by)
-				{
-					p.keep = by;
-					p.setBonus += by ? bonus : -bonus;
-				}
-			}
-			bit <<= 1;
-		}
+		return p.salve > 0 && p.setBonus >= SetEffects.TASK_PIECE ? Family.SALVE
+			: p.inquisitor > 0 && p.setBonus > 0 ? Family.INQUISITOR : null;
 	}
 
 	/** A set worn for more than its damage; and a blessing, put on for its prayer bonus, into a slot nothing else uses. */

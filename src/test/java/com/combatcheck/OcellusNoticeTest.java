@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -234,12 +235,16 @@ public class OcellusNoticeTest
 		Object context = method("contextFor", int.class, String.class, String.class, ItemContainer.class)
 			.invoke(plugin, weapon, StyleCalc.RANGED, null, w);
 		field(CombatCheckPlugin.class, "context").set(plugin, context);
-		Object on = method("pieces", ItemContainer.class).invoke(plugin, w);
+		SwitchSet.Piece[] on = (SwitchSet.Piece[]) method("pieces", ItemContainer.class).invoke(plugin, w);
+		@SuppressWarnings("unchecked")
+		List<SwitchSet.Piece> carried = (List<SwitchSet.Piece>) method("inventoryPieces").invoke(plugin);
+		SwitchSet.Piece[] done = SwitchSet.after(StyleCalc.RANGED, null, on, carried);
 		try
 		{
 			boolean same = CombatCheckPlugin.changesForm("Ocellus");
 			CombatCheckPlugin.WeaponAdvice a = (CombatCheckPlugin.WeaponAdvice) method("betterWeapon", StyleData.Monster.class,
-				ItemContainer.class, int.class, SwitchSet.Piece[].class, boolean.class).invoke(plugin, data.monster(16677), w, weapon, on, same);
+				ItemContainer.class, int.class, SwitchSet.Piece[].class, SwitchSet.Piece[].class, boolean.class)
+				.invoke(plugin, data.monster(16677), w, weapon, on, done, same);
 			return a == null ? NOTHING : names.get(a.itemId) + (a.alsoItemId > 0 ? " + " + names.get(a.alsoItemId) : "");
 		}
 		catch (InvocationTargetException e)

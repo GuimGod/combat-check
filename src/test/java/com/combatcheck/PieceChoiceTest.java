@@ -4,6 +4,7 @@
  */
 package com.combatcheck;
 
+import static com.combatcheck.PiecesTest.BLOOD_MOON;
 import static com.combatcheck.PiecesTest.GRAARDOR;
 import static com.combatcheck.PiecesTest.MELEE;
 import static com.combatcheck.PiecesTest.NOTHING;
@@ -284,6 +285,261 @@ public class PieceChoiceTest
 		return always;
 	}
 
+	/**
+	 * Every piece carried for a slot is weighed, not only the one with the highest bonuses. The whip in the accurate style
+	 * with no ring: 110 x 193 = 21,230 and hits up to 34. The Bellator ring (20 of slash, 6 of strength) makes it 110 x 213 =
+	 * 23,430 and 35, the Ultor ring (12 of strength) 21,230 and 36. On a Fire giant (Defence 74 x 67 = 4,958) the strength is
+	 * worth more, on General Graardor (259 x 154 = 39,886) the accuracy.
+	 */
+	@Test
+	public void everyPieceCarriedForASlotIsWeighed()
+	{
+		String[] rings = {"Bellator ring", "Ultor ring"};
+		for (int first = 0; first <= 1; first++)
+		{
+			PiecesTest.Game g = new PiecesTest.Game().style(1).attack(7251, "Fire giant").wear("Abyssal whip").wear(MELEE)
+				.bare("Ultor ring").carry(rings[first], rings[1 - first]);
+			assertEquals(list("Ultor ring"), g.left());
+			assertEquals(100 * (mean(36) / mean(34) - 1), g.gain(), 1e-9);
+			assertEquals(list("Bellator ring"), g.attack(GRAARDOR, "General Graardor").left());
+			assertEquals(100 * (23430 * mean(35) / (21230 * mean(34)) - 1), g.gain(), 1e-9);
+		}
+	}
+
+	/**
+	 * So is a set. The Inquisitor's mace with no armour on, on Vorkath: his defence is the lowest to stab, 223 x 90 = 20,070,
+	 * and there Inquisitor's three pieces only have their 12 of strength, for the 18 of Torva's: 108 x 163 = 17,604 and hits up
+	 * to 36 without, 38 and 39 with them. Three pieces of one and none of the other, or the other way about on General
+	 * Graardor, who is hit with crush.
+	 */
+	@Test
+	public void everySetCarriedIsWeighed()
+	{
+		String[] inquisitor = {"Inquisitor's great helm", "Inquisitor's hauberk", "Inquisitor's plateskirt"};
+		PiecesTest.Game g = vorkath().style(0).wear("Inquisitor's mace").wear(MELEE).bare(TORVA).carry(inquisitor).carry(TORVA);
+		assertEquals(list(TORVA), g.left());
+		assertEquals(100 * (mean(39) / mean(36) - 1), g.gain(), 1e-9);
+		assertEquals(list(inquisitor), g.attack(GRAARDOR, "General Graardor").left());
+	}
+
+	/**
+	 * A piece is not asked for when what it adds would read "+0.0%". The whip on an Ammonite Crab (Defence 10 x 64 = 640):
+	 * 110 x 193 = 21,230, and 110 x 194 = 21,340 with a ring of 1 of slash, are 0.008% apart. On General Graardor they are 0.5%.
+	 */
+	@Test
+	public void aPieceThatAddsNextToNothingIsNotAskedFor()
+	{
+		PiecesTest.Game g = new PiecesTest.Game().style(1).attack(7799, "Ammonite Crab").wear("Abyssal whip").wear(MELEE)
+			.bare("Ultor ring");
+		g.add(1, "A ring", ItemEquipmentStats.builder().slot(RING).aslash(1).build(), false);
+		assertEquals(NOTHING, g.left());
+		assertEquals(list("A ring"), g.attack(GRAARDOR, "General Graardor").left());
+		assertEquals(100 * (194 / 193.0 - 1), g.gain(), 1e-9);
+	}
+
+	/**
+	 * With a weapon that does nothing to the monster no piece adds a thing (OSRS Wiki, Kurask: only leaf-bladed weapons and
+	 * broad ammunition hurt it), and none is asked for or off.
+	 */
+	@Test
+	public void aWeaponThatDealsNothing()
+	{
+		PiecesTest.Game g = new PiecesTest.Game().style(1).attack(410, "Kurask").wear("Abyssal whip", "Masori body (f)").carry(MELEE);
+		assertEquals(NOTHING, g.left());
+		assertEquals(NOTHING, g.off());
+		g = new PiecesTest.Game().style(1).attack(410, "Kurask").wear("Twisted bow", "Dragon arrow", "Torva platebody").carry(RANGED);
+		assertEquals(NOTHING, g.left());
+		assertEquals(NOTHING, g.off());
+	}
+
+	/**
+	 * In flight the Archive Guardian takes nothing from a melee weapon that is no polearm: nothing is asked for until it lands.
+	 * Of the two rings it is the one of accuracy with the whip and the one of strength with the scythe.
+	 */
+	@Test
+	public void theArchiveGuardianInFlight()
+	{
+		int flight = 16659;
+		for (int id : new int[]{GuardianLevels.GROUND, flight})
+		{
+			assertEquals("" + id, NOTHING, new PiecesTest.Game().attack(id, "Archive Guardian").wear("Scythe of Vitur").wear(MELEE)
+				.carry("Bellator ring").left());
+			assertEquals("" + id, id == flight ? NOTHING : list("Bellator ring"), new PiecesTest.Game().style(1)
+				.attack(id, "Archive Guardian").wear("Abyssal whip").wear(MELEE).bare("Ultor ring").carry("Ultor ring", "Bellator ring")
+				.left());
+			assertEquals("" + id, list("Ultor ring"), new PiecesTest.Game().style(1).attack(id, "Archive Guardian")
+				.wear("Noxious halberd").wear(MELEE).bare("Ultor ring").carry("Ultor ring").left());
+		}
+	}
+
+	/**
+	 * The Berserker necklace makes each hit of a TzHaar weapon a fifth higher, and has 10 of accuracy less than nothing (OSRS
+	 * Wiki, Berserker necklace). The Toktz-xil-ak with no amulet: 107 x 133 = 14,231 and hits up to 29; with the necklace 110 x
+	 * 123 = 13,530 and 30, each a fifth higher; with the Amulet of rancour 107 x 158 = 16,906 and 31. On General Graardor (259 x
+	 * 154 = 39,886) the rancour deals more, on an Ammonite Crab (640) the necklace: that one is asked for, whether the other
+	 * is on or not.
+	 */
+	@Test
+	public void theBerserkerNecklaceOrABetterAmulet()
+	{
+		double raised = 1;
+		for (int hit = 1; hit <= 30; hit++)
+		{
+			raised += hit * 6 / 5;
+		}
+		raised /= 31;
+		String[] amulets = {"Berserker necklace", "Amulet of rancour"};
+		for (int better = 0; better <= 1; better++)
+		{
+			double[] with = better == 0 ? new double[]{(1 - 642 / (2 * 13531.0)) * raised, (1 - 642 / (2 * 16907.0)) * mean(31)}
+				: new double[]{13530 * raised, 16906 * mean(31)};
+			double none = better == 0 ? (1 - 642 / (2 * 14232.0)) * mean(29) : 14231 * mean(29);
+			for (int first = 0; first <= 1; first++)
+			{
+				PiecesTest.Game g = tzhaar(better).carry(amulets[first], amulets[1 - first]);
+				assertEquals(list(amulets[better]), g.left());
+				assertEquals(100 * (with[better] / none - 1), g.gain(), 1e-9);
+			}
+			assertEquals("the better on", NOTHING, tzhaar(better).wear(amulets[better]).carry(amulets[1 - better]).left());
+			PiecesTest.Game g = tzhaar(better).wear(amulets[1 - better]).carry(amulets[better]);
+			assertEquals("the other on", list(amulets[better]), g.left());
+			assertEquals(100 * (with[better] / with[1 - better] - 1), g.gain(), 1e-9);
+		}
+	}
+
+	private static PiecesTest.Game tzhaar(int monster)
+	{
+		return (monster == 0 ? new PiecesTest.Game().style(1).attack(7799, "Ammonite Crab") : graardor()).wear("Toktz-xil-ak")
+			.wear(MELEE).bare("Amulet of rancour");
+	}
+
+	/**
+	 * With any other weapon the necklace is 7 of strength for 10 of accuracy. The whip with it on: 110 x 158 = 17,380 and hits
+	 * up to 35; with nothing there 110 x 168 = 18,480 and 34. On General Graardor it is better off, on an Ammonite Crab not.
+	 */
+	@Test
+	public void aPieceWorseThanAnEmptySlotOnOneMonsterOnly()
+	{
+		PiecesTest.Game g = graardor().wear("Abyssal whip").wear(MELEE).wear("Berserker necklace");
+		assertEquals(NOTHING, g.left());
+		assertEquals(list("Berserker necklace"), g.off());
+		assertEquals(100 * (18480 * mean(34) / (17380 * mean(35)) - 1), g.gain(), 1e-9);
+		g.attack(7799, "Ammonite Crab").next();
+		assertEquals(NOTHING, g.off());
+	}
+
+	/** An attack of the Dual macuahuitl (OSRS Wiki): two halves of the max hit, the second only when the first lands. */
+	private static double twoHits(double lands, int max)
+	{
+		return lands * (mean(max / 2) + lands * mean(max - max / 2));
+	}
+
+	/**
+	 * With the Blood Moon armour the next attack of the Dual macuahuitl comes a tick sooner after 33% of the attacks with one
+	 * hit that lands and 55.11% of those with two (OSRS Wiki, Blood Moon armour). Its pieces have 10 of strength, Torva's 18.
+	 * With the rest on:
+	 * <ul>
+	 * <li>on an Abyssal demon (Defence 144 x 84 = 12,096), 107 x 232 = 24,824 and up to 35 for the set, 37 for Torva: 4.5%
+	 * more damage, in 3.62 ticks an attack for 4;
+	 * <li>on General Graardor (39,886), 110 x 232 = 25,520 and 34 or 36: 2.4% less, and Torva stays on;
+	 * <li>on the demon on a task, less than the Slayer helmet by itself.
+	 * </ul>
+	 */
+	@Test
+	public void theBloodMoonSetWhereItDealsMore()
+	{
+		double lands = 1 - 12098 / (2 * 24825.0);
+		double ticks = 4 - lands * ((1 - lands) * 0.33 + lands * 0.5511);
+		PiecesTest.Game g = abyssalDemon().wear("Dual macuahuitl").wear(MELEE).carry(BLOOD_MOON);
+		assertEquals(list(BLOOD_MOON), g.left());
+		assertEquals(100 * (twoHits(lands, 35) / ticks / (twoHits(lands, 37) / 4) - 1), g.gain(), 1e-9);
+		assertEquals(NOTHING, g.attack(GRAARDOR, "General Graardor").left());
+		assertEquals(NOTHING, abyssalDemon().task("Abyssal demons").wear("Dual macuahuitl").wear(MELEE).wear("Slayer helmet (i)")
+			.carry(BLOOD_MOON).left());
+		assertEquals(list("Slayer helmet (i)"), abyssalDemon().task("Abyssal demons").wear("Dual macuahuitl").wear(MELEE)
+			.carry(BLOOD_MOON).carry("Slayer helmet (i)").left());
+	}
+
+	/**
+	 * With its set the Blue Moon spear has a melee attack for nothing after 20% of the ice spells and 50% of the grasp spells
+	 * that land, and after no other spell on autocast (OSRS Wiki, Blue Moon armour). On an Ammonite Crab, which everything
+	 * hits, that is more than the Ancestral robes add; on General Graardor it is not. There is no percentage: the wiki does not
+	 * tell with which style the spear attacks. With no spell on autocast it is not known whether the ones cast are of those:
+	 * worn, the set stays on, and it is not asked for.
+	 */
+	@Test
+	public void theBlueMoonSetWithTheSpellsThatHold()
+	{
+		int fireSurge = 51;
+		int smokeBarrage = 43;
+		int iceBarrage = 46;
+		int undeadGrasp = 58;
+		for (int spell : new int[]{iceBarrage, undeadGrasp})
+		{
+			PiecesTest.noPercentage(blueMoonSpear(7799, "Ammonite Crab", spell).wear(PiecesTest.MAGIC).carry(BLUE_MOON), BLUE_MOON);
+			assertEquals(NOTHING, blueMoonSpear(GRAARDOR, "General Graardor", spell).wear(PiecesTest.MAGIC).carry(BLUE_MOON).left());
+		}
+		for (int spell : new int[]{fireSurge, smokeBarrage, 0})
+		{
+			assertEquals("" + spell, NOTHING, blueMoonSpear(7799, "Ammonite Crab", spell).wear(PiecesTest.MAGIC).carry(BLUE_MOON)
+				.left());
+			assertEquals("" + spell, spell == 0 ? NOTHING : list(PiecesTest.ANCESTRAL), blueMoonSpear(GRAARDOR, "General Graardor", spell)
+				.wear(PiecesTest.MAGIC).wear(BLUE_MOON).carry(PiecesTest.ANCESTRAL).left());
+		}
+	}
+
+	private static final String[] BLUE_MOON = {"Blue Moon helm", "Blue Moon chestplate", "Blue Moon tassets"};
+
+	private static PiecesTest.Game blueMoonSpear(int id, String monster, int spell)
+	{
+		PiecesTest.Game g = new PiecesTest.Game().style(4).attack(id, monster).wear("Blue Moon spear");
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, spell);
+		return g;
+	}
+
+	/** Putting it on skulls the player (OSRS Wiki, Amulet of avarice), whatever it would add: it is never asked for. */
+	@Test
+	public void theAmuletOfAvariceIsNotAskedFor()
+	{
+		for (int id : new int[]{7940, GRAARDOR})
+		{
+			assertEquals(NOTHING, new PiecesTest.Game().style(1).attack(id, id == GRAARDOR ? "General Graardor" : "Revenant dragon")
+				.wear("Abyssal whip").wear(MELEE).bare("Amulet of rancour").carry("Amulet of avarice").left());
+		}
+	}
+
+	/**
+	 * A ring with no bonus at all. Against a vampyre of tier 1 it adds a tenth to every hit, 37 for 34, and the Ultor ring 2
+	 * to the max; one of tier 2 a weapon that is not of silver does not hurt without it (OSRS Wiki, Efaritay's aid).
+	 */
+	@Test
+	public void efaritaysAidOverAnotherRing()
+	{
+		for (int tier = 1; tier <= 2; tier++)
+		{
+			PiecesTest.Game g = new PiecesTest.Game().style(1).attack(tier == 1 ? 4437 : 4427, tier == 1 ? "Vampyre Juvenile"
+				: "Vampyre Juvinate").wear("Abyssal whip").wear(MELEE).bare("Ultor ring").carry("Ultor ring", "Efaritay's aid");
+			assertEquals("tier " + tier, list("Efaritay's aid"), g.left());
+			assertEquals("tier " + tier + ": " + g.gain(), tier == 1, g.gain() > 0);
+		}
+		assertEquals("of no other monster", list("Ultor ring"), graardor().wear("Abyssal whip").wear(MELEE).bare("Ultor ring")
+			.carry("Efaritay's aid", "Ultor ring").left());
+	}
+
+	/** The Void set of the void knights' own top and robe on, and the elite ones carried (OSRS Wiki, Elite Void Knight equipment). */
+	@Test
+	public void theEliteVoidOverTheOther()
+	{
+		String[] elite = {"Elite void top", "Elite void robe"};
+		PiecesTest.Game g = graardor().wear("Twisted bow", "Dragon arrow").wear(RANGED).wear("Void ranger helm", "Void knight top",
+			"Void knight robe", "Void knight gloves").carry(elite);
+		assertEquals(list(elite), g.left());
+		assertTrue("" + g.gain(), g.gain() > 0);
+		assertEquals("one of the two adds nothing", NOTHING, graardor().wear("Twisted bow", "Dragon arrow").wear(RANGED)
+			.wear("Void ranger helm", "Void knight top", "Void knight robe", "Void knight gloves").carry("Elite void top").left());
+	}
+
+	/** What only adds accuracy adds nothing where every attack lands. */
 	/** What only adds accuracy adds nothing where every attack lands. */
 	@Test
 	public void aPieceThatAddsNoDamageIsNotAskedFor()
@@ -658,6 +914,25 @@ public class PieceChoiceTest
 		}
 		assertEquals("the scythe with the amulet and the Torva helm on", alone.plugin.weaponAdvice().figure,
 			g.plugin.weaponAdvice().figure, 1e-9);
+	}
+
+	/**
+	 * The weapon in hand is weighed against another with the pieces that are asked for on, and no others: the whip on a Fire
+	 * giant with the Ultor ring, not with the Bellator ring, whose bonuses are higher.
+	 */
+	@Test
+	public void theWeaponInHandWithTheSwitchAskedFor()
+	{
+		for (boolean asked : new boolean[]{true, false})
+		{
+			PiecesTest.Game g = new PiecesTest.Game().style(1).attack(7251, "Fire giant").wear("Abyssal whip").wear(MELEE)
+				.bare("Ultor ring").carry("Bellator ring", "Ultor ring", "Scythe of Vitur");
+			g.weaponNotice = true;
+			g.missingPieces = asked;
+			g.pass(20);
+			double lands = 1 - 4960 / (2 * 21231.0);
+			assertEquals(lands * mean(36) / 4, g.plugin.weaponAdvice().figure / (1 + g.plugin.weaponAdvice().gain / 100), 1e-9);
+		}
 	}
 
 	/** The mean of the hits up to a max, a 0 being a 1. */

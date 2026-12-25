@@ -211,6 +211,7 @@ public class PiecesTest
 		int hitpoints = 99;
 		boolean onlyInCombat = true;
 		boolean takeOffPieces = true;
+		boolean missingPieces = true;
 		boolean weaponNotice;
 
 		final Player me = fake(Player.class, (m, a) -> m.equals("getInteracting") ? target
@@ -237,6 +238,12 @@ public class PiecesTest
 					public boolean onlyInCombat()
 					{
 						return onlyInCombat;
+					}
+
+					@Override
+					public boolean missingPieces()
+					{
+						return missingPieces;
 					}
 
 					@Override
@@ -772,8 +779,8 @@ public class PiecesTest
 		assertTrue("" + g.gain(), g.gain() > 0);
 
 		g = new Game().style(1).attack(juvinate, "Vampyre Juvinate").wear("Abyssal whip").carry("Ultor ring", "Amulet of torture");
-		assertEquals(list("Ultor ring", "Amulet of torture"), g.left());
-		assertTrue("" + g.gain(), Double.isNaN(g.gain()));
+		assertEquals(NOTHING, g.left());
+		noPercentage(g.carry("Efaritay's aid"), "Amulet of torture", "Efaritay's aid");
 	}
 
 	/**
@@ -1128,8 +1135,8 @@ public class PiecesTest
 	public void obsidianArmourWithATzhaarWeapon()
 	{
 		String[] obsidian = {"Obsidian helmet", "Obsidian platebody", "Obsidian platelegs"};
-		// worn, it stays on, and the necklace with it
-		assertEquals(NOTHING, graardor().wear("Toktz-xil-ak", "Berserker necklace").wear(obsidian).carry(TORVA)
+		// worn, it stays on, but the necklace gives way to an amulet that deals more
+		assertEquals(list("Amulet of rancour"), graardor().wear("Toktz-xil-ak", "Berserker necklace").wear(obsidian).carry(TORVA)
 			.carry("Amulet of rancour").left());
 		// carried, the set and the necklace are asked for
 		Game g = graardor().wear("Toktz-xil-ak").carry(obsidian).carry("Berserker necklace");
@@ -1147,12 +1154,13 @@ public class PiecesTest
 	@Test
 	public void aMoonsSetIsAskedForWithItsOwnWeapon()
 	{
-		// what its extra attacks are worth is not known
-		noPercentage(graardor().wear("Dual macuahuitl").wear(MELEE).carry(BLOOD_MOON), BLOOD_MOON);
+		Game g = abyssalDemon().wear("Dual macuahuitl").wear(MELEE).carry(BLOOD_MOON);
+		assertEquals(list(BLOOD_MOON), g.left());
+		assertTrue("" + g.gain(), g.gain() > 0);
 		assertEquals("worn, it stays on", NOTHING, graardor().wear("Dual macuahuitl").wear(MELEE).wear(BLOOD_MOON)
 			.carry("Torva full helm", "Torva platebody").left());
-		assertEquals("with another weapon", NOTHING, graardor().wear("Scythe of Vitur").wear(MELEE).carry(BLOOD_MOON).left());
-		Game g = graardor().wear("Dual macuahuitl").wear(MELEE).carry("Blood Moon helm", "Blood Moon chestplate");
+		assertEquals("with another weapon", NOTHING, abyssalDemon().wear("Scythe of Vitur").wear(MELEE).carry(BLOOD_MOON).left());
+		g = abyssalDemon().wear("Dual macuahuitl").wear(MELEE).carry("Blood Moon helm", "Blood Moon chestplate");
 		assertEquals("not whole", NOTHING, g.left());
 		g.add(99008, "Blood Moon tassets (broken)", ItemEquipmentStats.builder().slot(7).build(), false);
 		assertEquals("one of them broken", NOTHING, g.left());

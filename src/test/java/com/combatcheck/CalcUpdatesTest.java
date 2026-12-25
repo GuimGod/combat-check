@@ -7,7 +7,6 @@ package com.combatcheck;
 import java.io.IOException;
 import java.util.Arrays;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
@@ -31,7 +30,7 @@ public class CalcUpdatesTest
 		SetEffects.wornSets(l, Arrays.asList("Dual macuahuitl", "Blood Moon helm", "Blood Moon chestplate",
 			"Blood Moon tassets"));
 		assertTrue("the set by the game's name", l.bloodMoonSet);
-		assertFalse("no figure with the set", SetCalc.plain(l));
+		assertTrue("a figure with the set too", SetCalc.plain(l));
 		SetEffects.wornSets(l, Arrays.asList("Dual macuahuitl", "Blood moon helm", "Blood moon chestplate",
 			"Blood moon tassets"));
 		assertTrue("the old name too", l.bloodMoonSet);

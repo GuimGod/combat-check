@@ -2800,10 +2800,11 @@ public class CombatCheckPlugin extends Plugin
 		SwitchSet.Piece[] on = pieces(worn);
 		List<SwitchSet.Piece> carried = inventoryPieces();
 		boolean unknownWorn = wearsUnknown(worn);
+		MissingPieces.Damage damage = unknownWorn ? null : damage(monster, weaponId);
+		MissingPieces pieces = null;
 		if (config.missingPieces() && weaponId > 0 && (fighting || !config.onlyInCombat()))
 		{
-			MissingPieces pieces = MissingPieces.find(c.combatClass, c.meleeType, on, carried, config.takeOffPieces(),
-				unknownWorn ? null : damage(monster, weaponId));
+			pieces = MissingPieces.find(c.combatClass, c.meleeType, on, carried, config.takeOffPieces(), damage);
 			left = pieces.missing;
 			off = pieces.off;
 			gain = config.showGain() ? pieces.gain : Double.NaN;
@@ -2843,8 +2844,15 @@ public class CombatCheckPlugin extends Plugin
 		// pointed at (a better sword for the sword in hand): which class each form calls for is the fight itself
 		// (a monster melee does not reach: a ranged or a magic weapon too, and at once while the melee weapon in hand lands
 		// nothing)
-		WeaponAdvice better = monster != null && config.weaponNotice()
-			? betterWeapon(monster, worn, weaponId, on, changesForm(monster.name) && !meleeOut) : null;
+		WeaponAdvice better = null;
+		if (monster != null && config.weaponNotice())
+		{
+			if (pieces == null || !config.takeOffPieces())
+			{
+				pieces = MissingPieces.find(c.combatClass, c.meleeType, on, carried, true, damage);
+			}
+			better = betterWeapon(monster, worn, weaponId, on, pieces.finished, changesForm(monster.name) && !meleeOut);
+		}
 		boolean wait = !weaponTimer.due(tick, better != null, handOut ? 0 : WEAPON_DELAY_FLOOR);
 		weaponAdvice = wait ? null : better;
 		// 3a. the best weapon of the bank last seen open, outside the raids
@@ -3007,23 +3015,24 @@ public class CombatCheckPlugin extends Plugin
 			}
 
 			@Override
+			public double usual(SwitchSet.Piece[] worn)
+			{
+				SetCalc.Loadout l = loadout(worn, weaponId);
+				return SetCalc.weighed(l) ? SetCalc.perTick(l, now, usual, true) : Double.NaN;
+			}
+
+			@Override
 			public double[] byLevel(SwitchSet.Piece[] worn)
 			{
 				SetCalc.Loadout l = loadout(worn, weaponId);
-				double[] all = new double[1 + POTION_LEVELS];
-				if (!SetCalc.counted(l))
-				{
-					java.util.Arrays.fill(all, Double.NaN);
-					return all;
-				}
-				all[0] = SetCalc.perTick(l, now, usual, true);
+				double[] all = new double[POTION_LEVELS];
 				for (int above = 0; above < POTION_LEVELS; above++)
 				{
 					judged.attack = client.getRealSkillLevel(Skill.ATTACK) + above;
 					judged.strength = client.getRealSkillLevel(Skill.STRENGTH) + above;
 					judged.ranged = client.getRealSkillLevel(Skill.RANGED) + above;
 					judged.magic = client.getRealSkillLevel(Skill.MAGIC) + above;
-					all[1 + above] = SetCalc.perTick(l, judged, usual, true);
+					all[above] = SetCalc.perTick(l, judged, usual, true);
 				}
 				return all;
 			}
@@ -3408,12 +3417,12 @@ public class CombatCheckPlugin extends Plugin
 	}
 
 	/**
-	 * The carried weapon whose finished set would deal the most over what is worn now, when that is
-	 * at least the configured gain; null otherwise, and whenever either side has a rule the plugin
-	 * does not know (no figure is better than a wrong one).
+	 * The carried weapon whose finished set would deal the most over what is worn now ({@code on}) and over the switch of the
+	 * weapon in hand once finished ({@code done}), when that is at least the configured gain; null otherwise, and whenever
+	 * either side has a rule the plugin does not know (no figure is better than a wrong one).
 	 */
 	private WeaponAdvice betterWeapon(StyleData.Monster monster, ItemContainer worn, int weaponId, SwitchSet.Piece[] on,
-		boolean sameClassOnly)
+		SwitchSet.Piece[] done, boolean sameClassOnly)
 	{
 		SetCalc.Loadout now = loadout(on, weaponId);
 		if (!SetCalc.plain(now))
@@ -3442,7 +3451,7 @@ public class CombatCheckPlugin extends Plugin
 		{
 			return null;
 		}
-		SetCalc.Loadout finished = loadout(SwitchSet.after(classNow, null, on, inventoryPieces()), weaponId);
+		SetCalc.Loadout finished = loadout(done, weaponId);
 		if (SetCalc.plain(finished))
 		{
 			current = Math.max(current, SetCalc.perTick(finished, statsNow, target, false));
@@ -4092,7 +4101,7 @@ public class CombatCheckPlugin extends Plugin
 		// what some monsters take damage from: broad ammunition, silver bolts, Ice arrows, brutal arrows
 		l.ammo = ammo == null ? null : ammo.name;
 		l.ammoWorn = slotAmmo == null ? null : slotAmmo.name;
-		l.efaritay = names.contains("Efaritay's aid");
+		l.efaritay = names.contains(SetEffects.EFARITAYS_AID);
 		// the autocast spell belongs to the weapon in hand: a carried staff has none yet
 		ItemContainer wornNow = client.getItemContainer(InventoryID.WORN);
 		Item inHandNow = wornNow == null ? null : wornNow.getItem(EquipmentInventorySlot.WEAPON.getSlotIdx());

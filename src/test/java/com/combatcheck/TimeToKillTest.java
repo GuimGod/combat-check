@@ -226,18 +226,36 @@ public class TimeToKillTest
 		assertEquals(0, KillTime.hitsToKill(even, 0), 0);
 	}
 
-	/** The Dual macuahuitl has a figure now, but not with the Blood moon set, whose attacks can come sooner. */
+	/**
+	 * With the Blood Moon set the Dual macuahuitl deals the same in each attack, and the next one can come a tick sooner: where
+	 * every hit lands 55.11% of them do, for 3.4489 ticks between two attacks instead of 4 ({@link WornSets#bloodMoonTicks}).
+	 */
 	@Test
-	public void theDualMacuahuitl()
+	public void theDualMacuahuitl() throws IOException
 	{
-		SetCalc.Loadout l = new SetCalc.Loadout();
-		l.weaponName = "Dual macuahuitl";
-		l.category = "Spiked";
-		SetEffects.wornSets(l, java.util.Arrays.asList("Dual macuahuitl", "Torva full helm"));
-		assertTrue(SetCalc.plain(l));
-		SetEffects.wornSets(l, java.util.Arrays.asList("Dual macuahuitl", "Blood moon helm", "Blood moon chestplate",
-			"Blood moon tassets"));
-		assertFalse(SetCalc.plain(l));
+		int found = 0;
+		for (SetCalcTest.Case k : SetCalcTest.cases(FILE))
+		{
+			if (!k.set.equals("ttk-dual-macuahuitl"))
+			{
+				continue;
+			}
+			found++;
+			for (boolean lands : new boolean[]{false, true})
+			{
+				k.target.everyAttackLands = lands;
+				k.loadout.bloodMoonSet = false;
+				double perTick = SetCalc.perTick(k.loadout, k.player, k.target, false);
+				double ticks = SetCalc.ticksToKill(k.loadout, k.player, k.target);
+				k.loadout.bloodMoonSet = true;
+				assertTrue(SetCalc.plain(k.loadout));
+				double sooner = SetCalc.perTick(k.loadout, k.player, k.target, false);
+				assertEquals("as many attacks", perTick * ticks, sooner * SetCalc.ticksToKill(k.loadout, k.player, k.target), 1e-9);
+				assertTrue(k.npc + ": " + sooner / perTick, sooner > perTick);
+				assertEquals(k.npc + "", lands, Math.abs(sooner / perTick - 4 / 3.4489) < 1e-9);
+			}
+		}
+		assertTrue("" + found, found > 5);
 	}
 
 	/** A set whose damage is not put as chances (a bolt's effect) gets no time to kill: the figure per tick decides. */

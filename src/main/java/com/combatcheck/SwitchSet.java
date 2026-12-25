@@ -13,7 +13,7 @@ import java.util.stream.Stream;
  * Works out which pieces of a gear switch were left behind. For the combat class of the weapon
  * in hand, the pieces still in the inventory that belong with it are the ones that beat what
  * is worn in their slot for that class. Nothing here knows about any monster ({@link MissingPieces}
- * leaves out the ones that add no damage to it).
+ * chooses them by the damage they add to it).
  */
 final class SwitchSet
 {
@@ -182,14 +182,14 @@ final class SwitchSet
 	 * Whether a Salve amulet that works against the monster is worn or carried. The Slayer helmet adds nothing to it (OSRS
 	 * Wiki, Salve amulet): the amulet goes first, and the helmet is a piece like any other.
 	 */
-	private static boolean salveWorks(Piece[] worn, List<Piece> inventory)
+	static boolean salveWorks(Piece[] worn, List<Piece> inventory)
 	{
 		return Stream.concat(Arrays.stream(worn), inventory.stream())
 			.anyMatch(p -> p != null && p.salve != 0 && p.setBonus >= SetEffects.TASK_PIECE);
 	}
 
 	/** {@link Piece#keep}, but for a helmet next to an amulet that works ({@link #salveWorks}). */
-	private static boolean keeps(Piece p, boolean amulet)
+	static boolean keeps(Piece p, boolean amulet)
 	{
 		return p.keep && !(amulet && p.mask != 0);
 	}

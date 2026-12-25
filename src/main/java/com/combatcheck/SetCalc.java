@@ -121,9 +121,11 @@ final class SetCalc
 		boolean chaosGauntlets;
 		/** The weapon takes both hands (the game's item data). */
 		boolean twoHanded;
-		/** The Blood moon set with the Dual macuahuitl: its attacks come sooner, which this class does not count. */
+		/** The Blood Moon set with the Dual macuahuitl: an attack can come a tick sooner ({@link WornSets#bloodMoonTicks}). */
 		boolean bloodMoonSet;
-		/** A whole set is worn that adds damage this class does not count ({@link #counted}). */
+		/** The Blue Moon set with its spear: after some spells it attacks in melee too ({@link WornSets#blueMoonAttacks}). */
+		boolean blueMoonSet;
+		/** A whole set is worn that adds damage this class does not count ({@link #weighed}). */
 		boolean uncountedSet;
 		/**
 		 * The stab, slash, crush and ranged defence bonuses of everything worn, added up: Dinh's bulwark's strength
@@ -613,11 +615,6 @@ final class SetCalc
 			// the Obligator without charges: the OSRS Wiki does not say whether it attacks. No figure
 			return false;
 		}
-		if (n.startsWith("dual macuahuitl") && l.bloodMoonSet)
-		{
-			// with the Blood moon set an attack can come a tick sooner (the calculator's weapon delay), not counted here
-			return false;
-		}
 		if (n.contains("blowpipe") && !l.dartKnown)
 		{
 			// the darts inside are most of its damage, and the game only tells which they are when it is checked
@@ -637,15 +634,24 @@ final class SetCalc
 	}
 
 	/**
-	 * Whether the figures count all that what is worn does, so that they can say what a piece or a prayer adds to it: not with
-	 * the two ranged weapons that hit by the Strength level nor with the Holy water, which have formulas of their own (OSRS
-	 * Wiki, a page each), not with a blowpipe whose darts are not known, and not with a whole set on whose effect is left out.
+	 * Whether the figures tell which pieces deal more with the weapon: not with the two ranged weapons that hit by the Strength
+	 * level nor with the Holy water, which have formulas of their own (OSRS Wiki, a page each), not with a blowpipe whose darts
+	 * are not known, and not with a whole set on whose effect is left out.
 	 */
-	static boolean counted(Loadout l)
+	static boolean weighed(Loadout l)
 	{
 		String n = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
 		return !Weapons.hitsByStrength(l.weaponName) && !n.startsWith("holy water") && (!n.contains("blowpipe") || l.dartKnown)
 			&& !l.uncountedSet;
+	}
+
+	/**
+	 * Whether they can also say how much a piece or a prayer adds: not with the Blue Moon set's melee attacks, which are an
+	 * estimate ({@link #blueMoonAttack}), nor with that set and no spell on autocast, as it may be cast by hand.
+	 */
+	static boolean counted(Loadout l)
+	{
+		return weighed(l) && !(l.blueMoonSet && (l.spell == 0 || WornSets.blueMoonAttacks(l.spell) > 0));
 	}
 
 	/**
@@ -1278,6 +1284,12 @@ final class SetCalc
 			double speed = obligator && !thrust ? ArchiveItems.OBLIGATOR_SMASH_SPEED : weaponSpeed;
 			double[] cm = StyleCalc.chanceAndMax(in, s.type, s.stance);
 			long max = (long) cm[1];
+			boolean araxyte = t.araxyteMax && MonsterRules.araxyteTakesMaxHit(l.weaponName, s.type, false, highest);
+			boolean atMax = t.alwaysMaxMelee || MonsterRules.dousedTakesMaxHit(t.npcId, s.type, false);
+			if (dualMacuahuitl && l.bloodMoonSet)
+			{
+				speed -= WornSets.bloodMoonTicks(t.oneHit || araxyte || atMax ? 1 : cm[0]);
+			}
 			// Osmumten's fang deals 15% to 85% of its max hit with every style (its double roll is for stab only)
 			long min = in.fang ? max * 3 / 20 : 0;
 			long top = max - min;
@@ -1296,7 +1308,7 @@ final class SetCalc
 				best = better(best, cm[0] * monsterSide(t.hitpoints, t, scale, null) / speed, null, speed);
 				continue;
 			}
-			if (t.araxyteMax && MonsterRules.araxyteTakesMaxHit(l.weaponName, s.type, false, highest))
+			if (araxyte)
 			{
 				// every attack lands at the max hit, a single hit whatever the weapon (the calculator returns before the
 				// Scythe's other hits, the two-hit weapons' split and Dharok's set)
@@ -1308,7 +1320,7 @@ final class SetCalc
 				// each hit a fifth more, rounded down, before a hit of 0 becomes 1
 				scale = scale.first(6, 5);
 			}
-			if (t.alwaysMaxMelee || MonsterRules.dousedTakesMaxHit(t.npcId, s.type, false))
+			if (atMax)
 			{
 				// every attack lands at the max hit of all its hits together, then the monster's own rules take it
 				long all = top;
@@ -1829,11 +1841,25 @@ final class SetCalc
 		}
 		double chance = freezes ? freeze : t.everyAttackLands || dawnbringer && t.verzikP1 ? 1
 			: withDefenceless(t, magicChance(l, roll, defenceRoll));
+		// the Blue Moon set: some of the spells that land are followed by an attack in melee
+		double attacks = l.blueMoonSet ? chance * WornSets.blueMoonAttacks(l.spell) : 0;
+		double inMelee = attacks > 0 ? attacks * blueMoonAttack(l, p, t) : 0;
 		// the damage as chances, while ticksToKill listens: the Sanguinesti staff's 8 more in one hit of five included
-		double[] chances = !listening() || ahrims || twinflame || limit != null ? null
+		double[] chances = !listening() || ahrims || twinflame || limit != null || attacks > 0 ? null
 			: sanguinesti ? KillTime.withChance(chance, sanguinestiDamage(low, max, noArmour, perHit))
 			: KillTime.withChance(chance, landedDamage(low, max, noArmour, perHit));
-		return better(-1, (chance * average + (1 - chance) * missed(l, t)) / speed, chances, speed);
+		return better(-1, (chance * average + (1 - chance) * missed(l, t) + inMelee) / speed, chances, speed);
+	}
+
+	/**
+	 * What an attack in melee of the Blue Moon spear deals, on average, with the best of its styles. An estimate: the OSRS
+	 * Wiki (Blue Moon armour) does not tell which one it uses.
+	 */
+	private static double blueMoonAttack(Loadout l, Player p, Target t)
+	{
+		String immune = t.immune == null ? "" : t.immune;
+		return immune.contains("M") || immune.contains("f") ? 0
+			: Math.max(0, melee(l, p, t, hitScale(l, p, t, StyleCalc.MELEE))) * l.speed;
 	}
 
 	/** Wind Strike by its number in the game's autocast setting (OSRS Wiki, Varbit 276). */
@@ -1916,8 +1942,9 @@ final class SetCalc
 	/**
 	 * The damage of one attack of the figure {@link #perTick} gives, as chances, or null when it is not put as chances:
 	 * a bolt's effect, Dharok's set, the keris on a kalphite, a monster with a {@link #hitLimit}, the Twinflame staff,
-	 * Ahrim's and Karil's sets, the monsters a hit kills or every attack lands at the max on. The chances must give the figure itself (their mean over the ticks between attacks, to a thousandth):
-	 * a rule this left out would not.
+	 * Ahrim's and Karil's sets, the Blue Moon set's melee attacks, the monsters a hit kills or every attack lands at the max
+	 * on. The chances must give the figure itself (their mean over the ticks between attacks, to a thousandth): a rule this
+	 * left out would not.
 	 */
 	static Attack attack(Loadout l, Player p, Target t)
 	{

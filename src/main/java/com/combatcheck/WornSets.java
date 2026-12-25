@@ -106,6 +106,32 @@ final class WornSets
 	}
 
 	/**
+	 * How many ticks sooner the next attack of the Dual macuahuitl comes with the Blood Moon armour, on average, for hits that
+	 * land with a chance of {@code lands}; the second hit is only rolled when the first lands.
+	 * OSRS Wiki, Blood Moon armour: after a hit that lands a number from 0 to 99 is rolled, and at 32 or under the attack is a
+	 * tick faster. When both land two are rolled, and the lower one counts.
+	 */
+	static double bloodMoonTicks(double lands)
+	{
+		double one = 0.33;
+		double both = 1 - (1 - one) * (1 - one);
+		return lands * ((1 - lands) * one + lands * both);
+	}
+
+	/**
+	 * How many attacks in melee the Blue Moon spear has for each spell that lands, with the Blue Moon armour: they come at
+	 * once and delay nothing.
+	 * OSRS Wiki, Blue Moon armour: a 20% chance with the ice spells and 50% with the grasp spells. The bind spells have it
+	 * too, but are not among the ones of the autocast setting (RuneScape:Varbit/276), whose number is {@code spell}.
+	 */
+	static double blueMoonAttacks(int spell)
+	{
+		// Ghostly, Skeletal and Undead Grasp
+		boolean grasp = spell >= 56 && spell <= 58;
+		return SetCalc.iceSpell(spell) ? 0.2 : grasp ? 0.5 : 0;
+	}
+
+	/**
 	 * How many times 5% accuracy and 2.5% damage the piece gives a crystal bow: 0 to 3.
 	 * OSRS Wiki, Crystal equipment: a piece out of charges, "(inactive)", gives nothing. The ones of the Gauntlet,
 	 * "(basic)", "(attuned)" and "(perfected)", are other items. A recoloured piece keeps its name.

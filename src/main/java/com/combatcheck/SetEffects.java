@@ -79,7 +79,8 @@ final class SetEffects
 	static final double VOID_PIECE = 500;
 	/**
 	 * Score of the Berserker necklace with a TzHaar weapon: a fifth more damage, worth about 30 points of strength on a
-	 * typical set.
+	 * typical set. The least any effect has: a piece kept on with less is worn for what no figure tells ({@link
+	 * MissingPieces}).
 	 */
 	static final double NECKLACE = 60;
 
@@ -87,9 +88,13 @@ final class SetEffects
 	private static final String DAMNED = "amulet of the damned";
 	/** Worn for the bolt spells ({@link WornBonuses#CHAOS_GAUNTLETS}). */
 	private static final String CHAOS_GAUNTLETS = "chaos gauntlets";
+	/** A ring with no bonuses, worn against the vampyres ({@link Vampyres}). */
+	static final String EFARITAYS_AID = "Efaritay's aid";
 	/** The Moons' sets (OSRS Wiki, Moons of Peril): how the names of the pieces begin, and the weapon each works with. */
-	private static final String[][] MOONS = {{"blood moon ", "dual macuahuitl"}, {"blue moon ", "blue moon spear"},
-		{"eclipse moon ", "eclipse atlatl"}};
+	private static final String[] BLOOD_MOON = {"blood moon ", "dual macuahuitl"};
+	private static final String[] BLUE_MOON = {"blue moon ", "blue moon spear"};
+	private static final String[] ECLIPSE_MOON = {"eclipse moon ", "eclipse atlatl"};
+	private static final String[][] MOONS = {BLOOD_MOON, BLUE_MOON, ECLIPSE_MOON};
 
 	private static final String[] KEPT = {
 		// against the revenants
@@ -115,6 +120,8 @@ final class SetEffects
 		// diary and utility items carried for their teleports and perks; their +1 bonuses are not why they are there
 		"Karamja gloves", "Explorer's ring", "Slayer ring", "Ardougne cloak", "Desert amulet", "Morytania legs",
 		"Fremennik sea boots", "Kandarin headgear", "Falador shield", "Varrock armour", "Western banner", "Wilderness sword",
+		// putting it on skulls the player, and the game warns of it first (OSRS Wiki, Amulet of avarice)
+		"Amulet of avarice",
 	};
 
 	private SetEffects()
@@ -263,7 +270,8 @@ final class SetEffects
 		}
 		if (isVoidOf(itemName, c))
 		{
-			return VOID_PIECE;
+			// the Elite top and robe over the others, when both are there: one alone adds nothing
+			return VOID_PIECE + (startsWith(itemName, "Elite ") && voidKind(c.ownedNames, c.combatClass) == 2 ? 1 : 0);
 		}
 		if (elementalAmuletInUse(itemName, c))
 		{
@@ -288,9 +296,11 @@ final class SetEffects
 			// 3 more on the 9 to 12 of the bolt spells: more than the magic damage of any other gloves adds
 			return TASK_PIECE;
 		}
-		if (obsidian(n) || moon(n) != null)
+		String[] moon = moon(n);
+		if (obsidian(n) || moon != null)
 		{
-			return VOID_PIECE;
+			// with no spell on autocast it is not known whether the Blue Moon set works: worn it stays on, that is all
+			return moon == BLUE_MOON && c.autocastSpell == 0 ? 0 : VOID_PIECE;
 		}
 		int salve = salveKind(itemName);
 		if (salve != 0)
@@ -349,7 +359,8 @@ final class SetEffects
 			return barrowsSet(brother(itemName), c);
 		}
 		String[] moon = moon(n);
-		return moon == null || wholeMoonsSet(moon, c.weaponName, c.ownedNames);
+		return moon == null || wholeMoonsSet(moon, c.weaponName, c.ownedNames)
+			&& (moon != BLUE_MOON || c.autocastSpell == 0 || WornSets.blueMoonAttacks(c.autocastSpell) > 0);
 	}
 
 	/**
@@ -403,26 +414,6 @@ final class SetEffects
 	static boolean wornForMore(SwitchSet.Piece p)
 	{
 		return p.setBonus >= VOID_PIECE && alone(brother(p.name));
-	}
-
-	/** Whether a whole set is worn that adds damage the figures do not count: a Moons' set or Verac's. */
-	private static boolean uncountedSet(Collection<String> names)
-	{
-		if (names == null)
-		{
-			return false;
-		}
-		for (String name : names)
-		{
-			for (String[] moon : MOONS)
-			{
-				if (wholeMoonsSet(moon, name, names))
-				{
-					return true;
-				}
-			}
-		}
-		return wholeBarrowsSet(names, "verac's ");
 	}
 
 	/** Its own weapon and its three pieces. One that broke while worn still counts (OSRS Wiki, Moon equipment). */
@@ -851,10 +842,10 @@ final class SetEffects
 		l.conflictionGauntlets = names != null && names.stream().anyMatch(n -> n != null && n.equalsIgnoreCase("Confliction gauntlets"));
 		l.elementalAmulet = elementalAmulet(names);
 		l.chaosGauntlets = WornSets.chaosGauntlets(names);
-		// OSRS Wiki, Blood Moon armour: the Dual macuahuitl with the helm, the chestplate and the tassets
-		l.bloodMoonSet = hasStart(names, "Dual macuahuitl") && hasStart(names, "Blood Moon helm")
-			&& hasStart(names, "Blood Moon chestplate") && hasStart(names, "Blood Moon tassets");
-		l.uncountedSet = uncountedSet(names);
+		l.bloodMoonSet = hasStart(names, BLOOD_MOON[1]) && wholeMoonsSet(BLOOD_MOON, BLOOD_MOON[1], names);
+		l.blueMoonSet = hasStart(names, BLUE_MOON[1]) && wholeMoonsSet(BLUE_MOON, BLUE_MOON[1], names);
+		// Verac's hits through the Defence; the Eclipse Moon set's weapon has no figure with it or without it
+		l.uncountedSet = names != null && wholeBarrowsSet(names, "verac's ");
 	}
 
 	/**
