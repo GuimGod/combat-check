@@ -938,7 +938,8 @@ public class PieceChoiceTest
 	/**
 	 * It is so for every weapon carried, and not only for the best of them at the levels of now: chosen at those alone, the
 	 * pieces can stop short of the best ones, as a point of strength may add nothing until another is there. The fang on a
-	 * Mithril dragon, with the Dragon hunter lance in hand, would come and go four times from +16 to +6.
+	 * Mithril dragon, with the Dragon hunter lance in hand, deals from 2% to 4% more from +16 to +6, and would not be named
+	 * at four of those levels.
 	 */
 	@Test
 	public void anotherWeaponDoesNotComeAndGoAsAPotionWearsOff()

@@ -198,7 +198,7 @@ final class BankHint
 
 	/**
 	 * The weapons of the bank last seen open, by item (each dress as its weapon, once), and a count of the times it was
-	 * read: what the line is worked out from changes only with it, the monster and what is worn.
+	 * read: the line is worked out again only with it, the monster, what is worn or carried and the spell on autocast.
 	 */
 	static final class Memory
 	{
@@ -237,8 +237,8 @@ final class BankHint
 		}
 
 		/**
-		 * True when the line must be worked out again for this key (the monster, what is worn, the bank's version, the
-		 * setting): it is kept as it was otherwise.
+		 * True when the line must be worked out again for this key (the monster, what is worn or carried, the spell on
+		 * autocast, the bank's version, the settings): it is kept as it was otherwise.
 		 */
 		boolean changed(Object newKey)
 		{
