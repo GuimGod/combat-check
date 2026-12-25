@@ -184,7 +184,7 @@ final class StyleData
 			size = number(c, 11, 1);
 			tbowMagic = number(c, 12, magicLevel);
 			flatArmour = number(c, 13, 0);
-			immune = c.length > 14 ? c[14] : "";
+			immune = c.length > 14 ? MonsterRules.immunity(number(c, 0, 0), c[14]) : "";
 			Set<String> categories = new HashSet<>();
 			if (c.length > 15)
 			{

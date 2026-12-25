@@ -66,13 +66,23 @@ public class TobScalingWikiTest
 	@Test
 	public void entryMode()
 	{
-		assertEquals("3400 3400 3400 3400 3400", byParty(ENTRY, 3400));
-		for (int partySize = 1; partySize <= 4; partySize++)
+		// Sotetseg, and Verzik in each of her phases
+		for (int id : new int[]{10865, 10830, 10831, 10832, 10833, 10834, 10835})
 		{
-			assertFalse(TobScaling.hitpointsKnown(ENTRY, new TobScaling.Raid(partySize)));
+			StyleData.Monster entry = DATA.monster(id);
+			assertEquals("" + id, "3400 3400 3400 3400 3400", byParty(entry, 3400));
+			for (int partySize = 1; partySize <= 4; partySize++)
+			{
+				assertFalse("" + id, TobScaling.hitpointsKnown(entry, new TobScaling.Raid(partySize)));
+			}
+			assertTrue("" + id, TobScaling.hitpointsKnown(entry, new TobScaling.Raid(5)));
+			assertTrue("" + id, TobScaling.hitpointsKnown(entry, null));
 		}
-		assertTrue(TobScaling.hitpointsKnown(ENTRY, new TobScaling.Raid(5)));
-		assertTrue(TobScaling.hitpointsKnown(ENTRY, null));
+		// her first phase in the other two modes
+		for (int id : new int[]{8369, 8370, 8371, 10847, 10848, 10849})
+		{
+			assertEquals("" + id, "750 750 750 875 1000", byParty(DATA.monster(id), 1000));
+		}
 	}
 
 	@Test

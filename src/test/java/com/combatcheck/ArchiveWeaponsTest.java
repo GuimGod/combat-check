@@ -573,10 +573,9 @@ public class ArchiveWeaponsTest
 
 	/**
 	 * Zorya's tome's max hit: a third of the Magic level, rounded down, less 10, at least 1 (OSRS Wiki, Zorya's tome, read
-	 * 2026-12-06; the calculator's getPlayerMaxMagicHit at 3da927f: "Math.max(1, Math.trunc(magicLevel / 3) - 10)"), its
-	 * 15% magic damage in its bonuses. Against the calculator of 2026-11-18 with that set on the Deranged archaeologist
-	 * (7806), Augury, 99 Magic: max hit 39 and 6.19564 damage a tick with a saturated heart (112), 37 with 9 boosted
-	 * (108), 33 unboosted; its 3 ticks, every figure within 0.1%.
+	 * 2026-12-06), its 15% magic damage in its bonuses. Against the calculator of 2026-11-18 with that set on the Deranged
+	 * archaeologist (7806), Augury, 99 Magic: max hit 39 and 6.19564 damage a tick with a saturated heart (112), 37 with 9
+	 * boosted (108), 33 unboosted; its 3 ticks, every figure within 0.1%.
 	 */
 	@Test
 	public void theTomesMaxHitIsTheCalculators() throws IOException

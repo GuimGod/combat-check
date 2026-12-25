@@ -540,7 +540,6 @@ public class PieceChoiceTest
 	}
 
 	/** What only adds accuracy adds nothing where every attack lands. */
-	/** What only adds accuracy adds nothing where every attack lands. */
 	@Test
 	public void aPieceThatAddsNoDamageIsNotAskedFor()
 	{
@@ -896,24 +895,44 @@ public class PieceChoiceTest
 		assertEquals("and adds nothing now", 0, g.gain(), 1e-9);
 	}
 
-	/** The set another weapon is weighed with has the helmet or the amulet, never the two: they do not add up. */
+	/**
+	 * The set another weapon is weighed with has the helmet or the amulet, whichever deals the most, and never the two: they do
+	 * not add up.
+	 */
 	@Test
 	public void theOtherWeaponsSetHasOneOfTheHelmetAndTheAmulet()
 	{
-		PiecesTest.Game g = blueDragons("Abyssal whip").wear(MELEE).carry("Scythe of Vitur", "Slayer helmet (i)", "Salve amulet(ei)");
-		g.weaponNotice = true;
-		for (int i = 0; i < 10; i++)
+		String[][] carried = {{"Slayer helmet (i)"}, {"Salve amulet(ei)"}, {"Slayer helmet (i)", "Salve amulet(ei)"}};
+		double[] figures = new double[carried.length];
+		for (int i = 0; i < carried.length; i++)
 		{
-			g.next();
+			PiecesTest.Game g = blueDragons("Abyssal whip").wear(MELEE).carry("Scythe of Vitur").carry(carried[i]);
+			g.weaponNotice = true;
+			g.pass(20);
+			figures[i] = g.plugin.weaponAdvice().figure;
 		}
-		PiecesTest.Game alone = blueDragons("Abyssal whip").wear(MELEE).carry("Scythe of Vitur", "Salve amulet(ei)");
-		alone.weaponNotice = true;
-		for (int i = 0; i < 10; i++)
+		assertTrue("the two are not worth the same", Math.abs(figures[0] - figures[1]) > 0.01);
+		assertEquals(Math.max(figures[0], figures[1]), figures[2], 1e-9);
+	}
+
+	/** The Blue Moon set's melee attacks are an estimate, for the pieces alone: next to it no other weapon is pointed at. */
+	@Test
+	public void noOtherWeaponNextToAnEstimate()
+	{
+		int iceBlitz = 42;
+		PiecesTest.Game[] games = new PiecesTest.Game[3];
+		for (int i = 0; i < games.length; i++)
 		{
-			alone.next();
+			games[i] = blueMoonSpear(7799, "Ammonite Crab", iceBlitz).wear(PiecesTest.MAGIC).carry("Tumeken's shadow");
+			games[i].weaponNotice = true;
 		}
-		assertEquals("the scythe with the amulet and the Torva helm on", alone.plugin.weaponAdvice().figure,
-			g.plugin.weaponAdvice().figure, 1e-9);
+		games[1].wear(BLUE_MOON);
+		games[2].carry(BLUE_MOON);
+		for (int i = 0; i < games.length; i++)
+		{
+			games[i].pass(20);
+			assertEquals("" + i, i == 0, games[i].plugin.weaponAdvice() != null);
+		}
 	}
 
 	/**

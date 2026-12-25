@@ -51,7 +51,9 @@ public class TobScalingTest
 				TobScaling.Raid raid = new TobScaling.Raid(Integer.parseInt(c[2]));
 				if (!TobScaling.hitpointsKnown(m, raid))
 				{
-					assertEquals(c[0] + " " + c[1], 'e', m.tobScaling);
+					// Verzik's first phase in Entry Mode, which the table has with the other modes'
+					boolean firstPhase = m.id >= 10830 && m.id <= 10832;
+					assertEquals(c[0] + " " + c[1], firstPhase ? 'b' : 'e', m.tobScaling);
 					assertTrue(raid.partySize < 5);
 					notKnown++;
 					continue;

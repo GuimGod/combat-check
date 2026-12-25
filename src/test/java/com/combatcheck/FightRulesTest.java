@@ -315,7 +315,7 @@ public class FightRulesTest
 	/**
 	 * The Ruptura araxyte takes the max hit as the Acidic and the Mirrorback do: the OSRS Wiki has the same sentence on the
 	 * three pages ("Players will always max hit when attacking them with a crush or heavy Ranged weapon ... or the noxious
-	 * halberd"), while the calculator has the rule for the two others only (PlayerVsNPCCalc.ts, by the name). The wiki
+	 * halberd"), while the calculator has the rule for the two others only, by the name. The wiki
 	 * decides the mechanics: with the Acidic's levels, bonuses and size, every one of the Acidic's cases
 	 * on the Ruptura is the calculator's figure for the Acidic, as near it as the Acidic's own.
 	 */

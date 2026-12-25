@@ -13,6 +13,22 @@ import org.junit.Test;
 
 public class MonsterRulesTest
 {
+	/**
+	 * "Vespine soldier" (15315334): on the ground they are "immune to ranged", and melee kills them.
+	 * "Chambers of Xeric/Strategies" (15440051): on the ground Vespula "can be attacked with melee". No other monster changes.
+	 */
+	@Test
+	public void immunityOnTheGround()
+	{
+		assertEquals("Vespula in the air", "f", MonsterRules.immunity(7530, "f"));
+		assertEquals("Vespula enraged", "f", MonsterRules.immunity(7531, "f"));
+		assertEquals("Vespula on the ground", "", MonsterRules.immunity(7532, "f"));
+		assertEquals("a soldier in the air", "f", MonsterRules.immunity(7538, "f"));
+		assertEquals("a soldier on the ground", "r", MonsterRules.immunity(7539, "f"));
+		assertEquals("Kree'arra", "f", MonsterRules.immunity(3162, "f"));
+		assertEquals("", MonsterRules.immunity(7532, ""));
+	}
+
 	private static final double DELTA = 1e-9;
 
 	/** What is left of a hit with a fraction given as {numerator, denominator}, and no least hit. */

@@ -26,9 +26,9 @@ import org.junit.Test;
 public class DefenceDrainsTest
 {
 	/**
-	 * The special attacks of the calculator's counts, added in its order (DefenceReduction.ts: the Accursed sceptre, the
-	 * Elder maul, the Dragon warhammer, Arclight, Emberlight, the Tonalztics of Ralos' hits, the Seercull, the godsword,
-	 * the Eye of Ayak), which is an order they can land in: then the levels are the calculator's.
+	 * The special attacks of the calculator's counts, added in its order (the Accursed sceptre, the Elder maul, the Dragon
+	 * warhammer, Arclight, Emberlight, the Tonalztics of Ralos' hits, the Seercull, the godsword, the Eye of Ayak), which
+	 * is an order they can land in: then the levels are the calculator's.
 	 */
 	static DefenceDrains calculatorOrder(boolean accursed, int elderMaul, int dwh, int arclight, int emberlight,
 		int tonalztic, int seercull, int bgs, int ayak)

@@ -27,8 +27,26 @@ final class MonsterRules
 	/** OSRS Wiki, Corpse (Xarth): its npc id once it is doused. */
 	private static final int XARTH_CORPSE_DOUSED = 16688;
 
+	/** Vespula and a Vespine soldier once they are on the ground (RuneLite's NpcID calls the two "walking"). */
+	private static final int VESPULA_ON_THE_GROUND = 7532;
+	private static final int VESPINE_SOLDIER_ON_THE_GROUND = 7539;
+
 	private MonsterRules()
 	{
+	}
+
+	/**
+	 * What does not hurt a monster, in the letters of the table, where a monster that flies has the one for melee without a
+	 * polearm whatever its form. With their health low Vespula and the Vespine soldiers drop to the ground: melee reaches
+	 * them there, and a soldier is immune to ranged (OSRS Wiki, Vespine soldier and Chambers of Xeric/Strategies).
+	 */
+	static String immunity(int npcId, String letters)
+	{
+		if (npcId == VESPULA_ON_THE_GROUND)
+		{
+			return letters.replace("f", "");
+		}
+		return npcId == VESPINE_SOLDIER_ON_THE_GROUND ? letters.replace("f", "r") : letters;
 	}
 
 	/**

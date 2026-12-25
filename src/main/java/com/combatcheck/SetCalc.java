@@ -675,10 +675,6 @@ final class SetCalc
 			// formula that is not published
 			return -1;
 		}
-		if (t.levelsUnknown || t.magicUnknown && (StyleCalc.MAGIC.equals(cls) || Weapons.has(l.weaponName, "twisted bow")))
-		{
-			return -1;
-		}
 		String immune = t.immune == null ? "" : t.immune;
 		if (immune.contains("p"))
 		{
@@ -707,6 +703,9 @@ final class SetCalc
 		{
 			return 0;
 		}
+		// a weapon that cannot hurt it deals nothing at any level: only what is rolled needs them
+		boolean levelNotKnown = t.levelsUnknown
+			|| t.magicUnknown && (StyleCalc.MAGIC.equals(cls) || Weapons.has(l.weaponName, "twisted bow"));
 		Scale scale = hitScale(l, p, t, cls);
 		if (StyleCalc.RANGED.equals(cls))
 		{
@@ -714,7 +713,7 @@ final class SetCalc
 			{
 				return -1;
 			}
-			return immune.contains("r") ? 0 : ranged(l, p, t, scale);
+			return immune.contains("r") ? 0 : levelNotKnown ? -1 : ranged(l, p, t, scale);
 		}
 		if (StyleCalc.MAGIC.equals(cls))
 		{
@@ -724,13 +723,13 @@ final class SetCalc
 			boolean water = casts && "water".equals(SetEffects.autocastElement(l.spell));
 			boolean ancient = casts && l.spell >= 31 && l.spell <= 46;
 			return immune.contains("g") || immune.contains("w") && !water || immune.contains("a") && ancient ? 0
-				: magic(l, p, t, lenient, scale);
+				: levelNotKnown ? -1 : magic(l, p, t, lenient, scale);
 		}
 		if (immune.contains("M") || (immune.contains("f") && !"Polearm".equals(l.category)))
 		{
 			return 0;
 		}
-		return melee(l, p, t, scale);
+		return levelNotKnown ? -1 : melee(l, p, t, scale);
 	}
 
 	/**

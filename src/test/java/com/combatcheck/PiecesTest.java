@@ -56,6 +56,7 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.game.ItemEquipmentStats;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.ItemStats;
+import net.runelite.client.plugins.specialcounter.SpecialWeapon;
 import org.junit.Test;
 
 /**
@@ -215,6 +216,7 @@ public class PiecesTest
 		boolean takeOffPieces = true;
 		boolean missingPieces = true;
 		boolean weaponNotice;
+		boolean showDefence;
 
 		final Player me = fake(Player.class, (m, a) -> m.equals("getInteracting") ? target
 			: m.equals("getWorldLocation") ? new WorldPoint(3200, 3200, 0) : NONE);
@@ -258,6 +260,18 @@ public class PiecesTest
 					public boolean weaponNotice()
 					{
 						return weaponNotice;
+					}
+
+					@Override
+					public boolean showDefence()
+					{
+						return showDefence;
+					}
+
+					@Override
+					public boolean showDefenceAbove()
+					{
+						return showDefence;
 					}
 
 					@Override
@@ -457,6 +471,36 @@ public class PiecesTest
 		}
 
 		/** The style of the weapon in hand, by its position. */
+		/** A special attack counted on the monster attacked. */
+		void special(SpecialWeapon weapon, int hit)
+		{
+			try
+			{
+				NPC npc = (NPC) target;
+				((DrainTracker) field(CombatCheckPlugin.class, "drains").get(plugin)).add(npc.getIndex(), npc, weapon, hit,
+					"Tekton".equals(npc.getName()), tick);
+			}
+			catch (ReflectiveOperationException e)
+			{
+				throw new AssertionError(e);
+			}
+		}
+
+		/** The first line drawn above the only monster around. */
+		String above()
+		{
+			try
+			{
+				Method now = CombatCheckPlugin.class.getDeclaredMethod("aboveNow");
+				now.setAccessible(true);
+				return ((CombatCheckPlugin.Above) ((List<?>) now.invoke(plugin)).get(0)).line.head;
+			}
+			catch (ReflectiveOperationException e)
+			{
+				throw new AssertionError(e);
+			}
+		}
+
 		Game style(int position)
 		{
 			varps.put(VarPlayerID.COM_MODE, position);
@@ -844,6 +888,185 @@ public class PiecesTest
 				g.pass(20);
 				assertEquals(raid, known, g.plugin.weaponAdvice() != null);
 			}
+		}
+	}
+
+	/**
+	 * A weapon that does not hurt a monster of the Chambers does not at any level: no piece is asked for with it, and another
+	 * that hurts it is pointed at, with a party as alone.
+	 */
+	@Test
+	public void aWeaponThatCannotHurtItAtAnyLevel()
+	{
+		Object[][] cases = {
+			{7540, "Tekton", "Twisted bow", "Scythe of Vitur"},
+			{7568, "Glowing crystal", "Twisted bow", "Scythe of Vitur"},
+			{7538, "Vespine soldier", "Abyssal whip", "Bow of Faerdhinen"},
+			{7530, "Vespula", "Abyssal whip", "Bow of Faerdhinen"},
+		};
+		for (Object[] c : cases)
+		{
+			for (int party : new int[]{1, 3})
+			{
+				for (boolean challenge : new boolean[]{false, true})
+				{
+					String what = c[1] + ", a party of " + party + (challenge ? ", Challenge Mode" : "");
+					boolean bow = c[2].equals("Twisted bow");
+					Game g = new Game().attack((int) c[0], (String) c[1]).wear(bow ? MELEE : RANGED).wear((String) c[2], "Dragon arrow")
+						.carry(bow ? RANGED : MELEE).carry((String) c[3]).chambers(party, challenge);
+					g.weaponNotice = true;
+					g.pass(20);
+					assertEquals(what, NOTHING, g.left());
+					assertEquals(what, NOTHING, g.off());
+					assertEquals(what, Game.id((String) c[3]), g.plugin.weaponAdvice().itemId);
+					assertEquals(what, "can hit", g.plugin.weaponAdvice().text);
+				}
+			}
+		}
+	}
+
+	/**
+	 * With their health low they drop to the ground, where melee reaches them; a soldier is then immune to ranged (OSRS Wiki,
+	 * Vespine soldier and Chambers of Xeric/Strategies).
+	 */
+	@Test
+	public void vespulaAndHerSoldiersOnTheGround()
+	{
+		Object[][] cases = {
+			// the id, the monster, whether a whip hurts it, whether a bow does
+			{7530, "Vespula", false, true},
+			{7531, "Vespula", false, true},
+			{7532, "Vespula", true, true},
+			{7538, "Vespine soldier", false, true},
+			{7539, "Vespine soldier", true, false},
+		};
+		for (Object[] c : cases)
+		{
+			for (boolean bow : new boolean[]{false, true})
+			{
+				String what = what(c) + (bow ? ", a bow" : ", a whip");
+				boolean hurts = (boolean) c[bow ? 3 : 2];
+				String[] asked = bow ? MASORI : TORVA;
+				Game g = new Game().attack((int) c[0], (String) c[1]).style(1).wear(bow ? "Bow of Faerdhinen" : "Abyssal whip")
+					.carry(asked).carry(bow ? "Abyssal whip" : "Bow of Faerdhinen").chambers(1, false);
+				assertEquals(what, hurts ? list(asked) : NOTHING, g.left());
+				g.weaponNotice = true;
+				g.pass(20);
+				CombatCheckPlugin.WeaponAdvice other = g.plugin.weaponAdvice();
+				assertEquals(what, !hurts, other != null && other.text.equals("can hit"));
+			}
+			Game halberd = new Game().attack((int) c[0], (String) c[1]).style(1).wear("Noxious halberd").carry(TORVA).chambers(1, false);
+			assertEquals(what(c) + ", a halberd", list(TORVA), halberd.left());
+		}
+	}
+
+	private static String what(Object[] monster)
+	{
+		return monster[1] + " " + monster[0];
+	}
+
+	/**
+	 * No page gives the Defence of these with a party, nor the Magic level of the others: the line of the special attacks
+	 * counted says so, or is not there, instead of giving the level they have for one player.
+	 */
+	@Test
+	public void theLevelLeftOfAMonsterOfTheChambersIsNotKnownEither()
+	{
+		Object[][] cases = {
+			{7540, "Tekton", "Abyssal whip", SpecialWeapon.DRAGON_WARHAMMER, "Def \\d+ -> \\d+", true},
+			{7548, "Scavenger beast", "Abyssal whip", SpecialWeapon.DRAGON_WARHAMMER, "Def \\d+ -> \\d+", false},
+			{7538, "Vespine soldier", "Abyssal whip", SpecialWeapon.DRAGON_WARHAMMER, "Def \\d+ -> \\d+", false},
+			{7566, "Vasa Nistirio", "Abyssal whip", SpecialWeapon.DRAGON_WARHAMMER, "Def \\d+ -> \\d+", true},
+			{7530, "Vespula", "Kodai wand", SpecialWeapon.ACCURSED_SCEPTRE, "Magic \\d+ -> \\d+", false},
+			{7566, "Vasa Nistirio", "Kodai wand", SpecialWeapon.ACCURSED_SCEPTRE, "Magic \\d+ -> \\d+", true},
+		};
+		for (Object[] c : cases)
+		{
+			for (int party : new int[]{1, 3})
+			{
+				for (boolean challenge : new boolean[]{false, true})
+				{
+					Game g = new Game().attack((int) c[0], (String) c[1]).wear((String) c[2]).chambers(party, challenge);
+					g.showDefence = true;
+					g.next();
+					g.special((SpecialWeapon) c[3], 40);
+					g.next();
+					String what = c[1] + ", a party of " + party + (challenge ? ", Challenge Mode" : "");
+					DefenceLine line = g.plugin.defenceLine();
+					String above = g.above();
+					boolean magic = c[3] == SpecialWeapon.ACCURSED_SCEPTRE;
+					if (party == 1 || (boolean) c[5] && !(challenge && c[1].equals("Tekton")))
+					{
+						assertTrue(what + ": " + line.head, line.head.matches((String) c[4]));
+						assertTrue(what + ": " + above, above.matches("Def \\d+"));
+					}
+					else if (magic)
+					{
+						assertEquals(what, null, line);
+						assertTrue("its Defence is known, " + above, above.matches("Def \\d+"));
+					}
+					else
+					{
+						assertEquals(what, "Def ?", line.head);
+						assertEquals(what, "Def ?", above);
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * A better weapon is counted with the pieces that are asked for once it is in hand: its figure is the same with them in the
+	 * bag as with them on.
+	 */
+	@Test
+	public void theOtherWeaponCountsWithThePiecesAskedForWithIt()
+	{
+		Object[][] cases = {
+			// the Bellator ring that is worn has the higher bonuses, and the Ultor ring deals more
+			{7251, "Fire giant", 1, new String[]{"Abyssal whip"}, new String[]{"Ultor ring"}},
+			// a crush style
+			{11721, "Kephri", 2, new String[]{"Scythe of Vitur"}, new String[]{"Inquisitor's hauberk"}},
+			{VORKATH, "Vorkath", 1, new String[]{"Twisted bow", "Dragon arrow"}, MASORI},
+			{VORKATH, "Vorkath", 1, new String[]{"Zaryte crossbow", "Ruby dragon bolts (e)"}, MASORI},
+			// a whip does not reach him
+			{2042, "Zulrah", 0, new String[]{"Tumeken's shadow"}, ANCESTRAL},
+		};
+		for (Object[] c : cases)
+		{
+			int id = (int) c[0];
+			String monster = (String) c[1];
+			String[] weapon = (String[]) c[3];
+			String[] pieces = (String[]) c[4];
+			assertEquals(weapon[0], list(pieces), new Game().attack(id, monster).style((int) c[2]).wear(MELEE)
+				.wear("Bellator ring").wear(weapon).carry(pieces).left());
+			double[] figure = new double[3];
+			for (int i = 0; i < figure.length; i++)
+			{
+				Game g = new Game().attack(id, monster).wear(id == 7251 ? "Keris partisan" : "Abyssal tentacle").wear(MELEE)
+					.wear("Bellator ring").carry(weapon);
+				if (weapon[0].equals("Twisted bow"))
+				{
+					// arrows are only counted where they are shot from
+					g.wear("Dragon arrow");
+				}
+				if (i == 1)
+				{
+					g.carry(pieces);
+				}
+				else if (i == 2)
+				{
+					g.wear(pieces);
+				}
+				g.weaponNotice = true;
+				g.pass(20);
+				CombatCheckPlugin.WeaponAdvice advice = g.plugin.weaponAdvice();
+				assertEquals(weapon[0], Game.id(weapon[0]), advice == null ? -1 : advice.itemId);
+				assertEquals("the bolts to put on", weapon[0].equals("Zaryte crossbow") ? Game.id(weapon[1]) : 0, advice.alsoItemId);
+				figure[i] = advice.figure;
+			}
+			assertTrue(weapon[0], figure[1] > figure[0]);
+			assertEquals(weapon[0], figure[2], figure[1], 1e-9);
 		}
 	}
 

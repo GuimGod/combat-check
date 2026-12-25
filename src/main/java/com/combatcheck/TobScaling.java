@@ -53,7 +53,13 @@ final class TobScaling
 	 */
 	static boolean hitpointsKnown(StyleData.Monster m, Raid raid)
 	{
-		return m.tobScaling != 'e' || raid == null || raid.partySize == FULL_PARTY;
+		return !entryMode(m) || raid == null || raid.partySize == FULL_PARTY;
+	}
+
+	/** One of Entry Mode's. The table has Verzik's first phase there (these three ids) as one of the other modes. */
+	private static boolean entryMode(StyleData.Monster m)
+	{
+		return m.tobScaling == 'e' || m.id >= 10830 && m.id <= 10832;
 	}
 
 	/**
@@ -62,7 +68,7 @@ final class TobScaling
 	 */
 	static int hitpoints(StyleData.Monster m, int hitpoints, Raid raid)
 	{
-		if (m.tobScaling != 'b' || raid == null)
+		if (m.tobScaling != 'b' || entryMode(m) || raid == null)
 		{
 			return hitpoints;
 		}

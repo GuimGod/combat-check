@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Supplier;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Actor;
@@ -1815,7 +1816,8 @@ public class CombatCheckPlugin extends Plugin
 	/**
 	 * Whether the monster's Defence is not known now (the line says "Def ?"): a special attack counted on Ezekiel after he
 	 * called on Saradomin, which gives him back Defence by an amount the wiki does not give ({@link EzekielStrength}). His
-	 * drains themselves are counted (from the wiki's Defence 200, to its 60% floor, 120). Bork's stun is not one: it
+	 * drains themselves are counted (from the wiki's Defence 200, to its 60% floor, 120). The other one is a monster of the
+	 * Chambers of Xeric whose Defence no page gives for the party ({@link CoxScaling#known}). Bork's stun is not one: it
 	 * changes the figures, never the line, so nothing on screen marks it ({@link BorkStun}). Ocellus's next phase is not
 	 * one either: it starts from its full Defence ({@link DefenceDrains#resets}).
 	 */
@@ -1843,6 +1845,12 @@ public class CombatCheckPlugin extends Plugin
 			marksEstimate(true, config.estimateSpecs())));
 	}
 
+	/** Whether nothing gives this monster's Defence now, whatever was counted on it ({@link #defenceUnknown}). */
+	private boolean defenceNotKnown(NPC npc, StyleData.Monster monster)
+	{
+		return ezekiel.called(npc) || !CoxScaling.known(monster, raid, false);
+	}
+
 	private String defenceHeadNow(StyleData.Monster monster, String combatClass)
 	{
 		NPC npc = targetNpc;
@@ -1851,9 +1859,14 @@ public class CombatCheckPlugin extends Plugin
 			return null;
 		}
 		int specs = drains.counted(npc.getIndex(), npc);
-		if (defenceUnknown(ezekiel.called(npc), specs))
+		if (defenceUnknown(defenceNotKnown(npc, monster), specs))
 		{
 			return unknownDefenceText(config.language(), specs);
+		}
+		if (StyleCalc.MAGIC.equals(combatClass) && !monster.magicDefenceFromDefence && !CoxScaling.known(monster, raid, true))
+		{
+			// the line would give its Magic level, and no page gives it for this party
+			return null;
 		}
 		Levels full = fullLevels(monster);
 		boolean immune = DefenceDrains.immune(monster) || DefenceDrains.immune(npc.getId());
@@ -1910,7 +1923,7 @@ public class CombatCheckPlugin extends Plugin
 			{
 				continue;
 			}
-			boolean unknown = defenceUnknown(ezekiel.called(npc), specs);
+			boolean unknown = defenceUnknown(defenceNotKnown(npc, monster), specs);
 			Levels full = aboveFullLevels(npc, monster);
 			boolean immune = DefenceDrains.immune(monster) || DefenceDrains.immune(npc.getId());
 			if (!showsAbove(npc.isDead(), unknown, immune, DefenceDrains.floor(npc.getId(), full.defence), full.defence,
@@ -2995,14 +3008,19 @@ public class CombatCheckPlugin extends Plugin
 	 */
 	private MissingPieces.Damage damage(StyleData.Monster monster, int weaponId)
 	{
+		return damage(monster, weaponId, this::stats);
+	}
+
+	private MissingPieces.Damage damage(StyleData.Monster monster, int weaponId, Supplier<SetCalc.Player> player)
+	{
 		if (monster == null || data.category(weaponId) == null)
 		{
 			return null;
 		}
 		String combatClass = context.combatClass;
-		SetCalc.Player now = stats();
+		SetCalc.Player now = player.get();
 		// the same player, whose levels are gone through one by one
-		SetCalc.Player judged = stats();
+		SetCalc.Player judged = player.get();
 		SetCalc.Target target = target(monster);
 		SetCalc.Target usual = target(monster, false);
 		return new MissingPieces.Damage()
@@ -3426,7 +3444,8 @@ public class CombatCheckPlugin extends Plugin
 		SwitchSet.Piece[] done, boolean sameClassOnly)
 	{
 		SetCalc.Loadout now = loadout(on, weaponId);
-		if (!SetCalc.plain(now))
+		SetCalc.Loadout finished = loadout(done, weaponId);
+		if (!SetCalc.plain(now) || !SetCalc.counted(now) || !SetCalc.counted(finished))
 		{
 			return null;
 		}
@@ -3447,12 +3466,18 @@ public class CombatCheckPlugin extends Plugin
 		{
 			return null;
 		}
+		if (current == 0)
+		{
+			// nothing lands with the one in hand, and any weapon that hurts the monster "can hit", whatever its levels are:
+			// where the raid's are not known, the ones it has for one player say which of them is named
+			target.levelsUnknown = false;
+			target.magicUnknown = false;
+		}
 		ItemContainer inventory = client.getItemContainer(InventoryID.INV);
 		if (inventory == null)
 		{
 			return null;
 		}
-		SetCalc.Loadout finished = loadout(done, weaponId);
 		if (SetCalc.plain(finished))
 		{
 			current = Math.max(current, SetCalc.perTick(finished, statsNow, target, false));
@@ -3537,15 +3562,13 @@ public class CombatCheckPlugin extends Plugin
 							carried.add(p);
 						}
 					}
-					SwitchSet.Piece[] after = SwitchSet.after(cls, null, with, carried);
 					int bolts = 0;
-					double other = -1;
-					double most = -1;
-					// the set the figure is for, for the time it takes to kill
-					SetCalc.Loadout chosen = null;
 					if ("Crossbow".equals(bare.category))
 					{
-						// a crossbow shoots the bolts worn or the best of the carried ones; with none, it is no option
+						// a crossbow shoots the bolts worn or the best of the carried ones; with none, it is no option. They are
+						// chosen with the pieces of the best bonuses on: which ones deal the most hardly hangs on the armour
+						SwitchSet.Piece[] after = SwitchSet.after(cls, null, with, carried);
+						double most = -1;
 						List<SwitchSet.Piece> ammo = new ArrayList<>();
 						SwitchSet.Piece ready = shotAmmo(after, id);
 						ammo.add(ready);
@@ -3565,38 +3588,41 @@ public class CombatCheckPlugin extends Plugin
 							if (d > most)
 							{
 								most = d;
-								other = SetCalc.perTick(l, with0, target, false);
-								bolts = b == ready ? 0 : b.itemId;
-								chosen = l;
+								if (b != ready)
+								{
+									bolts = b.itemId;
+									with[SwitchSet.AMMO] = b;
+								}
 							}
 						}
-						if (other < 0)
+						if (most < 0)
 						{
 							continue;
 						}
 					}
-					else
+					else if (!SetCalc.plain(loadout(with, id)))
 					{
-						// a bow with no arrows to shoot is no option, nor with arrows it does not fire (dragon arrows in a Magic
-						// shortbow (i)); the Comp ogre bow fires brutal arrows
-						String kind = Weapons.ammoKind(bare.category, weapon == null ? null : weapon.name);
-						SwitchSet.Piece arrows = shotAmmo(after, id);
-						if (kind != null && (arrows == null
-							|| !Weapons.canFire(id, bare.category, weapon == null ? null : weapon.name, arrows.itemId, arrows.name)))
-						{
-							continue;
-						}
-						SetCalc.Loadout then = loadout(after, id);
-						if (!SetCalc.plain(then))
-						{
-							continue;
-						}
-						other = SetCalc.perTick(then, with0, target, false);
-						chosen = then;
-						if (target.verzikP1)
-						{
-							other = verzikP1Rate(other, cls, then.speed);
-						}
+						continue;
+					}
+					SwitchSet.Piece[] finishedOther = finishedWith(monster, id, with, carried);
+					// a bow with no arrows to shoot is no option, nor with arrows it does not fire (dragon arrows in a Magic
+					// shortbow (i)); the Comp ogre bow fires brutal arrows
+					String kind = Weapons.ammoKind(bare.category, weapon == null ? null : weapon.name);
+					SwitchSet.Piece shot = shotAmmo(finishedOther, id);
+					if (kind != null && (shot == null
+						|| !Weapons.canFire(id, bare.category, weapon == null ? null : weapon.name, shot.itemId, shot.name)))
+					{
+						continue;
+					}
+					SetCalc.Loadout chosen = loadout(finishedOther, id);
+					if (!SetCalc.counted(chosen))
+					{
+						continue;
+					}
+					double other = SetCalc.perTick(chosen, with0, target, false);
+					if (target.verzikP1)
+					{
+						other = verzikP1Rate(other, cls, chosen.speed);
 					}
 					if (target.verzikP1 && !StyleCalc.MELEE.equals(cls))
 					{
@@ -3606,14 +3632,14 @@ public class CombatCheckPlugin extends Plugin
 					// nothing lands now and something would: the notice says so instead of a percentage
 					double perTickGain = current == 0 ? (other > 0 ? Double.POSITIVE_INFINITY : Double.NaN) : SetCalc.gain(current, other);
 					// the time it takes to kill, where both weapons have one: what is dealt beyond the hitpoints is wasted
-					double ticksOther = Double.isNaN(ticksNow) || chosen == null ? Double.NaN : killTicks(chosen, with0, target, monster);
+					double ticksOther = Double.isNaN(ticksNow) ? Double.NaN : killTicks(chosen, with0, target, monster);
 					double gain = comparedGain(config.weaponComparison(), perTickGain, ticksNow, ticksOther);
 					double least = gain;
 					if (moments.size() > 1)
 					{
 						// by the damage alone: the time it takes to kill him is another in each moment
 						gain = perTickGain;
-						least = chosen == null ? Double.NaN : (leastOver(chosen, with0, moments, currents) - 1) * 100;
+						least = (leastOver(chosen, with0, moments, currents) - 1) * 100;
 					}
 					if (pointsAt(least, minimum) && pointsAt(gain, moments.size() > 1 ? 0 : minimum)
 						&& (moments.size() > 1 ? best == null || least > bestLeast : beats(gain, other, best)))
@@ -3635,6 +3661,19 @@ public class CombatCheckPlugin extends Plugin
 			context = mine;
 		}
 		return best;
+	}
+
+	/**
+	 * What is worn once another weapon ({@code with} has it in hand) has its switch finished: the pieces the notice would ask
+	 * for then, chosen by the damage they add to the monster with it, under the attack prayer of its class.
+	 */
+	private SwitchSet.Piece[] finishedWith(StyleData.Monster monster, int weaponId, SwitchSet.Piece[] with,
+		List<SwitchSet.Piece> carried)
+	{
+		String combatClass = context.combatClass;
+		MissingPieces.Damage damage = wearsUnknown(client.getItemContainer(InventoryID.WORN)) ? null
+			: damage(monster, weaponId, () -> SetCalc.withPrayerOf(stats(), combatClass));
+		return MissingPieces.find(combatClass, null, with, carried, true, damage).finished;
 	}
 
 	/**
