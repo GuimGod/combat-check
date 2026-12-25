@@ -144,7 +144,7 @@ final class StyleData
 		/** The Wardens' ejected core: 4500 hitpoints, a tenth of the raid level's growth. */
 		final boolean toaCore;
 		/**
-		 * A boss of the Fractured Archive: the raid gives it more hitpoints with a bigger party (measured; the formula is not
+		 * A boss of the Fractured Archive: the raid gives it more hitpoints with a bigger party (the formula is not
 		 * published), so its hitpoints are the most the game's boss health bar shows for it, once it shows them.
 		 */
 		final boolean fracturedArchive;

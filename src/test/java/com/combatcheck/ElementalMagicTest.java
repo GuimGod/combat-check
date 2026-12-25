@@ -17,8 +17,8 @@ import org.junit.Test;
 /**
  * Elemental magic in every figure: the tome of the spell's element, charged (the Tome of
  * Fire with searing pages), the Elemental amulet and never the Occult necklace, and the +2 of each elemental fragment of
- * the Fractured Archive the player broke. The simulator's figures are those of 2026-10-29 (built on the calculator
- * of 2026-10-26): on Dreadnoth the Harmonised nightmare staff on Fire Surge 13.04 at any Defence, the
+ * the Fractured Archive the player broke. The figures expected were worked out outside the plugin, from the OSRS Wiki DPS
+ * calculator of 2026-10-26: on Dreadnoth the Harmonised nightmare staff on Fire Surge 13.04 at any Defence, the
  * Ascension crossbows 13.21 at 17 (1.3% more), 13.13 at 20, 13.01 at 25, 10.48 at 125. The gear is ArchiveReportTest's.
  */
 public class ElementalMagicTest
@@ -107,14 +107,14 @@ public class ElementalMagicTest
 
 	private static void near(String what, double expected, double got, double tolerance)
 	{
-		assertTrue(what + ": " + got + " against the simulator's " + expected, Math.abs(got / expected - 1) <= tolerance);
+		assertTrue(what + ": " + got + " against the expected " + expected, Math.abs(got / expected - 1) <= tolerance);
 	}
 
 	/**
 	 * The fragment: 2 more on the base of the spells of its element only (a fire fragment does nothing to a water spell),
 	 * everywhere (OSRS Wiki, Fragment of burning fire: "permanently increase the base max hit of fire spells by 2"), known
-	 * by the game's message or by the varbits recorded. With it and the searing pages the staff is the simulator's within
-	 * 1%, and the Ascension crossbows come first by the minimum gain where the simulator puts them: about 17.
+	 * by the game's varbits. With it and the searing pages the staff is within 1% of the figure expected, and the Ascension
+	 * crossbows come first by the minimum gain where they should: at about 17.
 	 */
 	@Test
 	public void theFragmentAddsTwoToItsOwnElement() throws IOException
@@ -143,8 +143,8 @@ public class ElementalMagicTest
 		}
 		System.out.println("Dreadnoth: Harmonised " + withFire + " (without the fragment " + without + "), even at "
 			+ even + ", the crossbows 1% ahead at " + first);
-		assertTrue("even at " + even + " (the simulator: between 20 and 25)", even >= 18 && even <= 27);
-		assertTrue("1% ahead at " + first + " (the simulator: about 17)", first >= 13 && first <= 21);
+		assertTrue("even at " + even + " (expected between 20 and 25)", even >= 18 && even <= 27);
+		assertTrue("1% ahead at " + first + " (expected at about 17)", first >= 13 && first <= 21);
 
 		// the varbits of the broken fragments
 		assertEquals(16436, SetEffects.FRAGMENT_FIRE_VARBIT);
@@ -209,7 +209,7 @@ public class ElementalMagicTest
 		double withSearing = perSecond(searing, augury("fire"), t);
 		double withBurnt = perSecond(burnt, augury("fire"), t);
 		double withEmpty = perSecond(empty, augury("fire"), t);
-		// the least hit raises the mean: with a max of 54 the hits run 5 to 54 rather than 0 to 54 (+8.5% in the simulator)
+		// the least hit raises the mean: with a max of 54 the hits run 5 to 54 rather than 0 to 54 (about 8.5%)
 		assertTrue(withSearing + " over " + withBurnt, withSearing > withBurnt * 1.05);
 		assertTrue(withBurnt + " over " + withEmpty, withBurnt > withEmpty * 1.05);
 		SetCalc.Loadout emptyBurnt = harmonised(data);

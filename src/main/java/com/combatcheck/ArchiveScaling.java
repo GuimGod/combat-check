@@ -16,17 +16,14 @@ import java.util.Map;
  * ground), Bork, the Smorks, Ezekiel, Dreadnoth the Jellied, Xarth, Ocellus (his first phase and the rest). A solo raid is
  * scaled as a duo ("the minimum scaling being set to two players"): both have the same hitpoints. Two places the wiki
  * leaves empty, Dreadnoth with 7 and Ezekiel with 8, are the rule all the others follow, the base x 1.45, 1.87, 2.29, 2.71,
- * 3.13, 3.55 for 3 to 8, to the nearest ten (measured in recorded fights): 6570 (also measured, three fights)
- * and 10650; the wiki's "8.130" for Ezekiel with 6 is 8,130. Moia has no table on the wiki, and its 785 is not her
- * base: in recorded fights the hits on her up to her death came to 1,900 in each of 6 duos and 2,760 in each of 4
- * trios (1,900 x 1.45), so 1,900 is her base and the rule the rest. The Dagon'hai (the shields take the hits first)
- * and The Blade have no table: no hitpoints.
+ * 3.13, 3.55 for 3 to 8, to the nearest ten: 6570 and 10650; the wiki's "8.130" for Ezekiel with 6 is
+ * 8,130. Moia has no table: 1,900 is her base and the rule the rest. The Dagon'hai (the shields take the hits first) and
+ * The Blade have none either: no hitpoints.
  *
  * <p>Since the official post "Quest Month - Week Two & TFA Changes" (2026-11-11): Bork's base 150 more (1,650), the
  * Smorks' 50 more (650) and Xarth's 150 less (2,450), and "the base HP for solos/duos" 10% more for every boss. A trio
- * and up is the new base by the same rule as before: measured in a recorded trio of 2026-11-11 (the hitsplats added
- * up), the Guardian 2,400 as before, Bork 2,390, the Smorks 940 and Xarth 3,550 (1,650, 650 and 2,450 x 1.45 to the
- * nearest ten). A solo or a duo has the base: the official post "Quest Month - Week 3 & TFA Practice Mode" (2026-11-18)
+ * and up is the new base by the same rule as before: with three the Guardian 2,400 as before, Bork 2,390, the Smorks
+ * 940 and Xarth 3,550 (1,650, 650 and 2,450 x 1.45 to the nearest ten). A solo or a duo has the base: the official post "Quest Month - Week 3 & TFA Practice Mode" (2026-11-18)
  * took those 10% back, and the wiki's tables have the base again.
  */
 final class ArchiveScaling

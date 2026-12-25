@@ -15,12 +15,10 @@ import java.util.Collections;
 import org.junit.Test;
 
 /**
- * A report from the Leviathan: the Ascension crossbows in hand, Ruby dragon bolts (e) in the ammunition
- * slot, Diamond ascension bolts (e) in Dizana's max cape, the Zaryte crossbow and the Twisted buckler in the inventory.
- * Three lines were wrong: "+49%" for the Zaryte crossbow, "Bank: Zaryte crossbow +43%" and "Diamond +73% (quiver)".
- * The crossbows cannot fire the rubies and the game shot the quiver's bolts (a shot every 2 ticks on Rapid, the rubies
- * on); the plugin let the rubies hold the quiver back, as anything with "bolts" in its name did, then counted the
- * crossbows with no bolts at all.
+ * The Ascension crossbows in hand at the Leviathan, Ruby dragon bolts (e) in the ammunition slot, Diamond ascension
+ * bolts (e) in Dizana's max cape, the Zaryte crossbow and the Twisted buckler in the inventory. The crossbows cannot fire
+ * the rubies and shoot the quiver's bolts: they are counted with those, not with none, and neither the Zaryte crossbow,
+ * carried or in the bank, nor the quiver's own bolts are pointed at.
  */
 public class LeviathanAscensionTest
 {
@@ -157,7 +155,7 @@ public class LeviathanAscensionTest
 
 	private static void near(String what, double expected, double got)
 	{
-		assertTrue(what + ": " + got + " against the simulator's " + expected, Math.abs(got / expected - 1) <= 0.01);
+		assertTrue(what + ": " + got + " against the expected " + expected, Math.abs(got / expected - 1) <= 0.01);
 	}
 
 	/**

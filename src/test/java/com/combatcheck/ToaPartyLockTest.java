@@ -47,8 +47,8 @@ public class ToaPartyLockTest
 	}
 
 	/**
-	 * The Theatre of Blood the same way, by its places alone: the trio of 2026-10-17 had a
-	 * player leave at 12:03 and come back at 12:10 (the client's log: orbs 27,27,0 then 27,27,31); kept at three.
+	 * The Theatre of Blood the same way, by its places alone: a player of a trio leaves
+	 * and comes back; kept at three.
 	 */
 	@Test
 	public void theTheatreToo()

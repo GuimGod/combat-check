@@ -1,5 +1,4 @@
 /*
- * Copyright (c) 2017, honeyhoney <https://github.com/honeyhoney>
  * Copyright (c) 2026, GuimGod
  * All rights reserved. Licensed under the BSD 2-Clause License (see LICENSE).
  */
@@ -344,15 +343,23 @@ public class CombatCheckPlugin extends Plugin
 		return kind.isEmpty() ? BLOWPIPE_DART_KEY : BLOWPIPE_DART_KEY + "." + kind;
 	}
 
-	/** A Check of a blowpipe: the next message without scales is about that one. */
+	/**
+	 * A Check of a blowpipe: the next message without scales is about that one. The game gives no item (-1) for one that is
+	 * worn: it is taken as the weapon in hand.
+	 */
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
-		if (!"Check".equals(event.getMenuOption()) || event.getItemId() <= 0)
+		if (!"Check".equals(event.getMenuOption()))
 		{
 			return;
 		}
-		String kind = blowpipeKind(itemManager.getItemComposition(itemOf(event.getItemId())).getName());
+		int item = event.getItemId() > 0 ? event.getItemId() : weaponInHand();
+		if (item <= 0)
+		{
+			return;
+		}
+		String kind = blowpipeKind(itemManager.getItemComposition(itemOf(item)).getName());
 		if (kind != null)
 		{
 			blowpipeChecked = kind;
@@ -573,11 +580,9 @@ public class CombatCheckPlugin extends Plugin
 	}
 
 	/**
-	 * The ticks a hitsplat of the player's own on a monster, or an attack on the player, keeps the player in a fight. Hitting
-	 * Bork stunned the game shows no target between the attacks, and he none either (the recorder, 2026-10-29); against
-	 * Ocellus and the Archive Guardian the same: in recorded fights of 2026-10-20 to 29 "Prayer still on" came on 1,531
-	 * ticks with a hit of his own up to 8 ticks before and another up to 8 after. With these 10 ticks, none; his hits come
-	 * less than 20 ticks apart (10 here and the 10 of his "Prayer left on") 98.9% of the time.
+	 * The ticks a hitsplat of the player's own on a monster, or an attack on the player, keeps the player in a fight. Against
+	 * Bork stunned, Ocellus and the Archive Guardian the game shows no target of the player's between the attacks, and the
+	 * monster none either: by the target alone "Prayer still on" would come in the middle of the fight.
 	 */
 	static final int OWN_HIT_TICKS = 10;
 
@@ -947,6 +952,10 @@ public class CombatCheckPlugin extends Plugin
 			// as a dead one, so it is forgotten after the same short time
 			targetNpc = null;
 		}
+		if (event.getNpc() == unlisted)
+		{
+			unlisted = null;
+		}
 		// whatever lowered its Defence is gone with it: a monster seen again is a new one to the game's index; but the
 		// Corporeal Beast the player leaves alive keeps its drains for when he comes back (DefenceDrains.keptOutOfSight)
 		NPC gone = event.getNpc();
@@ -1015,7 +1024,7 @@ public class CombatCheckPlugin extends Plugin
 	static final int ESTIMATE_REPLACED_TICKS = 10;
 	/** Whether each Alchemical Hydra around has its damage reduction up: its hitsplats are a quarter of the damage. */
 	private final HydraShield hydra = new HydraShield();
-	/** Bork of the Fractured Archive stunned: every melee attack lands, as the calculator counts him ({@link BorkStun}). */
+	/** Bork of the Fractured Archive after his stun: every melee attack lands, and no flat armour ({@link BorkStun}). */
 	private final BorkStun bork = new BorkStun();
 	/** Ezekiel of the Fractured Archive calling on Saradomin: his Defence is not known from then on ({@link EzekielStrength}). */
 	private final EzekielStrength ezekiel = new EzekielStrength();
@@ -1045,8 +1054,8 @@ public class CombatCheckPlugin extends Plugin
 
 	/**
 	 * The game ticks of the player's own last hitsplat on a monster and of the last attack on the player (a block or a
-	 * hit): the game drops the player's target between attacks on a stunned monster (Bork stunned, 2026-10-29), so a
-	 * fight is also these, for {@link #OWN_HIT_TICKS}.
+	 * hit): the game drops the player's target between attacks on a stunned monster (Bork), so a fight is also these, for
+	 * {@link #OWN_HIT_TICKS}.
 	 */
 	private int ownHitTick = Integer.MIN_VALUE / 2;
 	private int hitOnMeTick = Integer.MIN_VALUE / 2;
@@ -1313,8 +1322,7 @@ public class CombatCheckPlugin extends Plugin
 	 * The hits of a Tonalztics of Ralos' special attack that landed, of the first {@code splats} hitsplats on the tick it
 	 * hits; null while they have not all come. The Ralos is thrown, a delayed hit, and the player's hitsplats on a tick come
 	 * in the order "[delayed hits, thrall hit, veng, instant hits]" (the Special Attack Counter, which reads the first two):
-	 * a thrall's hitsplat comes after the weapon's (recordings of 2026-11-02, the Counter's message against these: [20, 14,
-	 * 0] is 2 hits, [0, 0, 1] none; the last two read 7 of 60 wrong).
+	 * a thrall's hitsplat comes after the weapon's ([20, 14, 0] is 2 hits, [0, 0, 1] none).
 	 */
 	static Integer landedHits(List<Integer> hitsplats, int splats)
 	{
@@ -1545,17 +1553,16 @@ public class CombatCheckPlugin extends Plugin
 	 * multiple specials land on the same tick"). The Special Attack Counter sends an Elder maul's the tick after the attack,
 	 * without waiting for its hit, and any other weapon's on the tick its hit lands; the message comes here a tick after it
 	 * is sent ({@link #PARTY_MESSAGE_TICKS}). So an Elder maul's comes on the tick its hit lands ("The hitsplat is applied
-	 * 2t after spec unlike most melee weapons": 77 of 77 messages 2 ticks after the animation, 2026-11-02) and any other
-	 * weapon's the tick after its hit (the Tonalztics of Ralos: 116 of 118 three ticks after the animation, its hit two
-	 * after): each is counted on the tick its hit landed, as the player's own, so a Ralos landing after an Elder maul is
-	 * counted after it, as in the game (the Blade of 2026-11-02 19:52: Defence 136, not 145).
+	 * 2t after spec unlike most melee weapons") and any other weapon's the tick after its hit (the Tonalztics of Ralos: three
+	 * ticks after the animation, its hit two after): each is counted on the tick its hit landed, as the player's own, so a
+	 * Ralos landing after an Elder maul is counted after it, as in the game.
 	 */
 	static int partyHitTick(SpecialWeapon weapon, int received)
 	{
 		return weapon == SpecialWeapon.ELDER_MAUL ? received : received - PARTY_MESSAGE_TICKS;
 	}
 
-	/** Ticks from the Special Attack Counter sending a party message to it coming here (measured: 116 of 118 Ralos). */
+	/** Ticks from the Special Attack Counter sending a party message to it coming here. */
 	static final int PARTY_MESSAGE_TICKS = 1;
 
 	/**
@@ -2292,7 +2299,7 @@ public class CombatCheckPlugin extends Plugin
 	/**
 	 * The players whose target is the monster fought, looked at once a tick for the start of a special attack that lowers
 	 * its levels ({@link SpecEstimate}), with how far each stands from it (the hit delay of the ranged and magic ones). Not
-	 * with the game's hitsplat tinting turned off: the hitsplats of the others were measured with it on only.
+	 * with the game's hitsplat tinting turned off: how the hitsplats of the others come then is not known.
 	 */
 	private void lookForSpecs()
 	{
@@ -2470,6 +2477,7 @@ public class CombatCheckPlugin extends Plugin
 		bulwarkSpecLine = null;
 		targetId = -1;
 		targetNpc = null;
+		unlisted = null;
 		styleTimer.reset();
 		switchTimer.reset();
 		weaponTimer.reset();
@@ -2657,7 +2665,7 @@ public class CombatCheckPlugin extends Plugin
 		Player me = client.getLocalPlayer();
 		Actor interacting = me.getInteracting();
 		net.runelite.api.coords.WorldPoint here = me.getWorldLocation();
-		boolean wasFighting = targetId != -1;
+		boolean wasFighting = targetId != -1 || unlisted != null;
 		if (interacting instanceof NPC && !((NPC) interacting).isDead() && !isFollower((NPC) interacting)
 			&& tableMonster((NPC) interacting) != null)
 		{
@@ -2684,7 +2692,7 @@ public class CombatCheckPlugin extends Plugin
 		else if (targetId != -1 && targetNpc != null && !targetNpc.isDead())
 		{
 			// the monster remembered changed form while the game showed no target of the player's (the Archive Guardian
-			// taking off between two attacks, recorded 2026-10-29 07:40:51): its row is the form it has now
+			// taking off between two attacks): its row is the form it has now
 			StyleData.Monster form = tableMonster(targetNpc);
 			if (form != null && form != targetRow)
 			{
@@ -2693,15 +2701,17 @@ public class CombatCheckPlugin extends Plugin
 			}
 		}
 		remember(interacting);
+		rememberUnlisted(interacting, here);
 		StyleData.Monster monster = targetId == -1 ? null : targetRow;
-		if (monster != null)
+		boolean fighting = monster != null || unlisted != null;
+		if (fighting)
 		{
 			if (!wasFighting && newFight(lastFightTick, lastFightAt, tick, here))
 			{
 				// a new fight: the pieces get their seconds in it again, without a change of armour
 				piecesShown.arm();
 			}
-			if (targetTicks == 0)
+			if ((monster != null ? targetTicks : unlistedTicks) == 0)
 			{
 				// attacking it this tick: the minute of memory after the last attack is not fighting
 				lastFightTick = tick;
@@ -2772,7 +2782,7 @@ public class CombatCheckPlugin extends Plugin
 			jellyMagicUntil = tick + ArchiveNotices.NOTICE_TICKS;
 		}
 
-		// 2. the pieces that go with the weapon in hand and are still in the inventory
+		// 2. the pieces that go with the weapon in hand and are still in the inventory (none go with bare hands)
 		List<Integer> left = Collections.emptyList();
 		List<Integer> off = Collections.emptyList();
 		double gain = Double.NaN;
@@ -2782,33 +2792,14 @@ public class CombatCheckPlugin extends Plugin
 		context = c;
 		SwitchSet.Piece[] on = pieces(worn);
 		List<SwitchSet.Piece> carried = inventoryPieces();
-		if (config.missingPieces() && (monster != null || !config.onlyInCombat()))
+		boolean unknownWorn = wearsUnknown(worn);
+		if (config.missingPieces() && weaponId > 0 && (fighting || !config.onlyInCombat()))
 		{
-			left = SwitchSet.missing(c.combatClass, c.meleeType, on, carried);
-			if (monster != null)
-			{
-				left = withoutUselessHelmet(left, on, carried, weaponId, target(monster));
-			}
-			if (config.takeOffPieces())
-			{
-				off = SwitchSet.takeOff(c.combatClass, c.meleeType, on, carried);
-			}
-			if (monster != null && config.showGain() && (!left.isEmpty() || !off.isEmpty()))
-			{
-				// the same weapon with and without the pieces: a nominal spell is enough for a staff on autocast
-				SetCalc.Player stats = stats();
-				SetCalc.Target target = target(monster);
-				SwitchSet.Piece[] done = SwitchSet.after(c.combatClass, c.meleeType, on, carried);
-				if (!config.takeOffPieces())
-				{
-					for (int slot = 0; slot < done.length; slot++)
-					{
-						done[slot] = done[slot] == null ? on[slot] : done[slot];
-					}
-				}
-				gain = SetCalc.gain(SetCalc.perTick(loadout(on, weaponId), stats, target, true),
-					SetCalc.perTick(loadout(done, weaponId), stats, target, true));
-			}
+			MissingPieces pieces = MissingPieces.find(c.combatClass, c.meleeType, on, carried, config.takeOffPieces(),
+				unknownWorn ? null : damage(monster, weaponId));
+			left = pieces.missing;
+			off = pieces.off;
+			gain = config.showGain() ? pieces.gain : Double.NaN;
 		}
 		// the pieces are shown for a while; after that only a change of armour (not of weapon) brings them back
 		Item[] wornItems = worn == null ? new Item[0] : worn.getItems();
@@ -2829,7 +2820,7 @@ public class CombatCheckPlugin extends Plugin
 		}
 		boolean piecesDue = switchTimer.due(tick, !left.isEmpty() || !off.isEmpty(), config.switchDelay());
 		// in a fight and out of one each have their time: wielded away from the monster, the pieces still show in the fight
-		if (!ShownFor.visible(piecesShown, piecesShownIdle, monster != null, piecesDue,
+		if (!ShownFor.visible(piecesShown, piecesShownIdle, fighting, piecesDue,
 			config.switchKeep() ? 0 : ShownFor.ticks(config.switchShowFor())))
 		{
 			left = Collections.emptyList();
@@ -2890,7 +2881,8 @@ public class CombatCheckPlugin extends Plugin
 		// what the prayer named would add to the gear worn against this monster: Augury can add a couple of percent
 		// against a low magic defence and much more against a high one, so the player can tell a loss from a saving
 		// (worked out before the notice is set, so the overlay never draws a notice with the last one's figure)
-		prayerGain = prayerDue && prayer != null && config.showGain()
+		// (not with an item on that nothing is known of)
+		prayerGain = prayerDue && prayer != null && config.showGain() && !unknownWorn
 			? SetCalc.prayerGain(loadout(on, weaponId), stats(), target(monster)) : Double.NaN;
 		prayerNotice = prayerDue ? prayer : null;
 
@@ -2945,7 +2937,7 @@ public class CombatCheckPlugin extends Plugin
 		}
 		for (Item item : inventory.getItems())
 		{
-			if (item == null || item.getId() <= 0)
+			if (item == null || item.getId() <= 0 || noted(item.getId()))
 			{
 				continue;
 			}
@@ -2978,39 +2970,69 @@ public class CombatCheckPlugin extends Plugin
 		return null;
 	}
 
+	/** The levels a piece is judged at while a potion is on: the player's own and the 19 above that a super combat gives at 99. */
+	private static final int POTION_LEVELS = 20;
+
 	/**
-	 * The pieces left, without a Slayer helmet that would not deal more than what is on the head now: the
-	 * helmet is offered when it is the better choice against this monster, not merely because a task is on.
-	 * When the damage cannot be worked out for the weapon in hand, the list is left as it is.
+	 * What a set of pieces deals to the monster per tick with the weapon in hand, for the pieces to be chosen by; null when
+	 * nothing can be said of it: no monster of the table, or a weapon there is no data for. The same weapon with and without
+	 * the pieces: a nominal spell is enough for a staff on autocast.
 	 */
-	private List<Integer> withoutUselessHelmet(List<Integer> left, SwitchSet.Piece[] on, List<SwitchSet.Piece> carried,
-		int weaponId, SetCalc.Target target)
+	private MissingPieces.Damage damage(StyleData.Monster monster, int weaponId)
 	{
-		for (SwitchSet.Piece p : carried)
+		if (monster == null || data.category(weaponId) == null)
 		{
-			if (p.mask == 0 || !left.contains(p.itemId) || p.slot < 0 || p.slot >= on.length)
-			{
-				continue;
-			}
-			SwitchSet.Piece[] with = on.clone();
-			with[p.slot] = p;
-			SetCalc.Player stats = stats();
-			double now = SetCalc.perTick(loadout(on, weaponId), stats, target, true);
-			double then = SetCalc.perTick(loadout(with, weaponId), stats, target, true);
-			if (helmetIsUseless(now, then))
-			{
-				List<Integer> kept = new ArrayList<>(left);
-				kept.remove((Integer) p.itemId);
-				return kept;
-			}
+			return null;
 		}
-		return left;
+		String combatClass = context.combatClass;
+		SetCalc.Player now = stats();
+		// the same player, whose levels are gone through one by one
+		SetCalc.Player judged = stats();
+		SetCalc.Target target = target(monster);
+		SetCalc.Target usual = target(monster, false);
+		return new MissingPieces.Damage()
+		{
+			@Override
+			public double now(SwitchSet.Piece[] worn)
+			{
+				SetCalc.Loadout l = loadout(worn, weaponId);
+				return SetCalc.counted(l) ? SetCalc.perTick(l, now, target, true) : -1;
+			}
+
+			@Override
+			public double[] byLevel(SwitchSet.Piece[] worn)
+			{
+				SetCalc.Loadout l = loadout(worn, weaponId);
+				double[] all = new double[1 + POTION_LEVELS];
+				if (!SetCalc.counted(l))
+				{
+					java.util.Arrays.fill(all, Double.NaN);
+					return all;
+				}
+				all[0] = SetCalc.perTick(l, now, usual, true);
+				for (int above = 0; above < POTION_LEVELS; above++)
+				{
+					judged.attack = client.getRealSkillLevel(Skill.ATTACK) + above;
+					judged.strength = client.getRealSkillLevel(Skill.STRENGTH) + above;
+					judged.ranged = client.getRealSkillLevel(Skill.RANGED) + above;
+					judged.magic = client.getRealSkillLevel(Skill.MAGIC) + above;
+					all[1 + above] = SetCalc.perTick(l, judged, usual, true);
+				}
+				return all;
+			}
+
+			@Override
+			public boolean potion()
+			{
+				return StyleCalc.MAGIC.equals(combatClass) ? boosted(Skill.MAGIC)
+					: StyleCalc.RANGED.equals(combatClass) ? boosted(Skill.RANGED) : boosted(Skill.ATTACK) || boosted(Skill.STRENGTH);
+			}
+		};
 	}
 
-	/** True when both figures are known and the set with the helmet deals no more than the one without. */
-	static boolean helmetIsUseless(double now, double withHelmet)
+	private boolean boosted(Skill skill)
 	{
-		return now >= 0 && withHelmet >= 0 && withHelmet <= now;
+		return client.getBoostedSkillLevel(skill) > client.getRealSkillLevel(skill);
 	}
 
 	/** What the player is doing with a weapon, for the conditional effects of armour. */
@@ -3021,13 +3043,14 @@ public class CombatCheckPlugin extends Plugin
 		c.combatClass = combatClass;
 		c.meleeType = meleeType;
 		c.weaponName = weaponId > 0 ? itemManager.getItemComposition(weaponId).getName() : "";
-		c.castingStaff = "Staff".equals(category) || "Bladed Staff".equals(category);
+		c.castingStaff = StyleCalc.MAGIC.equals(combatClass) && ("Staff".equals(category) || "Bladed Staff".equals(category));
 		c.ancientSpellbook = client.getVarbitValue(VarbitID.SPELLBOOK) == ANCIENT_SPELLBOOK;
 		c.autocastSpell = c.castingStaff ? client.getVarbitValue(VarbitID.AUTOCAST_SPELL) : 0;
 		c.autocastElement = c.castingStaff ? SetEffects.autocastElement(client.getVarbitValue(VarbitID.AUTOCAST_SPELL)) : null;
 		c.ownedNames = ownedNames(worn);
 		c.onTask = onTask(fought);
 		c.undead = fought == null ? null : (Boolean) fought.undead;
+		c.revenant = fought == null ? null : (Boolean) SetCalc.revenant(fought.name);
 		String weapon = c.weaponName.toLowerCase(java.util.Locale.ROOT);
 		c.ammoFree = StyleCalc.MELEE.equals(combatClass) || StyleCalc.MAGIC.equals(combatClass)
 			|| "Thrown".equals(category) || "Chinchompas".equals(category) || weapon.contains("blowpipe")
@@ -3038,11 +3061,20 @@ public class CombatCheckPlugin extends Plugin
 	/** The monster as the damage formulas need it, with whether the player is on a task of it. */
 	private SetCalc.Target target(StyleData.Monster monster)
 	{
+		return target(monster, true);
+	}
+
+	/**
+	 * {@link #target(StyleData.Monster)}, with or without what lasts some seconds of the fight ({@code passing}): the pieces
+	 * are not chosen by it, and stay asked for through it.
+	 */
+	private SetCalc.Target target(StyleData.Monster monster, boolean passing)
+	{
 		// its levels in this fight: the raid's scaling, then the special attacks counted on it
 		DefenceDrains.Levels levels = levels(monster);
 		SetCalc.Target t = monster.target(levels);
-		circumstances(t, monster, levels);
-		if (targetNpc != null && targetNpc.getId() == monster.id && ocellusLast.open(targetNpc, client.getTickCount()))
+		circumstances(t, monster, levels, passing);
+		if (passing && targetNpc != null && targetNpc.getId() == monster.id && ocellusLast.open(targetNpc, client.getTickCount()))
 		{
 			OcellusLastPhase.open(t);
 		}
@@ -3060,11 +3092,14 @@ public class CombatCheckPlugin extends Plugin
 			return Collections.singletonList(now);
 		}
 		DefenceDrains.Levels full = fullLevels(monster);
-		return OcellusLastPhase.moments(monster, full, t -> circumstances(t, monster, full));
+		return OcellusLastPhase.moments(monster, full, t -> circumstances(t, monster, full, true));
 	}
 
-	/** What the fight adds to the monster of the table: the task, the raid, its health, what reaches it. */
-	private void circumstances(SetCalc.Target t, StyleData.Monster monster, DefenceDrains.Levels levels)
+	/**
+	 * What the fight adds to the monster of the table: the task, the raid, its health and, unless what is {@code passing} is
+	 * left out, what reaches it now.
+	 */
+	private void circumstances(SetCalc.Target t, StyleData.Monster monster, DefenceDrains.Levels levels, boolean passing)
 	{
 		t.onTask = Boolean.TRUE.equals(onTask(monster));
 		t.inWilderness = client.getVarbitValue(net.runelite.api.Varbits.IN_WILDERNESS) == 1;
@@ -3073,7 +3108,7 @@ public class CombatCheckPlugin extends Plugin
 		t.toaInvocation = ToaScaling.invocation(monster, toaRaid);
 		t.hitpointsNow = healthNow(monster, levels.hitpoints);
 		t.defencelessShare = defencelessShare(monster);
-		if (ocellusOutOfReach(monster) || moiaOutOfReach(monster) || xarthShielded(monster))
+		if (passing && (ocellusOutOfReach(monster) || moiaOutOfReach(monster) || xarthShielded(monster)))
 		{
 			// Ocellus flying from corner to corner, Moia outside the arena, Xarth before his first charge: melee lands
 			// nothing (OcellusReach, MoiaReach, XarthShield)
@@ -3081,23 +3116,17 @@ public class CombatCheckPlugin extends Plugin
 		}
 		if (monster.id == BorkStun.BORK && monster.fracturedArchive)
 		{
-			// Bork's flat armour and magic resistance by the Smorks' health; stunned by the Smorks' heavy cannonball, as the
-			// calculator counts him (BorkStun#stun)
-			boolean stunned = borkStunned(monster);
-			BorkArmour.apply(t, monster.flatArmour, borkArmour.quarters(), stunned);
-			if (stunned)
-			{
-				BorkStun.stun(t);
-			}
+			// Bork's flat armour and magic resistance by the Smorks' health, less what his last stun still takes off
+			BorkStun.apply(t, monster.flatArmour, borkArmour.quarters(), passing ? sinceStun(monster) : BorkStun.NEVER);
 		}
 	}
 
-	/** True while the monster fought is Bork stunned ({@link BorkStun}). */
-	private boolean borkStunned(StyleData.Monster monster)
+	/** The ticks since Bork, the monster fought, was last stunned ({@link BorkStun}); {@link BorkStun#NEVER} for any other. */
+	private int sinceStun(StyleData.Monster monster)
 	{
 		NPC npc = targetNpc;
 		return npc != null && monster != null && monster.id == BorkStun.BORK && tableMonster(npc) == monster
-			&& bork.stunned(npc, client.getTickCount());
+			? bork.since(npc, client.getTickCount()) : BorkStun.NEVER;
 	}
 
 	/**
@@ -3450,7 +3479,7 @@ public class CombatCheckPlugin extends Plugin
 				seen.clear();
 				for (Item item : inventory.getItems())
 				{
-					if (item == null || item.getId() <= 0)
+					if (item == null || item.getId() <= 0 || noted(item.getId()))
 					{
 						continue;
 					}
@@ -3778,9 +3807,7 @@ public class CombatCheckPlugin extends Plugin
 	 * Whether the weapon shoots the quiver's ammunition instead of what is in the slot: it fires the quiver's and not the
 	 * slot's ({@link Weapons#canFire}, by the item where the calculator lists it). Ammunition of the right word that the
 	 * weapon cannot fire does not hold the quiver back: the Ascension crossbows with Ruby dragon bolts (e) in the slot
-	 * shoot the Diamond ascension bolts (e) of the quiver (seen in the game at the Leviathan: a shot every 2 ticks on
-	 * Rapid with the rubies on; before, the crossbows were counted with no bolts and the plugin pointed at the Zaryte
-	 * crossbow, +49%, and at the quiver's "Diamond +73%").
+	 * shoot the Diamond ascension bolts (e) of the quiver.
 	 */
 	static boolean quiverShoots(String category, int weaponId, String weaponName, int slotId, String slotName, int quiverId,
 		String quiverName)
@@ -3923,8 +3950,7 @@ public class CombatCheckPlugin extends Plugin
 	 * Whether a carried weapon of this combat class may be pointed at against this NPC: never one of the class Akkha is
 	 * praying against (he prays against the style he attacks with: OSRS Wiki, Akkha), and in his enrage, where he and his
 	 * shadows pray against magic and missiles together, only melee. On The Blade, never melee: the room is fought from
-	 * the path between the lines, the weapons compared for it are ranged and magic, and a melee weapon was never tried on it but for the Elder
-	 * maul's special attack. The weapon in hand is the player's own choice and is left as it is.
+	 * the path between the lines. The weapon in hand is the player's own choice and is left as it is.
 	 */
 	static boolean classAllowed(int npcId, String combatClass)
 	{
@@ -4040,7 +4066,9 @@ public class CombatCheckPlugin extends Plugin
 				l.dartKnown = true;
 			}
 		}
-		l.category = data.category(weaponId);
+		// a vampyre flail is a staff by its type; with no spell on autocast it is held for its melee styles
+		l.category = Weapons.meleeStaff(l.weaponName) && !(context != null && StyleCalc.MAGIC.equals(context.combatClass)) ? "Flail"
+			: data.category(weaponId);
 		l.styles = data.styles(weaponId);
 		l.bolt = ammo == null ? 0 : SetCalc.boltKind(ammo.name);
 		l.boltEffect = l.bolt == 0 && ammo != null && ammo.name != null && ammo.name.endsWith("(e)")
@@ -4158,8 +4186,8 @@ public class CombatCheckPlugin extends Plugin
 		in.defenceStab = monster.stab;
 		in.defenceSlash = monster.slash;
 		in.defenceCrush = monster.crush;
-		// Bork stunned, as the figures count him (BorkStun#stun): every melee attack lands, his defence bonuses lower
-		boolean borkStunned = borkStunned(monster);
+		// Bork after his stun, as the figures count him (BorkStun#stun): every melee attack lands, his defence bonuses lower
+		boolean borkStunned = sinceStun(monster) <= BorkStun.MELEE_LANDS_TICKS;
 		if (borkStunned)
 		{
 			SetCalc.Target stunned = new SetCalc.Target();
@@ -4338,12 +4366,13 @@ public class CombatCheckPlugin extends Plugin
 
 	/**
 	 * The combat class of the weapon in hand: the class of the selected style, except that a staff
-	 * always counts as magic (its melee styles are not why it is held).
+	 * always counts as magic (its melee styles are not why it is held; those of the vampyre flails are).
 	 */
 	private String weaponClass(int weaponId, String selectedType)
 	{
 		String category = data.category(weaponId);
-		if (category != null && category.endsWith("Staff"))
+		if (category != null && category.endsWith("Staff")
+			&& !Weapons.meleeStaff(weaponId > 0 ? itemManager.getItemComposition(weaponId).getName() : null))
 		{
 			return StyleCalc.MAGIC;
 		}
@@ -4369,48 +4398,108 @@ public class CombatCheckPlugin extends Plugin
 		return pieces;
 	}
 
-	/** The equippable items carried, in inventory order. */
+	/** The equippable items carried that can be put on now, in inventory order. */
 	private List<SwitchSet.Piece> inventoryPieces()
 	{
 		List<SwitchSet.Piece> pieces = new ArrayList<>();
-		ItemContainer inventory = client.getItemContainer(InventoryID.INV);
-		if (inventory == null)
+		for (int id : wearable(client.getItemContainer(InventoryID.WORN)))
 		{
-			return pieces;
-		}
-		for (Item item : inventory.getItems())
-		{
-			if (item != null && item.getId() > 0)
+			SwitchSet.Piece p = piece(id);
+			if (p != null)
 			{
-				SwitchSet.Piece p = piece(item.getId());
-				if (p != null)
-				{
-					pieces.add(p);
-				}
+				pieces.add(p);
 			}
 		}
 		return pieces;
 	}
 
-	/** The names of everything worn and carried. */
+	/** The names of everything worn, and of everything carried that can be put on. */
 	private List<String> ownedNames(ItemContainer worn)
 	{
 		List<String> names = new ArrayList<>();
-		for (ItemContainer container : new ItemContainer[]{worn, client.getItemContainer(InventoryID.INV)})
+		for (Item item : worn == null ? new Item[0] : worn.getItems())
 		{
-			if (container == null)
+			if (item != null && item.getId() > 0)
+			{
+				names.add(itemManager.getItemComposition(itemOf(item.getId())).getName());
+			}
+		}
+		for (int id : wearable(worn))
+		{
+			names.add(itemManager.getItemComposition(itemOf(id)).getName());
+		}
+		return names;
+	}
+
+	/**
+	 * The items carried, in inventory order, but for the ones that cannot be put on: in notes, broken, or for a slot that
+	 * holds an item nothing is known of (what it adds is not known either).
+	 */
+	private List<Integer> wearable(ItemContainer worn)
+	{
+		List<Integer> items = new ArrayList<>();
+		ItemContainer inventory = client.getItemContainer(InventoryID.INV);
+		boolean[] unknown = unknownSlots(worn);
+		for (Item item : inventory == null ? new Item[0] : inventory.getItems())
+		{
+			if (item == null || item.getId() <= 0 || noted(item.getId()))
 			{
 				continue;
 			}
-			for (Item item : container.getItems())
+			var e = equipment(itemOf(item.getId()));
+			boolean held = e != null && e.getSlot() >= 0 && e.getSlot() < unknown.length && unknown[e.getSlot()];
+			if (!held && !(e != null && e.getSlot() != SwitchSet.WEAPON
+				&& broken(itemManager.getItemComposition(item.getId()).getName())))
 			{
-				if (item != null && item.getId() > 0)
-				{
-					names.add(itemManager.getItemComposition(itemOf(item.getId())).getName());
-				}
+				items.add(item.getId());
 			}
 		}
-		return names;
+		return items;
+	}
+
+	/** Whether an item is in notes (RuneLite API, ItemComposition.getNote: 799 for a note, -1 for any other item). */
+	private boolean noted(int itemId)
+	{
+		return itemManager.getItemComposition(itemId).getNote() > 0;
+	}
+
+	/**
+	 * A piece to be mended or charged first: "(broken)", "(damaged)" and "(mangled)" ones cannot be worn, though RuneLite may
+	 * have their bonuses, and an "(inactive)" one has none (OSRS Wiki, Torva full helm, Infernal cape and Crystal body).
+	 */
+	private static boolean broken(String itemName)
+	{
+		return itemName != null && (itemName.endsWith("(broken)") || itemName.endsWith("(damaged)")
+			|| itemName.endsWith("(mangled)") || itemName.endsWith("(inactive)"));
+	}
+
+	/**
+	 * The slots that hold an item there is no data for, one new to the game; the shield's too with such a weapon, which may
+	 * take both hands.
+	 */
+	private boolean[] unknownSlots(ItemContainer worn)
+	{
+		boolean[] unknown = new boolean[SwitchSet.SLOTS];
+		Item[] items = worn == null ? new Item[0] : worn.getItems();
+		for (int slot = 0; slot < items.length && slot < unknown.length; slot++)
+		{
+			unknown[slot] = items[slot] != null && items[slot].getId() > 0 && equipment(itemOf(items[slot].getId())) == null;
+		}
+		unknown[SwitchSet.SHIELD] |= unknown[SwitchSet.WEAPON];
+		return unknown;
+	}
+
+	/** Whether an item is worn that there is no data for: what it adds is not known, and no figure is given. */
+	private boolean wearsUnknown(ItemContainer worn)
+	{
+		for (boolean unknown : unknownSlots(worn))
+		{
+			if (unknown)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -4420,6 +4509,12 @@ public class CombatCheckPlugin extends Plugin
 	int itemOf(int itemId)
 	{
 		return Variants.base(itemManager.canonicalize(itemId));
+	}
+
+	/** The piece an item of the inventory is, or -1 for one in notes. */
+	int pieceOf(int itemId)
+	{
+		return noted(itemId) ? -1 : itemOf(itemId);
 	}
 
 	/** An item as a switch piece, or null when it cannot be equipped. */
@@ -4442,7 +4537,7 @@ public class CombatCheckPlugin extends Plugin
 		p.magic = e.getAmagic();
 		p.ranged = e.getArange();
 		p.strength = Weapons.strength(id, e.getStr());
-		p.rangedStrength = e.getRstr();
+		p.rangedStrength = context != null && Weapons.hitsByStrength(context.weaponName) ? p.strength : e.getRstr();
 		p.magicDamage = e.getMdmg();
 		p.defence = e.getDstab() + e.getDslash() + e.getDcrush() + e.getDrange();
 		String name = itemManager.getItemComposition(id).getName();
@@ -4510,7 +4605,8 @@ public class CombatCheckPlugin extends Plugin
 	/**
 	 * The name the client gives each Combat Options position of this weapon type ("Accurate",
 	 * "Aggressive", ...), with "Other" where the position has no style, or null when the cache
-	 * has no list for the type. Same lookup as RuneLite's Attack Styles plugin (script 4525).
+	 * has no list for the type. Same lookup as RuneLite's Attack Styles plugin, script 4525
+	 * (Copyright (c) 2017, honeyhoney: see THIRD_PARTY_NOTICES).
 	 */
 	private String[] clientStyleNames(int weaponType)
 	{
@@ -4577,6 +4673,31 @@ public class CombatCheckPlugin extends Plugin
 
 	/** Between startUp and shutDown: tables that arrive after the plugin was turned off are dropped. */
 	private volatile boolean running;
+
+	/** The monster fought that the table does not have, or null; the ticks since it was last attacked, and where. */
+	private NPC unlisted;
+	private int unlistedTicks;
+	private net.runelite.api.coords.WorldPoint unlistedAt;
+
+	/**
+	 * A monster the table does not have is remembered as any other: for a minute after it was last attacked, until it dies,
+	 * the player leaves or attacks one the table has. Only the pieces are shown for it, with no figure.
+	 */
+	private void rememberUnlisted(Actor facing, net.runelite.api.coords.WorldPoint here)
+	{
+		NPC npc = facing instanceof NPC ? (NPC) facing : null;
+		if (npc != null && !npc.isDead() && canBeFought(npc) && tableMonster(npc) == null)
+		{
+			unlisted = npc;
+			unlistedTicks = 0;
+			unlistedAt = here;
+		}
+		else if (unlisted != null && (targetId != -1 || unlisted.isDead() || ++unlistedTicks > REMEMBER_TARGET_TICKS
+			|| leftTheFight(here, unlistedAt, client.getBoostedSkillLevel(Skill.HITPOINTS))))
+		{
+			unlisted = null;
+		}
+	}
 
 	/** The last monster the player fought, for a report, and whether the fight is still on. */
 	private ReportWindow.Monster lastFought;

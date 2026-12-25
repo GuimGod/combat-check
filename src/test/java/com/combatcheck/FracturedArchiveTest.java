@@ -25,7 +25,7 @@ import org.junit.Test;
  * (tools/extra_monsters.json, archive_sets.tsv from tools/gen_archive.py), the drains across the Archive Guardian's
  * forms, "Def ?" where the Defence is not known (Ezekiel after he called on Saradomin, Dreadnoth's Jellies), Bork
  * stunned as the calculator counts him, the hitpoints from the boss health bar; and the line of the best weapon in the
- * bank (hard cases 1 to 6 and 10 to 13).
+ * bank.
  */
 public class FracturedArchiveTest
 {
@@ -142,7 +142,7 @@ public class FracturedArchiveTest
 	}
 
 	/**
-	 * Hard case 3: Dreadnoth's Jellies (16666) are not taken by the name for the Slayer Jelly; they have no row
+	 * Dreadnoth's Jellies (16666) are not taken by the name for the Slayer Jelly; they have no row
 	 * at all, so no weapon is pointed at on them, and the plugin shows "Def ?" (unknownDefenceText).
 	 */
 	@Test
@@ -201,9 +201,9 @@ public class FracturedArchiveTest
 	}
 
 	/**
-	 * Hard case 1: the Archive Guardian's forms keep the drains (the same Defence on both rows; measured, the
-	 * Defence does not come back when it lands). Two special attacks of the Tonalztics, three hits landed (Magic 250 / 8 = 31 each) take 260 to 167, the
-	 * examine of 2026-10-20 08:37, in flight and on the ground alike.
+	 * The Archive Guardian's forms keep the drains (the same Defence on both rows: it does not
+	 * come back when it lands). Two special attacks of the Tonalztics, three hits landed (Magic 250 / 8 = 31 each), take 260
+	 * to 167, in flight and on the ground alike.
 	 */
 	@Test
 	public void theArchiveGuardiansDrainsGoOnAcrossItsForms() throws IOException
@@ -287,7 +287,7 @@ public class FracturedArchiveTest
 
 	/**
 	 * Ezekiel: the drains are counted on him, from the wiki's Defence 200 to its 60% floor, 120 (the official post of 21
-	 * October; the Obligator's hits recorded land more often after a special attack). After "Saradomin, give me
+	 * October). After "Saradomin, give me
 	 * strength." his Defence is not known (it gives some back, how much the wiki does not say): "Def ?" once a special
 	 * attack is counted, to the end of the fight.
 	 */
@@ -322,32 +322,38 @@ public class FracturedArchiveTest
 	}
 
 	/**
-	 * Hard case 5: Bork's stun starts with its animation (14545) or his "Oof." and ends with the stomps' (14549)
-	 * or "Bork very angry!!", and never lasts more than the 14 ticks measured; while it lasts his flat armour is 0 (wiki)
-	 * and the Defence line is the usual one, with no "Def ?". Outside it his flat armour is the examine's 8.
+	 * Bork's stun is counted from his "Oof.", or from its animation (14545) where no stun is running (OSRS Wiki, The
+	 * Fractured Archive/Strategies, "Big Cannon"): every melee attack lands for 26 ticks and he has no flat armour for 32,
+	 * whatever he says or does in them. The Defence line is the usual one, with no "Def ?". Outside it his flat armour is the
+	 * examine's 8.
 	 */
 	@Test
 	public void borksStunIsReadFromTheGame() throws IOException
 	{
 		BorkStun stun = new BorkStun();
 		Object bork = new Object();
-		assertFalse(stun.stunned(bork, 100));
+		assertEquals(BorkStun.NEVER, stun.since(bork, 100));
 		stun.animation(bork, BorkStun.BORK, BorkStun.STUNNED, 100);
-		assertTrue(stun.stunned(bork, 100));
-		assertTrue(stun.stunned(bork, 114));
-		assertFalse("never longer than measured", stun.stunned(bork, 115));
-		stun.says(bork, BorkStun.BORK, "Oof.", 200);
-		assertTrue(stun.stunned(bork, 205));
-		stun.animation(bork, BorkStun.BORK, BorkStun.STOMP, 213);
-		assertFalse(stun.stunned(bork, 213));
-		stun.says(bork, BorkStun.BORK, "Oof.", 300);
-		stun.says(bork, BorkStun.BORK, "Bork very angry!!", 313);
-		assertFalse(stun.stunned(bork, 313));
+		assertEquals(0, stun.since(bork, 100));
+		stun.animation(bork, BorkStun.BORK, BorkStun.STUNNED, 132);
+		assertEquals("still running", 32, stun.since(bork, 132));
+		stun.animation(bork, BorkStun.BORK, BorkStun.STUNNED, 133);
+		assertEquals("another one", 0, stun.since(bork, 133));
+		stun.says(bork, BorkStun.BORK, "Oof.", 140);
+		assertEquals("another cannonball", 5, stun.since(bork, 145));
+		stun.says(bork, BorkStun.BORK, "Bork very angry!!", 154);
+		stun.animation(bork, BorkStun.BORK, 14549, 154);
+		assertEquals("his anger and his stomps end nothing", 14, stun.since(bork, 154));
+		stun.says(bork, BorkStun.BORK, null, 155);
+		assertEquals(15, stun.since(bork, 155));
+		assertEquals("another Bork", BorkStun.NEVER, stun.since(new Object(), 155));
+		stun.forget(bork);
+		assertEquals("gone", BorkStun.NEVER, stun.since(bork, 155));
 		// another monster's animation of the same number, or the Smorks' words, change nothing
 		Object smorks = new Object();
 		stun.animation(smorks, 16641, BorkStun.STUNNED, 400);
 		stun.says(smorks, 16641, "Oof.", 400);
-		assertFalse(stun.stunned(smorks, 401));
+		assertEquals(BorkStun.NEVER, stun.since(smorks, 401));
 		// the stun shows nothing of its own: only the figures change, the Defence line stays as it was
 		assertFalse(CombatCheckPlugin.defenceUnknown(false, 0));
 		// stunned, as the calculator counts him: every melee attack lands, stab and slash 100 lower, crush 50 lower, no
@@ -355,8 +361,7 @@ public class FracturedArchiveTest
 		SetCalc.Target t = new StyleData().monster(16640).target();
 		int stab = t.stab;
 		int crush = t.crush;
-		BorkArmour.apply(t, 8, 2, true);
-		BorkStun.stun(t);
+		BorkStun.apply(t, 8, 2, 0);
 		assertTrue(t.meleeLands);
 		assertEquals(stab - 100, t.stab);
 		assertEquals(crush - 50, t.crush);
@@ -386,7 +391,7 @@ public class FracturedArchiveTest
 	}
 
 	/**
-	 * Hard case 6: the hitpoints of a boss of the raid are the most its boss health bar shows, which the game
+	 * The hitpoints of a boss of the raid are the most its boss health bar shows, which the game
 	 * scales for the party (Bork in a trio: 2390 since 2026-11-11); with no bar of its own (the "null" bar of another NPC is not read: the
 	 * plugin reads it only when it names the monster fought), the row's are left and the time to kill and the bolts have
 	 * no figure. A monster outside the raid never takes them from the bar.
@@ -407,7 +412,7 @@ public class FracturedArchiveTest
 		assertEquals(300, MonsterLevels.fromBar(bork, full, 2390).defence);
 	}
 
-	/** Hard case 12: the line of the bank's weapon is never shown inside a raid, or on a raid's monster. */
+	/** The line of the bank's weapon is never shown inside a raid, or on a raid's monster. */
 	@Test
 	public void theBankLineIsNotShownInARaid() throws IOException
 	{
@@ -440,7 +445,7 @@ public class FracturedArchiveTest
 	}
 
 	/**
-	 * Hard case 10: a weapon of two hands in the bank is counted without the shield worn; one of one hand keeps
+	 * A weapon of two hands in the bank is counted without the shield worn; one of one hand keeps
 	 * it; nothing else worn changes.
 	 */
 	@Test
@@ -460,7 +465,7 @@ public class FracturedArchiveTest
 	}
 
 	/**
-	 * Hard case 11: a weapon without its charges is left out (the Scythe of vitur too), a bow without arrows it fires
+	 * A weapon without its charges is left out (the Scythe of vitur too), a bow without arrows it fires
 	 * on is left out, and another dress of a weapon is the weapon itself.
 	 */
 	@Test
@@ -548,7 +553,7 @@ public class FracturedArchiveTest
 	}
 
 	/**
-	 * Hard case 13 and the rule of the line: the best weapon of the bank over what is worn, when it deals at
+	 * The rule of the line: the best weapon of the bank over what is worn, when it deals at
 	 * least the minimum more; worked out again only when the monster, what is worn or the bank changes, and quick with 60
 	 * weapons in the bank.
 	 */
@@ -661,7 +666,7 @@ public class FracturedArchiveTest
 			assertEquals("floor of " + f[0], f[2], DefenceDrains.floor(f[0], f[1]));
 			assertEquals("drained to the floor: " + f[0], f[2], defenceAfter(data, f[0], everything()));
 		}
-		// a drain above the floor is left as it is: one Dragon warhammer on Bork, 300 to 210 (the examine of 2026-10-20)
+		// a drain above the floor is left as it is: one Dragon warhammer on Bork, 300 to 210
 		DefenceDrains dwh = new DefenceDrains();
 		dwh.add(SpecialWeapon.DRAGON_WARHAMMER, 14, false, 0);
 		assertEquals(210, defenceAfter(data, 16640, dwh));
@@ -754,7 +759,7 @@ public class FracturedArchiveTest
 	/**
 	 * Bork's armour by the Smorks' health (OSRS Wiki, Bork, 2026-10-24): 8 flat armour and 0 magic resistance with the
 	 * Smorks at full health, 2 more of each every 25% they lose, up to 14 and 6; stunned, the flat armour 0. The quarters
-	 * come from the shouts at 75%, 50% and 25% (the recorder: on the tick the mark is passed), the boss health display
+	 * come from the shouts at 75%, 50% and 25% (on the tick the mark is passed), the boss health display
 	 * exactly, and the health bar only once its rounding (1 + (scale - 1) x health / max) leaves no doubt; never fewer in
 	 * the fight, and a new Bork starts again.
 	 */
@@ -863,10 +868,9 @@ public class FracturedArchiveTest
 	 * The hitpoints by the size of the team (the OSRS Wiki's tables, each boss's "Hitpoints", 2026-10-26, and the post of
 	 * 2026-11-11), for when the boss health bar does not show the monster fought: the bar wins where it does. A solo raid as
 	 * a duo, the base (the 10% more of 2026-11-11 was taken back on 2026-11-18); more than 8 as 8; no team, no
-	 * table (the Dagon'hai, The Blade) or a monster outside the raid: nothing. A trio and up is the rule measured in
-	 * recorded fights: the base x 1.45 for 3 and 0.42 more for each player after, to the nearest ten, the two the wiki
-	 * leaves empty (Dreadnoth with 7, Ezekiel with 8) included; Bork's, the Smorks' and Xarth's new bases measured so in a
-	 * trio of 2026-11-11.
+	 * table (the Dagon'hai, The Blade) or a monster outside the raid: nothing. A trio and up is one rule: the
+	 * base x 1.45 for 3 and 0.42 more for each player after, to the nearest ten, the two the wiki leaves empty (Dreadnoth
+	 * with 7, Ezekiel with 8) and the new bases of Bork, the Smorks and Xarth included.
 	 */
 	@Test
 	public void theRaidsHitpointsComeFromTheTeamsTable() throws IOException
@@ -886,8 +890,8 @@ public class FracturedArchiveTest
 		assertEquals(4580, ArchiveScaling.hitpoints(16684, 4));
 		assertEquals(4680, ArchiveScaling.hitpoints(16674, 4));
 		assertEquals(16430, ArchiveScaling.hitpoints(16677, 7));
-		// the trio of 2026-11-11 08:55, after the patch (the hitsplats added up): the Guardian 2,400 as before (in flight
-		// and on the ground), Bork 2,390, the Smorks 940, Xarth 3,550
+		// a trio since the post of 2026-11-11: the Guardian 2,400 as before (in flight and on the ground), Bork 2,390, the
+		// Smorks 940, Xarth 3,550
 		assertEquals(2400, ArchiveScaling.hitpoints(16659, 3) + ArchiveScaling.hitpoints(16660, 3));
 		assertEquals(2390, ArchiveScaling.hitpoints(16640, 3));
 		assertEquals(940, ArchiveScaling.hitpoints(16641, 3));

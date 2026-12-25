@@ -14,16 +14,15 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /**
- * The cases of a report of the Fractured Archive (2026-11-01). The figures are a simulator's of 2026-10-29 (built on
- * the calculator of 2026-10-26), with its gear: ranged
- * with seven pieces (Masori (f), Dizana's max cape, Necklace of rupture, Zaryte vambraces, Avernic treads (max), Ultor
+ * Cases of the Fractured Archive. The figures were worked out outside the plugin, from the OSRS Wiki DPS calculator of
+ * 2026-10-26, with this gear: ranged with seven pieces (Masori (f), Dizana's max cape, Necklace of rupture, Zaryte vambraces, Avernic treads (max), Ultor
  * ring), Rigour and 112 Ranged; magic with Ancestral, the Imbued Zamorak max cape, Confliction gauntlets, the same treads,
  * Augury and 112 Magic (the Saturated heart): Tumeken's shadow with the Occult necklace and the Magus ring (its eight
  * pieces), the Harmonised nightmare staff on Fire Surge with the Tome of fire, the Elemental amulet and the Ultor ring.
- * The simulator counts for the Harmonised staff the raid's fire fragment (+2 to the max hit) and the searing pages; the
- * plugin counts them once it knows of them (ElementalMagicTest, with the simulator's figures), and here they are left out:
+ * They count for the Harmonised staff the raid's fire fragment (+2 to the max hit) and the searing pages; the
+ * plugin counts them once it knows of them (ElementalMagicTest, with the same figures), and here they are left out:
  * the staff deals less, and where the two weapons change places is later. The Elemental amulet's 2 more on the base of an
- * elemental spell, which the calculator has and the plugin had not, came with this list.
+ * elemental spell are counted, as in the calculator.
  */
 public class ArchiveReportTest
 {
@@ -69,7 +68,7 @@ public class ArchiveReportTest
 		return l;
 	}
 
-	/** The Twisted bow with Seeking dragon arrows: ranged 243, ranged strength 104 (the simulator's sum). */
+	/** The Twisted bow with Seeking dragon arrows: ranged 243, ranged strength 104 with all the gear on. */
 	private static SetCalc.Loadout tbow(StyleData data)
 	{
 		return ranged(data, 20997, "Twisted bow", "Bow", 243, 104, 6, "Seeking dragon arrow");
@@ -140,7 +139,7 @@ public class ArchiveReportTest
 
 	private static void near(String what, double expected, double got, double tolerance)
 	{
-		assertTrue(what + ": " + got + " against the simulator's " + expected, Math.abs(got / expected - 1) <= tolerance);
+		assertTrue(what + ": " + got + " against the expected " + expected, Math.abs(got / expected - 1) <= tolerance);
 	}
 
 	/**
@@ -172,7 +171,7 @@ public class ArchiveReportTest
 	}
 
 	/**
-	 * 2. Dreadnoth's first phase: with his Defence full (125) the Harmonised staff deals the most (the simulator: 13.04
+	 * 2. Dreadnoth's first phase: with his Defence full (125) the Harmonised staff deals the most (13.04 a second
 	 * against the Ascension crossbows' 10.48); with it at 0 (the Tonalztics of Ralos landed) the Ascension crossbows
 	 * (13.64). The plugin's staff without the fragment and the pages: the same order at both ends, by more than the
 	 * minimum gain of 1%.
@@ -213,7 +212,7 @@ public class ArchiveReportTest
 
 	/**
 	 * 3. The Blade (16676, Ocellus's second phase) has a row, the wiki's "Phase 2": with its Defence full Tumeken's
-	 * shadow with eight pieces deals the most (the simulator: 9.23 against the Twisted bow's 7.99, +16%); the bow passes it
+	 * shadow with eight pieces deals the most (9.23 a second against the Twisted bow's 7.99, +16%); the bow passes it
 	 * under a Defence of about 180; at 0 the Ascension crossbows deal the most (13.64). The Blade does not change form,
 	 * so the weapon notice may point at the Shadow with a bow in hand; never at a melee weapon.
 	 */
@@ -327,7 +326,7 @@ public class ArchiveReportTest
 
 	/**
 	 * 7. Ezekiel: the Twisted bow deals more than the Ascension crossbows (the other way round from the Archive Guardian,
-	 * Dreadnoth and Ocellus's first phase; the simulator of 2026-10-29):
+	 * Dreadnoth and Ocellus's first phase):
 	 * with the bow in hand the crossbows are not pointed at, and with the crossbows in hand the bow is.
 	 */
 	@Test

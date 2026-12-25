@@ -5,12 +5,15 @@
 package com.combatcheck;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Works out which pieces of a gear switch were left behind. For the combat class of the weapon
  * in hand, the pieces still in the inventory that belong with it are the ones that beat what
- * is worn in their slot for that class. Nothing here knows about any monster.
+ * is worn in their slot for that class. Nothing here knows about any monster ({@link MissingPieces}
+ * leaves out the ones that add no damage to it).
  */
 final class SwitchSet
 {
@@ -135,14 +138,12 @@ final class SwitchSet
 		{
 			return off;
 		}
-		Piece[] best = best(combatClass, meleeType, worn, inventory);
+		Piece[] done = after(combatClass, meleeType, worn, inventory);
 		for (int slot = 0; slot < worn.length && slot < SLOTS; slot++)
 		{
-			Piece on = worn[slot];
-			if (on != null && slot != WEAPON && slot != AMMO && !on.keep && !on.carriedForUse && best[slot] == null
-				&& on.score(combatClass, meleeType) < 0)
+			if (worn[slot] != null && done[slot] == null)
 			{
-				off.add(on.itemId);
+				off.add(worn[slot].itemId);
 			}
 		}
 		return off;
@@ -160,6 +161,7 @@ final class SwitchSet
 			return done;
 		}
 		Piece[] best = best(combatClass, meleeType, worn, inventory);
+		boolean amulet = salveWorks(worn, inventory);
 		for (int slot = 0; slot < done.length && slot < SLOTS; slot++)
 		{
 			Piece on = done[slot];
@@ -167,8 +169,8 @@ final class SwitchSet
 			{
 				done[slot] = best[slot];
 			}
-			else if (on != null && slot != WEAPON && slot != AMMO && !on.keep && !on.carriedForUse
-				&& on.score(combatClass, meleeType) < 0)
+			else if (on != null && slot != WEAPON && slot != AMMO && !keeps(on, amulet) && !on.carriedForUse
+				&& score(on, combatClass, meleeType, amulet) < 0)
 			{
 				done[slot] = null;
 			}
@@ -176,11 +178,35 @@ final class SwitchSet
 		return done;
 	}
 
+	/**
+	 * Whether a Salve amulet that works against the monster is worn or carried. The Slayer helmet adds nothing to it (OSRS
+	 * Wiki, Salve amulet): the amulet goes first, and the helmet is a piece like any other.
+	 */
+	private static boolean salveWorks(Piece[] worn, List<Piece> inventory)
+	{
+		return Stream.concat(Arrays.stream(worn), inventory.stream())
+			.anyMatch(p -> p != null && p.salve != 0 && p.setBonus >= SetEffects.TASK_PIECE);
+	}
+
+	/** {@link Piece#keep}, but for a helmet next to an amulet that works ({@link #salveWorks}). */
+	private static boolean keeps(Piece p, boolean amulet)
+	{
+		return p.keep && !(amulet && p.mask != 0);
+	}
+
+	/** {@link Piece#score}, without what the task adds to a helmet next to an amulet that works. */
+	private static double score(Piece p, String combatClass, String meleeType, boolean amulet)
+	{
+		return p.score(combatClass, meleeType)
+			- (amulet && p.mask != 0 && p.setBonus >= SetEffects.TASK_PIECE ? SetEffects.TASK_PIECE : 0);
+	}
+
 	/** For each slot, the carried piece that beats what is worn there by the most, or null. */
 	private static Piece[] best(String combatClass, String meleeType, Piece[] worn, List<Piece> inventory)
 	{
 		Piece weapon = worn.length > WEAPON ? worn[WEAPON] : null;
 		boolean twoHanded = weapon != null && weapon.twoHanded;
+		boolean amulet = salveWorks(worn, inventory);
 		Piece[] best = new Piece[SLOTS];
 		for (Piece p : inventory)
 		{
@@ -199,7 +225,7 @@ final class SwitchSet
 				}
 				continue;
 			}
-			if (on != null && on.keep && p.setBonus < SetEffects.VOID_PIECE)
+			if (on != null && keeps(on, amulet) && p.setBonus < SetEffects.VOID_PIECE)
 			{
 				continue; // worn for an effect its bonuses do not show; only the set in use replaces it
 			}
@@ -207,15 +233,15 @@ final class SwitchSet
 			{
 				continue; // the Amulet of blood fury, worn to heal, is not swapped for the Rancour (and only for it)
 			}
-			double current = on == null ? 0 : on.score(combatClass, meleeType);
-			double offered = p.score(combatClass, meleeType);
+			double current = on == null ? 0 : score(on, combatClass, meleeType, amulet);
+			double offered = score(p, combatClass, meleeType, amulet);
 			if (offered <= 0)
 			{
 				// a piece with nothing to give this combat class is never asked for: a teleport amulet does not
 				// "beat" a melee amulet under a bow. The worn piece that holds the class back is asked off instead
 				continue;
 			}
-			if (offered > current && (best[p.slot] == null || offered > best[p.slot].score(combatClass, meleeType)))
+			if (offered > current && (best[p.slot] == null || offered > score(best[p.slot], combatClass, meleeType, amulet)))
 			{
 				best[p.slot] = p;
 			}

@@ -52,12 +52,13 @@ class MissingItemsOverlay extends WidgetItemOverlay
 	public void renderItemOverlay(Graphics2D graphics, int itemId, WidgetItem widgetItem)
 	{
 		CombatCheckConfig.Highlight shape = config.inventoryHighlight();
+		int piece = plugin.pieceOf(itemId);
 		boolean equipment = widgetItem.getWidget() != null
 			&& WidgetUtil.componentToInterface(widgetItem.getWidget().getId()) == InterfaceID.WORNITEMS;
 		if (equipment)
 		{
 			// a worn piece to take off: always marked, with a circle unless another shape was picked
-			if (!plugin.takeOff().contains(plugin.itemOf(itemId)))
+			if (!plugin.takeOff().contains(piece))
 			{
 				return;
 			}
@@ -66,10 +67,9 @@ class MissingItemsOverlay extends WidgetItemOverlay
 				shape = CombatCheckConfig.Highlight.CIRCLE;
 			}
 		}
-		else if (shape == CombatCheckConfig.Highlight.OFF || !(plugin.missing().contains(plugin.itemOf(itemId))
-			|| (plugin.weaponAdvice() != null && (plugin.weaponAdvice().itemId == plugin.itemOf(itemId)
-				|| plugin.weaponAdvice().alsoItemId == plugin.itemOf(itemId)))
-			|| (plugin.boltAdvice() != null && plugin.boltAdvice().itemId == plugin.itemOf(itemId))))
+		else if (shape == CombatCheckConfig.Highlight.OFF || !(plugin.missing().contains(piece)
+			|| (plugin.weaponAdvice() != null && (plugin.weaponAdvice().itemId == piece || plugin.weaponAdvice().alsoItemId == piece))
+			|| (plugin.boltAdvice() != null && plugin.boltAdvice().itemId == piece)))
 		{
 			return;
 		}

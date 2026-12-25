@@ -1,5 +1,5 @@
-# Two Fractured Archive raids of 2026-10-27 (00:01 and 00:23, a party of three: the client's player and two others, all
-# three with the Special Attack Counter), as a "SPEC diagnostic" log wrote them: tick, then the line; only the
+# Two Fractured Archive raids (a party of three: the client's player and two others, all three with the Special Attack
+# Counter), as the client shows them: tick, then the line; only the
 # ticks from 3 before to 5 after each Tonalztics of Ralos (10914), Elder maul or Dragon warhammer special attack
 # animation and from 5 before to 1 after each party message, with the target line before each stretch. Projectile lines
 # left out. Players are numbers in the fight, never names; "(me)" is the player of the client. Player 2 holds the

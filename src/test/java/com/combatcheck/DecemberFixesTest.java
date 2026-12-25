@@ -201,6 +201,79 @@ public class DecemberFixesTest
 		assertEquals(5.954, SetCalc.perTick(l, p, target(), false) / 0.6, 0.006);
 	}
 
+	/**
+	 * Bork stunned by the big cannon (OSRS Wiki, The Fractured Archive/Strategies, "Big Cannon"): counted from his "Oof.",
+	 * every melee attack on him lands for 26 ticks and he has no flat armour for 32. His "Bork very angry!!" and the stomps
+	 * that come with it end neither.
+	 */
+	@Test
+	public void borksStunLastsWhatTheWikiSays() throws ReflectiveOperationException
+	{
+		fighting(BorkStun.BORK);
+		StyleData.Monster row = data.monster(BorkStun.BORK);
+		((BorkArmour) get(plugin, "borkArmour")).says(BorkArmour.SMORKS, "Smorks feeling drum beat now!");
+		assertFalse("before", target().meleeLands);
+		assertEquals("before", 12, target().flatArmour);
+		assertEquals("before", 4, target().magicResistance);
+		says("Oof.");
+		plays(BorkStun.STUNNED);
+		for (int since = 0; since <= 40; since++)
+		{
+			game.put("getTickCount", 1000 + since);
+			if (since == 14)
+			{
+				says("Bork very angry!!");
+			}
+			if (since >= 15 && since <= 24 && since % 3 == 0)
+			{
+				// his four stomps, 3 ticks apart
+				plays(14549);
+			}
+			SetCalc.Target t = target();
+			String when = "tick " + since;
+			boolean lands = since <= 26;
+			assertEquals(when, lands, t.meleeLands);
+			assertEquals(when, row.stab - (lands ? 100 : 0), t.stab);
+			assertEquals(when, row.slash - (lands ? 100 : 0), t.slash);
+			assertEquals(when, row.crush - (lands ? 50 : 0), t.crush);
+			assertEquals(when, since <= 32 ? 0 : 12, t.flatArmour);
+			// the wiki says nothing of his magic resistance: none until he is angry, as before
+			assertEquals(when, since <= 14 ? 0 : 4, t.magicResistance);
+			assertEquals(when, 300, t.defenceLevel);
+			assertEquals(when, row.standard, t.standard);
+		}
+	}
+
+	/** Another "Oof." starts the count again; the stun's animation only where no stun is running; gone, he has none. */
+	@Test
+	public void whatStartsAndEndsBorksStun() throws ReflectiveOperationException
+	{
+		fighting(BorkStun.BORK);
+		says("Bork maximum crush!");
+		assertFalse("his other words", target().meleeLands);
+		plays(BorkStun.STUNNED);
+		game.put("getTickCount", 1020);
+		assertTrue("the animation alone", target().meleeLands);
+		plays(BorkStun.STUNNED);
+		game.put("getTickCount", 1027);
+		assertFalse("27 ticks from the first", target().meleeLands);
+		assertEquals(0, target().flatArmour);
+		says("Oof.");
+		game.put("getTickCount", 1053);
+		assertTrue("another cannonball", target().meleeLands);
+		game.put("getTickCount", 1060);
+		assertEquals(14, target().flatArmour);
+		plays(BorkStun.STUNNED);
+		assertTrue("the last one was over", target().meleeLands);
+		plugin.onNpcDespawned(new net.runelite.api.events.NpcDespawned(npc));
+		assertFalse("gone", target().meleeLands);
+		// the Smorks' words, and their animation of the same number, are not his
+		fighting(BorkArmour.SMORKS);
+		says("Oof.");
+		plays(BorkStun.STUNNED);
+		assertFalse(target().meleeLands);
+	}
+
 	private void changesInto(int id) throws ReflectiveOperationException
 	{
 		final int old = (Integer) monster.get("getId");
@@ -451,11 +524,11 @@ public class DecemberFixesTest
 	@Test
 	public void theThrustsBonusIsByTheTilesItCovers()
 	{
-		int[] xarth = {4190, 5534, 3};
-		assertEquals(2, ArchiveItems.thrustTiles(4188, 5536, 4189, 5536, 1, xarth));
-		assertEquals(3, ArchiveItems.thrustTiles(4189, 5536, 4190, 5536, 1, xarth));
-		assertEquals(1, ArchiveItems.thrustTiles(4187, 5536, 4188, 5536, 1, xarth));
-		assertEquals(0, ArchiveItems.thrustTiles(4186, 5536, 4187, 5536, 1, xarth));
+		int[] xarth = {10, 4, 3};
+		assertEquals(2, ArchiveItems.thrustTiles(8, 6, 9, 6, 1, xarth));
+		assertEquals(3, ArchiveItems.thrustTiles(9, 6, 10, 6, 1, xarth));
+		assertEquals(1, ArchiveItems.thrustTiles(7, 6, 8, 6, 1, xarth));
+		assertEquals(0, ArchiveItems.thrustTiles(6, 6, 7, 6, 1, xarth));
 		SetCalc.Target t = data.monster(16684).target();
 		assertEquals(140, SetCalc.obligatorSized(SetCalc.NO_SCALE, t).landed(100));
 		t.thrustTiles = 2;

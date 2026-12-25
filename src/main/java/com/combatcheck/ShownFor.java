@@ -43,9 +43,9 @@ final class ShownFor
 
 	/**
 	 * A reminder with one time on screen for the fight and another for out of it: shown while gearing up away from any
-	 * monster (with "Only while fighting" off), it is still shown once the fight begins. A pickaxe wielded in the raid's
-	 * lobby with the ranged armour on used up the time before the Guardians were reached, and the fight itself, the one
-	 * time the figure of what the pieces add is there, showed nothing.
+	 * monster (with "Only while fighting" off), it is still shown once the fight begins. With one time for both, a
+	 * pickaxe wielded in a raid's lobby with ranged armour on would use it up before the Guardians, and the fight itself, the
+	 * one time the figure of what the pieces add is there, would show nothing.
 	 *
 	 * @param fighting whether a monster attacked is remembered now
 	 */

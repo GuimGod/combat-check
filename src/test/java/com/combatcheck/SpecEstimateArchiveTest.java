@@ -15,8 +15,8 @@ import net.runelite.client.plugins.specialcounter.SpecialWeapon;
 import org.junit.Test;
 
 /**
- * The Tonalztics of Ralos and the Elder maul of two Fractured Archive raids ({@code spec_estimate_archive.txt}: the local
- * "SPEC diagnostic" lines of 2026-10-27, players as numbers), estimated as if neither player sent through the party,
+ * The Tonalztics of Ralos and the Elder maul of two Fractured Archive raids ({@code spec_estimate_archive.txt},
+ * players as numbers), estimated as if neither player sent through the party,
  * against their own party messages of the same ticks.
  */
 public class SpecEstimateArchiveTest

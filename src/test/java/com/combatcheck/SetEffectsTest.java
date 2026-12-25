@@ -260,7 +260,7 @@ public class SetEffectsTest
 	@Test
 	public void slayerBraceletStaysAndDiaryGlovesAreNeverAskedFor()
 	{
-		// reported in game: the plugin asked for Karamja gloves 4 (+1 all round) over an Expeditious bracelet (no bonuses)
+		// Karamja gloves 4 (+1 all round) are not asked for over an Expeditious bracelet (no bonuses)
 		assertTrue(SetEffects.keep("Expeditious bracelet"));
 		assertTrue(SetEffects.keep("Bracelet of slaughter"));
 		assertTrue(SetEffects.carriedForUse("Karamja gloves 4"));

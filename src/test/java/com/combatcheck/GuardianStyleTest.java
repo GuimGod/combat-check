@@ -12,7 +12,7 @@ import org.junit.Test;
 /**
  * The best style of a pickaxe on the Guardians of the Chambers of Xeric (defence stab +80, slash +180, crush -10): Smash
  * (crush), by far. The calculator, Crystal pickaxe in Torva with Piety alone: Smash 8.58 per second, Impale 6.87; in
- * the Masori 5.99 and 4.35. A report said the plugin had called Smash the wrong style there: not reproduced.
+ * the Masori 5.99 and 4.35.
  */
 public class GuardianStyleTest
 {

@@ -477,7 +477,7 @@ final class DefenceDrains
 	/**
 	 * Ticks from the one the Bloat shuts down on to its stomp, which restores its Defence (OSRS Wiki, Pestilent Bloat: it
 	 * "will stop and shut down for 32 game ticks ... On the 30th tick of inactivity, the boss will stomp on the ground,
-	 * dealing 40-80 damage and restoring any drained Defence levels"): the shut-down tick as the first, not measured.
+	 * dealing 40-80 damage and restoring any drained Defence levels"): the shut-down tick as the first.
 	 */
 	static final int BLOAT_STOMP_TICKS = 29;
 	/** Galvek's four phases, each with its ids (OSRS Wiki, Galvek: Fire, Air, Water, Earth). */
@@ -598,8 +598,8 @@ final class DefenceDrains
 	 * another of his phases ("he will reset his Defence to its original level after every phase"; an id the wiki does not
 	 * put in a phase changes nothing), and Sotetseg sending the team into the maze ("any defence drain will be reset each
 	 * time players are transported to the shadow realm"; Theatre of Blood/Strategies: "After clearing the maze,
-	 * Sotetseg's Defence level is restored"): in the Theatre of 2026-10-17 he went from fighting (8388) to the maze's
-	 * form (8387) and back twice a raid, and the table gives the two forms the same levels. And Kephri going into her last
+	 * Sotetseg's Defence level is restored"): he goes from fighting (8388) to the maze's
+	 * form (8387) and back, and the table gives the two forms the same levels. And Kephri going into her last
 	 * phase (Kephri: "Her base defence level can be lowered by a maximum of 20 damage ... however the defence level is reset
 	 * for the final phase"; "After two phases of shields, Kephri will finally be vulnerable"), whose row has the same
 	 * Defence as her shielded one. And Vet'ion and Calvar'ion going into their second form ({@link #SECOND_FORM}). And
@@ -643,8 +643,8 @@ final class DefenceDrains
 	}
 
 	/**
-	 * Ocellus's phases, each with its ids: the first (OSRS Wiki, 16673 and 16674), the second (16675, the recorder: the
-	 * form between the first and the third in all nine fights recorded; the wiki gives it no id) and the third (16677).
+	 * Ocellus's phases, each with its ids: the first (OSRS Wiki, 16673 and 16674), the second (16675, the
+	 * form between the first and the third; the wiki gives it no id) and the third (16677).
 	 */
 	private static final int[][] OCELLUS = {{16673, 16674}, {16675}, {16677}};
 

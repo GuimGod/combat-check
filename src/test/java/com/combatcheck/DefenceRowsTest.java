@@ -103,10 +103,9 @@ public class DefenceRowsTest
 	}
 
 	/**
-	 * Two Elder mauls on the Smorks (16641) that both missed (the party's messages: hit 0), a Tonalztics of Ralos with one
-	 * hit between them: the line read "Maul x2". A miss lowers nothing but on Tekton (OSRS Wiki, Elder maul, Dragon
-	 * warhammer, Bandos godsword), and the Defence did not count them; the row now says so ("Maul 2 specs (0hits)"), as for
-	 * the Ralos. All landed: "Maul x2", as before.
+	 * Two Elder mauls that both missed, a Tonalztics of Ralos with one hit between them. A miss lowers nothing but on Tekton
+	 * (OSRS Wiki, Elder maul, Dragon warhammer, Bandos godsword), and the Defence does not count it: the row says so ("Maul 2
+	 * specs (0hits)"), as for the Ralos. All landed: "Maul x2".
 	 */
 	@Test
 	public void missedSpecialAttacksAreNotShownAsLanded() throws java.io.IOException

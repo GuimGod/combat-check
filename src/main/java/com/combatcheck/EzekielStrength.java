@@ -7,8 +7,7 @@ import java.util.WeakHashMap;
 
 /**
  * Ezekiel of the Fractured Archive calling on Saradomin ("Saradomin, give me strength."), read from what he says. The
- * call gives him back some of his Defence (recorded fights: the Obligator's hits landed about 80% of the time after it,
- * against about 87% after one special attack and 70% with none), and the OSRS Wiki does not say how much. So from the
+ * call gives him back some of his Defence, and the OSRS Wiki does not say how much. So from the
  * call to the end of the fight his Defence is not known: the line says "Def ?" once a special attack is counted, with
  * the rows by weapon under it, and the figures keep his full Defence, rather than ones worked out from a Defence he no
  * longer has.

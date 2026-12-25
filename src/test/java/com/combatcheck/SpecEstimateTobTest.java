@@ -14,7 +14,7 @@ import java.util.List;
 import org.junit.Test;
 
 /**
- * The Elder maul and Dragon warhammer special attacks of the Theatre of Blood of 2026-10-17 (three raids, normal mode,
+ * The Elder maul and Dragon warhammer special attacks of three Theatre of Blood raids (normal mode,
  * 3 players; spec_estimate_tob.txt), as the plugin counts them: the party's Special Attack Counter messages when there
  * is a RuneLite party, the estimate from the animation and the hitsplats when there is not. The player's own are
  * counted when they land and are not in the file's replay.

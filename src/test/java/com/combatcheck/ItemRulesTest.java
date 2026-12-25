@@ -37,6 +37,30 @@ public class ItemRulesTest
 		assertTrue(SetCalcTest.figuresOf("items_sets.tsv").size() > 250);
 	}
 
+	/**
+	 * The Dawnbringer on Verzik, in her first phase never missing and not limited by her shield, and the rat bone weapons,
+	 * 10 more on each max hit, on the rats (tools/gen_own_rules.py, own_rules_sets.tsv).
+	 */
+	@Test
+	public void theDawnbringerAndTheRatBoneWeapons() throws IOException
+	{
+		assertTrue(SetCalcTest.figuresOf("own_rules_sets.tsv").size() > 100);
+		// the OSRS Wiki's formulas (Dawnbringer and Bone staff, "Maximum hit"), at 99 Magic with nothing else worn
+		SetCalc.Player p = new SetCalc.Player();
+		p.magic = 99;
+		SetCalc.Target t = new StyleData().monster(8370).target();
+		SetCalc.Loadout staff = new SetCalc.Loadout();
+		staff.weaponName = "Dawnbringer";
+		staff.category = "Powered Staff";
+		staff.speed = 4;
+		assertEquals("0 to 15, and a hit of 0 that lands is a 1", (15 * 16 / 2 + 1) / 16.0 / 4, SetCalc.perTick(staff, p, t, true), 1e-9);
+		assertEquals(38, SetCalc.staffBase("bone staff", 99));
+		// neither is compared with another weapon: the staff is Verzik's alone, the bone weapons attack only rats
+		assertFalse(SetCalc.plain(staff));
+		staff.weaponName = "Bone staff";
+		assertFalse(SetCalc.plain(staff));
+	}
+
 	/** The cases of one monster, by set. */
 	private static Map<String, SetCalcTest.Case> on(int npc) throws IOException
 	{
@@ -62,7 +86,7 @@ public class ItemRulesTest
 	}
 
 	/**
-	 * CC-14: with a TzHaar weapon the obsidian armour adds a tenth of the accuracy and max hit and the Berserker necklace a
+	 * With a TzHaar weapon the obsidian armour adds a tenth of the accuracy and max hit and the Berserker necklace a
 	 * fifth to each hit: the Toktz-xil-ak over the whip and the dragon scimitar in that armour, which the plugin asked for.
 	 */
 	@Test
@@ -84,7 +108,7 @@ public class ItemRulesTest
 		assertFalse(Weapons.isTzhaarWeapon("Abyssal whip"));
 	}
 
-	/** CC-15: the Tonalztics of Ralos hits twice only charged: uncharged it is under the Twisted bow on Graardor. */
+	/** The Tonalztics of Ralos hits twice only charged: uncharged it is under the Twisted bow on Graardor. */
 	@Test
 	public void theTonalzticsHitsOnceUncharged() throws IOException
 	{
@@ -95,7 +119,7 @@ public class ItemRulesTest
 	}
 
 	/**
-	 * CC-18: a revenant weapon without ether has no extra 50% in the Wilderness (the calculator's, by its version): the
+	 * A revenant weapon without ether has no extra 50% in the Wilderness (the calculator's, by its version): the
 	 * whip over the Ursine chainmace (u) on Callisto. The weapons that cannot attack without charges (OSRS Wiki) get no
 	 * figure, so they are never pointed at; the Scythe, the Venator bow and the Tonalztics still attack uncharged.
 	 */
@@ -123,7 +147,7 @@ public class ItemRulesTest
 	}
 
 	/**
-	 * CC-18: the Bow of Faerdhinen and the Crystal bow "(inactive)", their crystal charges used up, do not attack either
+	 * The Bow of Faerdhinen and the Crystal bow "(inactive)", their crystal charges used up, do not attack either
 	 * (OSRS Wiki, Crystal bow and Bow of Faerdhinen): no figure, never pointed at, like the other weapons without charges.
 	 * Charged, in any colour, they keep theirs.
 	 */
@@ -147,7 +171,7 @@ public class ItemRulesTest
 		}
 	}
 
-	/** CC-19: the Dark bow fires two arrows, each with its own roll: over the Magic longbow with amethyst arrows. */
+	/** The Dark bow fires two arrows, each with its own roll: over the Magic longbow with amethyst arrows. */
 	@Test
 	public void theDarkBowFiresTwoArrows() throws IOException
 	{
@@ -155,7 +179,7 @@ public class ItemRulesTest
 		first(on(8059), "dark-bow", "magic-longbow-amethyst");
 	}
 
-	/** CC-20: Ahrim's set with the Amulet of the damned: a quarter of the spells 30% more, over the same set with a fury. */
+	/** Ahrim's set with the Amulet of the damned: a quarter of the spells 30% more, over the same set with a fury. */
 	@Test
 	public void ahrimsSetWithTheDamned() throws IOException
 	{
@@ -171,7 +195,7 @@ public class ItemRulesTest
 	}
 
 	/**
-	 * CC-28: the Gauntlet's bow and armour have no set effect (the calculator's): the halberd over the bow on the
+	 * The Gauntlet's bow and armour have no set effect (the calculator's): the halberd over the bow on the
 	 * Crystalline Bear, the other way before. A crystal piece without charges has none either (OSRS Wiki). The Gauntlet's
 	 * staves have a figure.
 	 */
@@ -229,7 +253,7 @@ public class ItemRulesTest
 	}
 
 	/**
-	 * CC-29 and CC-47: a weapon fires only the ammunition of the calculator's list for it (ammoApplicability), every
+	 * A weapon fires only the ammunition of the calculator's list for it (ammoApplicability), every
 	 * pair of its lists: no dragon arrows in a Magic shortbow (i), no dragon bolts in a Rune crossbow, brutal arrows in
 	 * the Comp ogre bow. A weapon or an ammunition the list does not have goes by the word in the name, as before.
 	 */
@@ -264,7 +288,7 @@ public class ItemRulesTest
 	}
 
 	/**
-	 * CC-30: the Void mage set raises the effective Magic level by 45%, the Elite set adds 5% damage: the Sanguinesti
+	 * The Void mage set raises the effective Magic level by 45%, the Elite set adds 5% damage: the Sanguinesti
 	 * staff in it as the calculator counts it (it was 30% under). The Elite set over the ordinary one.
 	 */
 	@Test
@@ -279,7 +303,7 @@ public class ItemRulesTest
 	}
 
 	/**
-	 * CC-31: the Keris partisan of amascut with its stab and strength from the OSRS Wiki and the calculator (the RuneLite
+	 * The Keris partisan of amascut with its stab and strength from the OSRS Wiki and the calculator (the RuneLite
 	 * data gives none), 50 and 22 less outside the Tombs of Amascut, and 115/100 of the max hit on a kalphite in whole
 	 * numbers, as the calculator rounds it: a max hit of 100 is 115, where 100 * 1.15 in floating point is 114.99999...
 	 * (the plugin gave 114; for the max hits the keris reaches outside the raid both ways agree).
@@ -306,7 +330,7 @@ public class ItemRulesTest
 		assertTrue(on(957).get("keris-amascut").got > 0 && on(11721).get("keris-amascut").got > 0);
 	}
 
-	/** CC-40: the zombie axe, the bludgeon, the Brine sabre, the Granite maul, the Leaf-bladed sword and spear have figures. */
+	/** The zombie axe, the bludgeon, the Brine sabre, the Granite maul, the Leaf-bladed sword and spear have figures. */
 	@Test
 	public void weaponsWithNoRuleOfTheirOwnHaveFigures() throws IOException
 	{
@@ -323,7 +347,7 @@ public class ItemRulesTest
 		assertEquals(0, on(410).get("abyssal-bludgeon").got, 0);
 	}
 
-	/** CC-46: the Arclight without charges is the Darklight (OSRS Wiki): 60% on a demon, not 70%. */
+	/** The Arclight without charges is the Darklight (OSRS Wiki): 60% on a demon, not 70%. */
 	@Test
 	public void theInactiveArclightIsTheDarklight() throws IOException
 	{
@@ -332,7 +356,7 @@ public class ItemRulesTest
 	}
 
 	/**
-	 * CC-47: the Comp ogre bow with brutal arrows takes the ammunition's strength alone, the ranged level and 10 (the
+	 * The Comp ogre bow with brutal arrows takes the ammunition's strength alone, the ranged level and 10 (the
 	 * calculator's); on the ogres all of its hit.
 	 */
 	@Test
@@ -356,7 +380,7 @@ public class ItemRulesTest
 	}
 
 	/**
-	 * CC-07: with a burst or a barrage on autocast no other weapon is pointed at, as with the Venator bow: they hit up to
+	 * With a burst or a barrage on autocast no other weapon is pointed at, as with the Venator bow: they hit up to
 	 * nine monsters (OSRS Wiki, Varbit 276 for the numbers: Ice Burst 38, Ice Barrage 46). A rush and a blitz hit one.
 	 */
 	@Test
@@ -373,7 +397,7 @@ public class ItemRulesTest
 	}
 
 	/**
-	 * CC-43: the Tonalztics of Ralos is held for its special attack, which lowers the defence (DefenceDrains): no weapon
+	 * The Tonalztics of Ralos is held for its special attack, which lowers the defence (DefenceDrains): no weapon
 	 * is pointed at while it is in hand, as with the Dragon warhammer.
 	 */
 	@Test

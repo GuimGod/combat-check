@@ -55,8 +55,8 @@ public class SpecEstimateWeaponsTest
 	}
 
 	/**
-	 * The hit delays are the Special Attack Counter's: the Tonalztics' 2 at any distance (measured: its message 3 ticks
-	 * after the animation at 1 to 7 tiles), the Accursed sceptre's by the distance, the melee ones 1, the Elder maul 2.
+	 * The hit delays are the Special Attack Counter's: the Tonalztics' 2 at any distance (its message comes 3 ticks
+	 * after the animation), the Accursed sceptre's by the distance, the melee ones 1, the Elder maul 2.
 	 */
 	@Test
 	public void theHitDelays()
@@ -82,9 +82,9 @@ public class SpecEstimateWeaponsTest
 	{
 		Object npc = new Object();
 		SpecEstimate e = new SpecEstimate();
-		// all above 0: both landed (the raid's tick 32391: 1, 22 and 2; its message: 2)
+		// all above 0: both landed
 		assertEquals(2, landed(e, npc, 100, 1, 22, 2).hit);
-		// one 0 and two above: one at least (the raid's 33712: 0 and 9; its message: 1)
+		// one 0 and one above: one at least
 		assertEquals(1, landed(e, npc, 110, 0, 9).hit);
 		// two 0s: maybe both missed
 		assertNull(landedOrNull(e, npc, 120, 0, 0, 30));

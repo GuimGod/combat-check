@@ -8,80 +8,79 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Bork of the Fractured Archive stunned by the Smorks' heavy cannonball, read from what the game shows. While stunned he
- * is counted as the OSRS Wiki DPS calculator counts him (its phase "Stunned"): every melee attack lands, his stab and
- * slash defence 100 lower and his crush defence 50 lower, no flat armour and no magic resistance
- * ({@link BorkArmour#apply}); his Defence level is not lowered, so ranged and magic roll against it as usual. Only the
- * figures change: nothing is drawn for the stun, and the Defence line stays as it was.
+ * Bork of the Fractured Archive hit by the big cannon, read from what the game shows: he says "Oof." and plays the stun's
+ * animation ({@link #STUNNED}). What it does to him is counted from there (OSRS Wiki, The Fractured Archive/Strategies,
+ * "Big Cannon"): every melee attack on him lands for {@link #MELEE_LANDS_TICKS} ticks, and he has no flat armour for {@link
+ * #NO_ARMOUR_TICKS}. He is angry again ("Bork very angry!!") and stomps before either is over: that ends neither.
  *
- * <p>The stun as recorded in two measured fights: the cannonball falls on him, he says "Oof." and plays the stun's
- * animation ({@link #STUNNED}); 14 ticks on he says "Bork very angry!!" and starts his stomps ({@link #STOMP}), which
- * ends it. Either sign starts or ends it, whichever comes first, and it never lasts more than the {@link #TICKS}
- * measured.
+ * <p>While every melee attack lands, his stab and slash defence count 100 lower and his crush defence 50 lower, as in the
+ * OSRS Wiki DPS calculator's phase "Stunned"; his Defence level is not lowered, so ranged and magic roll against it as
+ * usual. His magic resistance counts as none in that phase too: how long that lasts no source says, so it is counted until
+ * he is angry ({@link #TICKS}) and no longer. Only the figures change: nothing is drawn for the stun, and the Defence line
+ * stays as it was.
  */
 final class BorkStun
 {
 	/** Bork's NPC id. */
 	static final int BORK = 16640;
-	/** The animation of the stun, and of the stomps that end it (the recorder, 2026-10-20). */
+	/** The animation of the stun. */
 	static final int STUNNED = 14545;
-	static final int STOMP = 14549;
-	/** The stun's length: 14 ticks from "Oof." to "Bork very angry!!" (16 fights in a trio, 2026-10-20). */
+	/** The stun itself, from "Oof." to "Bork very angry!!". */
 	static final int TICKS = 14;
+	/** Every melee attack on him lands until this many ticks after "Oof." ... */
+	static final int MELEE_LANDS_TICKS = 26;
+	/** ... and he has no flat armour until this many. */
+	static final int NO_ARMOUR_TICKS = 32;
+	/** The ticks since the last stun of a Bork that had none. */
+	static final int NEVER = Integer.MAX_VALUE;
 
-	/** The game tick each Bork's stun began on, while it lasts; by the NPC itself. */
-	private final Map<Object, Integer> since = new HashMap<>();
+	/** The game tick each Bork's last stun began on, by the NPC itself. */
+	private final Map<Object, Integer> began = new HashMap<>();
 
-	/** Bork playing an animation on game tick {@code tick}: the stun's starts it, the stomps' ends it. */
+	/** Bork playing an animation on game tick {@code tick}: the stun's starts the count where none is running. */
 	void animation(Object npc, int npcId, int animation, int tick)
 	{
-		if (npcId != BORK)
+		if (npcId == BORK && animation == STUNNED && since(npc, tick) > NO_ARMOUR_TICKS)
 		{
-			return;
-		}
-		if (animation == STUNNED)
-		{
-			since.putIfAbsent(npc, tick);
-		}
-		else if (animation == STOMP)
-		{
-			since.remove(npc);
+			began.put(npc, tick);
 		}
 	}
 
-	/** What Bork says on game tick {@code tick}: "Oof." starts the stun, "Bork very angry!!" ends it. */
+	/** What Bork says on game tick {@code tick}: each "Oof." starts the count again. */
 	void says(Object npc, int npcId, String text, int tick)
 	{
-		if (npcId != BORK || text == null)
+		if (npcId == BORK && text != null && text.startsWith("Oof"))
 		{
-			return;
-		}
-		if (text.startsWith("Oof"))
-		{
-			since.putIfAbsent(npc, tick);
-		}
-		else if (text.startsWith("Bork very angry"))
-		{
-			since.remove(npc);
+			began.put(npc, tick);
 		}
 	}
 
-	/** True while this Bork is stunned on game tick {@code tick}. */
-	boolean stunned(Object npc, int tick)
+	/** The ticks since this Bork's last stun began, on game tick {@code tick}; {@link #NEVER} for none. */
+	int since(Object npc, int tick)
 	{
-		Integer start = since.get(npc);
-		if (start != null && tick - start > TICKS)
-		{
-			since.remove(npc);
-			return false;
-		}
-		return start != null;
+		Integer start = began.get(npc);
+		return start == null ? NEVER : tick - start;
 	}
 
 	/**
-	 * What the stun does to Bork's defence on the target {@code t} (his row's, taken once): every melee attack lands, stab
-	 * and slash defence 100 lower, crush 50 lower ("verified via monster examine", the calculator's 3da927f).
+	 * Bork's armour and defence on the target {@code t} (his row's, taken once), {@code since} ticks after his last stun
+	 * began: the armour his row ({@code base}) and the Smorks' health give ({@link BorkArmour#apply}), less what the stun
+	 * still takes off.
 	 */
+	static void apply(SetCalc.Target t, int base, int quarters, int since)
+	{
+		BorkArmour.apply(t, base, quarters, since <= TICKS);
+		if (since <= NO_ARMOUR_TICKS)
+		{
+			t.flatArmour = 0;
+		}
+		if (since <= MELEE_LANDS_TICKS)
+		{
+			stun(t);
+		}
+	}
+
+	/** While every melee attack lands: his stab and slash defence 100 lower, his crush defence 50 lower. */
 	static void stun(SetCalc.Target t)
 	{
 		t.meleeLands = true;
@@ -93,11 +92,11 @@ final class BorkStun
 	/** Drops this NPC: it died or went away. */
 	void forget(Object npc)
 	{
-		since.remove(npc);
+		began.remove(npc);
 	}
 
 	void clear()
 	{
-		since.clear();
+		began.clear();
 	}
 }

@@ -1,0 +1,160 @@
+# id, name, slot, two-handed, speed, stab, slash, crush, magic, ranged, strength, ranged strength, magic damage %, defence: stab, slash, crush, magic, ranged (OSRS Wiki)
+26219	Osmumten's fang	3	0	5	105	75	0	0	0	103	0	0.0	0	0	0	0	0
+22324	Ghrazi rapier	3	0	4	100	55	0	0	0	93	0	0.0	0	0	0	0	0
+20997	Twisted bow	3	1	6	0	0	0	0	70	0	20	0.0	0	0	0	0	0
+27275	Tumeken's shadow	3	1	5	0	0	0	35	0	0	0	0.0	0	0	0	20	0
+12926	Toxic blowpipe	3	1	3	0	0	0	0	30	0	20	0.0	0	0	0	0	0
+24417	Inquisitor's mace	3	0	4	52	-4	102	0	0	96	0	0.0	0	0	0	0	0
+26374	Zaryte crossbow	3	0	6	0	0	0	0	110	0	0	0.0	14	14	12	15	16
+6523	Toktz-xil-ak	3	0	4	47	38	-2	0	0	49	0	0.0	2	3	0	0	0
+21006	Kodai wand	3	0	4	0	0	0	28	0	0	0	15.0	0	3	3	20	0
+11804	Bandos godsword	3	1	6	0	132	80	0	0	132	0	0.0	0	0	0	0	0
+11959	Black chinchompa	3	0	4	0	0	0	0	80	0	30	0.0	0	0	0	0	0
+4718	Dharok's greataxe	3	1	7	-4	103	95	-4	0	105	0	0.0	0	0	0	0	-1
+26382	Torva full helm	0	0	0	0	0	0	-5	-5	8	0	0.0	59	60	62	-2	57
+26384	Torva platebody	4	0	0	0	0	0	-18	-14	6	0	0.0	117	111	117	-11	142
+26386	Torva platelegs	7	0	0	0	0	0	-24	-11	4	0	0.0	87	78	79	-9	102
+27235	Masori mask (f)	0	0	0	0	0	0	-1	12	0	2	0.0	8	10	12	12	9
+27238	Masori body (f)	4	0	0	0	0	0	-4	43	0	4	0.0	59	52	64	74	60
+27241	Masori chaps (f)	7	0	0	0	0	0	-2	27	0	2	0.0	35	30	39	46	37
+21018	Ancestral hat	0	0	0	0	0	0	8	-2	0	0	3.0	12	11	13	5	0
+21021	Ancestral robe top	4	0	0	0	0	0	35	-8	0	0	3.0	42	31	51	28	0
+21024	Ancestral robe bottom	7	0	0	0	0	0	26	-7	0	0	3.0	27	24	30	20	0
+24419	Inquisitor's great helm	0	0	0	0	0	10	-5	-5	6	0	0.0	19	10	21	0	12
+24420	Inquisitor's hauberk	4	0	0	0	0	16	-11	-10	4	0	0.0	67	55	71	0	35
+24421	Inquisitor's plateskirt	7	0	0	0	0	12	-9	-5	2	0	0.0	42	30	49	0	22
+22326	Justiciar faceguard	0	0	0	0	0	0	-6	-2	0	0	0.0	60	63	59	-6	67
+22327	Justiciar chestguard	4	0	0	0	0	0	-40	-20	0	0	0.0	132	130	117	-16	142
+22328	Justiciar legguards	7	0	0	0	0	0	-31	-17	0	0	0.0	95	92	93	-14	102
+21298	Obsidian helmet	0	0	0	0	0	0	0	0	3	0	0.0	25	23	26	0	24
+21301	Obsidian platebody	4	0	0	0	0	0	0	0	3	0	0.0	55	78	56	-15	60
+21304	Obsidian platelegs	7	0	0	0	0	0	0	0	1	0	0.0	46	43	41	-10	40
+23971	Crystal helm	0	0	0	0	0	0	-10	9	0	0	0.0	12	8	14	10	18
+23975	Crystal body	4	0	0	0	0	0	-18	31	0	0	0.0	46	38	48	44	68
+23979	Crystal legs	7	0	0	0	0	0	-12	18	0	0	0.0	26	21	30	34	38
+13072	Elite void top	4	0	0	0	0	0	0	0	0	0	0.0	45	45	45	45	45
+13073	Elite void robe	7	0	0	0	0	0	0	0	0	0	0.0	30	30	30	30	30
+8842	Void knight gloves	9	0	0	0	0	0	0	0	0	0	0.0	6	6	6	4	6
+11664	Void ranger helm	0	0	0	0	0	0	0	0	0	0	0.0	6	6	6	6	6
+11665	Void melee helm	0	0	0	0	0	0	0	0	0	0	0.0	6	6	6	6	6
+11865	Slayer helmet (i)	0	0	0	0	0	0	3	3	0	0	0.0	30	32	27	10	30
+12018	Salve amulet(ei)	2	0	0	0	0	0	0	0	0	0	0.0	3	3	3	0	0
+12017	Salve amulet(i)	2	0	0	0	0	0	0	0	0	0	0.0	3	3	3	0	0
+29801	Amulet of rancour	2	0	0	25	25	25	-6	-8	12	0	0.0	0	0	0	0	0
+19553	Amulet of torture	2	0	0	15	15	15	0	0	10	0	0.0	0	0	0	0	0
+24780	Amulet of blood fury	2	0	0	10	10	10	10	10	8	0	0.0	15	15	15	15	15
+22557	Amulet of avarice	2	0	0	10	10	10	10	10	6	0	0.0	3	3	3	3	3
+19547	Necklace of anguish	2	0	0	0	0	0	0	15	0	5	0.0	0	0	0	0	0
+12002	Occult necklace	2	0	0	0	0	0	12	0	0	0	5.0	0	0	0	0	0
+6585	Amulet of fury	2	0	0	10	10	10	10	10	8	0	0.0	15	15	15	15	15
+11128	Berserker necklace	2	0	0	-10	-10	-10	0	0	7	0	0.0	-20	-20	-20	-20	-20
+22981	Ferocious gloves	9	0	0	16	16	16	-16	-16	14	0	0.0	0	0	0	0	0
+26235	Zaryte vambraces	9	0	0	-8	-8	-8	0	18	0	2	0.0	8	8	8	5	8
+7462	Barrows gloves	9	0	0	12	12	12	6	12	12	0	0.0	12	12	12	6	12
+19544	Tormented bracelet	9	0	0	0	0	0	10	0	0	0	5.0	0	0	0	0	0
+13239	Primordial boots	10	0	0	2	2	2	-4	-1	5	0	0.0	22	22	22	0	0
+13237	Pegasian boots	10	0	0	0	0	0	-12	12	0	1	0.0	5	5	5	5	5
+13235	Eternal boots	10	0	0	0	0	0	8	0	0	0	1.0	5	5	5	8	5
+22322	Avernic defender	5	0	0	30	29	28	-5	-4	8	0	0.0	30	29	28	-5	-4
+12817	Elysian spirit shield	5	0	0	0	0	0	0	0	0	0	0.0	63	65	75	2	57
+21000	Twisted buckler	5	0	0	-7	-8	-7	-10	18	0	10	0.0	22	24	22	26	58
+21295	Infernal cape	1	0	0	4	4	4	1	1	8	0	0.0	12	12	12	12	12
+21914	Ava's assembler	1	0	0	0	0	0	0	8	0	2	0.0	1	1	1	8	2
+28307	Ultor ring	12	0	0	0	0	0	0	0	12	0	0.0	0	0	0	0	0
+25975	Lightbearer	12	0	0	0	0	0	0	0	0	0	0.0	0	0	0	0	0
+28316	Bellator ring	12	0	0	0	20	0	0	0	6	0	0.0	0	0	0	0	0
+2552	Ring of dueling	12	0	0	0	0	0	0	0	0	0	0.0	0	0	0	0	0
+11212	Dragon arrow	13	0	0	0	0	0	0	0	0	60	0.0	0	0	0	0	0
+11230	Dragon dart	3	0	3	0	0	0	0	0	0	35	0.0	0	0	0	0	0
+22947	Rada's blessing 4	13	0	0	0	0	0	0	0	0	0	0.0	0	0	0	0	0
+4716	Dharok's helm	0	0	0	0	0	0	-3	-1	0	0	0.0	45	48	44	-1	51
+4720	Dharok's platebody	4	0	0	0	0	0	-30	-10	0	0	0.0	122	120	107	-6	132
+4722	Dharok's platelegs	7	0	0	0	0	0	-21	-11	0	0	0.0	85	82	83	-4	92
+22325	Scythe of Vitur	3	1	5	70	125	30	-6	0	75	0	0.0	-2	8	10	0	0
+25865	Bow of Faerdhinen	3	1	5	0	0	0	0	128	0	106	0.0	0	0	0	0	0
+21795	Imbued Zamorak cape	1	0	0	0	0	0	15	0	0	0	2.0	3	3	3	15	0
+28338	Soulreaper axe	3	1	5	28	134	66	0	0	125	0	0.0	0	0	0	0	0
+12006	Abyssal tentacle	3	0	4	0	90	0	0	0	86	0	0.0	0	0	0	0	0
+34428	Elemental amulet	2	0	0	0	0	0	10	0	0	0	0.0	0	0	0	0	0
+21944	Ruby dragon bolts (e)	13	0	0	0	0	0	0	0	0	122	0.0	0	0	0	0	0
+22109	Ava's assembler	1	0	0	0	0	0	0	8	0	2	0.0	1	1	1	8	2
+22951	Boots of Brimstone	10	0	0	3	0	0	3	5	0	0	0.0	10	10	10	5	5
+28902	Dizana's max cape	1	0	0	0	0	0	0	18	0	3	0.0	0	0	0	0	0
+28955	Blessed Dizana's quiver	1	0	0	0	0	0	0	18	0	3	0.0	0	0	0	0	0
+11832	Bandos chestplate	4	0	0	0	0	0	-15	-10	4	0	0	98	93	105	-6	133
+11834	Bandos tassets	7	0	0	0	0	0	-21	-7	2	0	0	71	63	66	-4	93
+29028	Blood Moon helm	0	0	0	0	0	0	-6	-2	4	0	0	20	31	34	7	29
+29022	Blood Moon chestplate	4	0	0	0	0	0	-15	-10	4	0	0	60	80	80	40	79
+29025	Blood Moon tassets	7	0	0	0	0	0	-21	-7	2	0	0	30	50	49	32	46
+28997	Dual macuahuitl	3	1	4	115	-4	121	-4	0	81	0	0	0	0	0	0	0
+29000	Eclipse atlatl	3	1	4	0	0	0	0	87	40	0	0	0	0	0	0	0
+29010	Eclipse Moon helm	0	0	0	0	0	0	-6	8	3	0	0	2	3	14	10	4
+29004	Eclipse Moon chestplate	4	0	0	0	0	0	-15	31	3	0	0	15	18	57	55	32
+29007	Eclipse Moon tassets	7	0	0	0	0	0	-15	17	1	0	0	9	13	37	31	17
+4724	Guthan's helm	0	0	0	0	0	0	-6	-2	0	0	0	55	58	54	-1	62
+4728	Guthan's platebody	4	0	0	0	0	0	-30	-10	0	0	0	122	120	107	-6	132
+4730	Guthan's chainskirt	7	0	0	0	0	0	-14	-11	0	0	0	75	72	73	-4	82
+4726	Guthan's warspear	3	1	5	75	75	75	0	0	75	0	0	7	7	7	0	0
+11864	Slayer helmet	0	0	0	0	0	0	-6	-2	0	0	0	30	32	27	-1	30
+10588	Salve amulet(e)	2	0	0	0	0	0	0	0	0	0	0	3	3	3	0	0
+13652	Dragon claws	3	1	4	41	57	-4	0	0	56	0	0	13	26	7	0	0
+11785	Armadyl crossbow	3	0	6	0	0	0	0	100	0	0	0	0	0	0	0	0
+21015	Dinh's bulwark	3	1	5	0	0	124	0	0	38	0	0	106	109	109	-10	148
+12853	Amulet of the Damned	2	0	0	10	10	10	10	10	6	0	0	3	3	3	3	3
+4151	Abyssal whip	3	0	4	0	82	0	0	0	82	0	0	0	0	0	0	0
+4755	Verac's flail	3	1	5	68	-2	82	0	0	72	0	0	0	0	0	0	0
+4753	Verac's helm	0	0	0	0	0	0	-6	-2	0	0	0	55	58	54	0	56
+4757	Verac's brassard	4	0	0	0	0	0	-6	-2	0	0	0	81	95	85	0	81
+4759	Verac's plateskirt	7	0	0	0	0	0	-21	-11	0	0	0	85	82	83	0	84
+25641	Barronite mace	3	0	4	20	-2	40	0	0	40	0	0	0	0	0	0	0
+24699	Blisterwood flail	3	0	5	30	44	68	8	0	46	0	0	4	4	2	8	0
+22398	Ivandis flail	3	0	5	24	38	62	8	0	42	0	0	4	4	2	8	0
+24697	Blisterwood sickle	3	0	5	30	38	0	0	0	32	0	0	1	2	2	2	2
+19481	Heavy ballista	3	1	7	0	0	0	0	125	0	15	0	0	0	0	0	0
+19484	Dragon javelin	13	0	0	0	0	0	0	0	0	150	0	0	0	0	0	0
+10034	Red chinchompa	3	0	4	0	0	0	0	70	0	15	0	0	0	0	0	0
+27665	Accursed sceptre	3	0	4	0	0	0	22	0	0	0	0	0	0	0	20	0
+22555	Thammaron's sceptre	3	0	4	0	0	0	15	0	0	0	0	0	0	0	20	0
+22978	Dragon hunter lance	3	0	4	85	65	65	0	0	70	0	0	0	0	0	0	0
+29589	Emberlight	3	0	4	63	70	0	0	0	13	0	0	0	3	2	5	0
+22323	Sanguinesti staff	3	0	4	0	0	0	25	-4	0	0	0	2	3	1	15	0
+31113	Eye of Ayak	3	0	3	0	0	0	30	0	0	0	0	1	5	5	10	0
+27610	Venator bow	3	1	5	0	0	0	0	90	0	25	0	0	0	0	0	0
+25979	Keris partisan	3	0	4	58	-2	57	2	0	45	0	0	0	0	0	0	0
+29305	Hunter's spear	3	0	6	0	0	0	0	73	48	0	0	0	0	0	0	0
+20714	Tome of Fire	5	0	0	0	0	0	8	0	0	0	0	0	0	0	8	0
+12691	Tyrannical ring (i)	12	0	0	0	0	8	0	0	0	0	0	0	0	8	0	0
+29796	Noxious halberd	3	1	5	80	132	0	0	0	142	0	0	0	0	0	0	0
+22516	Dawnbringer	3	0	4	0	0	0	25	0	0	0	0	2	3	1	15	0
+28792	Bone mace	3	0	4	40	-2	60	0	0	55	0	0	0	0	0	0	0
+28794	Bone shortbow	3	1	4	0	0	0	0	69	0	0	0	0	0	0	0	0
+28796	Bone staff	3	0	4	0	0	0	14	0	0	0	0	0	0	0	0	0
+31575	Camphor blowpipe	3	1	3	0	0	0	0	12	0	2	0	0	0	0	0	0
+31583	Rosewood blowpipe	3	1	3	0	0	0	0	22	0	6	0	0	0	0	0	0
+24271	Neitiznot faceguard	0	0	0	0	0	0	0	0	6	0	0	36	34	38	3	34
+4734	Karil's crossbow	3	1	4	0	0	0	0	84	0	0	0	0	0	0	0	0
+4732	Karil's coif	0	0	0	0	0	0	-1	7	0	0	0	6	9	12	6	10
+4736	Karil's leathertop	4	0	0	0	0	0	-15	30	0	0	0	47	42	50	65	57
+4738	Karil's leatherskirt	7	0	0	0	0	0	-10	17	0	0	0	26	20	28	35	33
+4740	Bolt rack	13	0	0	0	0	0	0	0	0	55	0	0	0	0	0	0
+4747	Torag's hammers	3	1	5	-4	-4	85	-4	0	72	0	0	0	0	0	0	0
+4745	Torag's helm	0	0	0	0	0	0	-6	-2	0	0	0	55	58	54	-1	62
+4749	Torag's platebody	4	0	0	0	0	0	-30	-10	0	0	0	122	120	107	-6	132
+4751	Torag's platelegs	7	0	0	0	0	0	-21	-11	0	0	0	85	82	83	-4	92
+4710	Ahrim's staff	3	0	6	12	-1	65	15	0	68	0	5	3	5	2	15	0
+4708	Ahrim's hood	0	0	0	0	0	0	6	-2	0	0	1	15	13	16	6	0
+4712	Ahrim's robetop	4	0	0	0	0	0	30	-10	0	0	1	52	37	63	30	0
+4714	Ahrim's robeskirt	7	0	0	0	0	0	22	-7	0	0	1	33	30	36	22	0
+21791	Imbued Saradomin cape	1	0	0	0	0	0	15	0	0	0	2	3	3	3	15	0
+810	Adamant dart	3	0	3	0	0	0	0	0	0	17	0	0	0	0	0	0
+10551	Fighter torso	4	0	0	0	0	0	-40	0	4	0	0	62	85	62	-10	67
+11840	Dragon boots	10	0	0	0	0	0	-3	-1	4	0	0	16	17	18	0	0
+21326	Amethyst arrow	13	0	0	0	0	0	0	0	0	55	0	0	0	0	0	0
+7639	Rod of Ivandis (10)	3	0	5	0	-1	7	4	0	3	0	0	2	3	1	4	0
+27624	Ancient sceptre	3	0	4	20	-1	50	20	0	60	0	10	2	3	1	15	0
+28310	Venator ring	12	0	0	0	0	0	0	10	0	2	0	0	0	0	0	0
+13263	Abyssal bludgeon	3	1	4	0	0	102	0	0	85	0	0	0	0	0	0	0
+1704	Amulet of glory	2	0	0	10	10	10	10	10	6	0	0	3	3	3	3	3
+4081	Salve amulet	2	0	0	0	0	0	0	0	0	0	0	3	3	3	0	0
+11663	Void mage helm	0	0	0	0	0	0	0	0	0	0	0	6	6	6	6	6
+8839	Void knight top	4	0	0	0	0	0	0	0	0	0	0	45	45	45	45	45

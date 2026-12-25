@@ -26,8 +26,7 @@ import net.runelite.client.plugins.specialcounter.SpecialWeapon;
  * <li>the player's target is that very monster and the player starts the weapon's special attack animation
  * ({@link #weapon(int, int, boolean)}) with that weapon seen in hand;</li>
  * <li>on the tick the hit lands ({@link SpecialWeapon#getHitDelay}, the Special Attack Counter's own: Elder maul and
- * Tonalztics of Ralos 2 ticks after the animation, Dragon warhammer and Bandos godsword 1, as measured against the party's
- * Special Attack Counter), the hitsplats on the monster that are not the player's own say how many of its hits landed at
+ * Tonalztics of Ralos 2 ticks after the animation, Dragon warhammer and Bandos godsword 1), the hitsplats on the monster that are not the player's own say how many of its hits landed at
  * the least ({@link #resolve}); a hitsplat does not say whose it is, and a miss counted as a hit would leave the Defence
  * lower than it is.</li>
  * </ol>
@@ -39,7 +38,7 @@ import net.runelite.client.plugins.specialcounter.SpecialWeapon;
  * <p>The Bandos godsword drains by its damage, which a shared tick does not tell: it is estimated only with
  * {@link #bgs(boolean)} on (always, in the plugin). Its special attack animation (7642, or 7643 for the ornament) with the
  * godsword seen in hand, the player aiming at that very monster, and on the tick its hit lands (1 tick after the
- * animation, measured: 20 of 20 of the player's own) exactly one hitsplat on the monster that is not the player's own:
+ * animation) exactly one hitsplat on the monster that is not the player's own:
  * that one is the godsword's, and its damage is the drain ({@link DefenceDrains}: Defence first, what is left over on to
  * the other levels). A 0 is a miss: nothing, except on Tekton, where it drains 10 (OSRS Wiki, Bandos godsword: "Against
  * Tekton, it drains his combat skills by 10 (following the stat drain order) if it fails to hit"). The Eye of Ayak and the
@@ -47,20 +46,19 @@ import net.runelite.client.plugins.specialcounter.SpecialWeapon;
  */
 final class SpecEstimate
 {
-	/** Ticks from the Elder maul's special attack animation to its hitsplat (measured: 72 of 72 and 65 of 65). */
+	/** Ticks from the Elder maul's special attack animation to its hitsplat. */
 	static final int ELDER_MAUL_DELAY = 2;
-	/** Ticks from the Dragon warhammer's special attack animation to its hitsplat (measured: 23 of 23 by the damage). */
+	/** Ticks from the Dragon warhammer's special attack animation to its hitsplat. */
 	static final int DWH_DELAY = 1;
-	/** Ticks from the Bandos godsword's special attack animation to its hitsplat (measured: 20 of 20 of the player's own). */
+	/** Ticks from the Bandos godsword's special attack animation to its hitsplat. */
 	static final int BGS_DELAY = 1;
 	/** Two starts of the animation by the same player closer than this are taken as one attack (the three weapons take 6). */
 	static final int MIN_TICKS_BETWEEN = 4;
 
 	/*
 	 * The special attack animations, by the game's own names (RuneLite's gameval AnimationID). Ralos: 10914 is the charged
-	 * weapon's (two hits), 10916 the uncharged one's (one); its normal throws are 10922 and 10923. Measured against the
-	 * party's Special Attack Counter in the Fractured Archive (2026-10-20 to 27): a message 3 ticks after each 10914, at 1
-	 * to 7 tiles (407 of 450; the others were the next attack), so its hit 2 ticks after, as the Counter's hit delay says.
+	 * weapon's (two hits), 10916 the uncharged one's (one); its normal throws are 10922 and 10923. The
+	 * hit comes 2 ticks after a 10914, whatever the distance, as the Special Attack Counter's hit delay says.
 	 */
 	static final int RALOS_CHARGED_SPECIAL = AnimationID.HUMAN_GLAIVE_RALOS01_CHARGED_SPECIAL;
 	static final int RALOS_UNCHARGED_SPECIAL = AnimationID.HUMAN_GLAIVE_RALOS01_UNCHARGED_SPECIAL;
@@ -338,7 +336,7 @@ final class SpecEstimate
 	/**
 	 * Ticks from the special attack animation to its hitsplat, {@code distance} tiles from the monster: the Special Attack
 	 * Counter's own hit delay (Elder maul 2, Dragon warhammer and Bandos godsword 1, the Tonalztics of Ralos 2 at any
-	 * distance, as measured), which it times the player's own special attack's hitsplat by.
+	 * distance), which it times the player's own special attack's hitsplat by.
 	 */
 	static int delay(SpecialWeapon w, int distance)
 	{

@@ -8,9 +8,8 @@ package com.combatcheck;
  * Moia out of melee's reach but in the middle of her arena. She starts outside the arena, where "melee and halberds cannot reach her" (OSRS Wiki, The Fractured
  * Archive/Strategies), and below a third of her health she goes to the middle and stays there, as anyone sees.
  *
- * <p>Measured in recorded fights of 2026-10-20 to 31 (13 fights, her south-west tile on the template map): outside on
- * one of four tiles, 4055,5662, 4062,5669, 4069,5662 and 4062,5655, seven tiles from the middle each, and at the end on
- * 4062,5662, the middle; 63 Obligator and 3 Inquisitor's mace hits landed on her there (up to 60), none outside.
+ * <p>Her south-west tile on the template map: outside one of four tiles, 4055,5662, 4062,5669, 4069,5662 and 4062,5655,
+ * seven tiles from the middle each, and at the end 4062,5662, the middle.
  * Read by the tile at her centre (south-west plus one), which a rotated instance does not move.
  */
 final class MoiaReach

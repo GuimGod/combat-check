@@ -317,8 +317,8 @@ public class TobScalingTest
 	}
 
 	/**
-	 * Sotetseg in a normal raid (the review of 2026-10-15): read as the Entry Mode row, the plugin called the Scythe over
-	 * Tumeken's shadow; with the row of his own mode the Shadow comes first, as in the calculator.
+	 * Sotetseg in a normal raid: by the Entry Mode row the Scythe comes before Tumeken's shadow; by the row of his own mode
+	 * the Shadow comes first, as in the calculator.
 	 */
 	@Test
 	public void sotetsegInANormalRaidTakesTheShadow() throws IOException
@@ -415,9 +415,9 @@ public class TobScalingTest
 	}
 
 	/**
-	 * The forms of Xarpus and of the Maiden the OSRS Wiki's infobox does not list are their mode's own rows: in the Theatre
-	 * of 2026-10-17 Xarpus turned into 8341 at 1% of his health, the plugin found the Entry Mode Xarpus by the name
-	 * (Defence 100), dropped the drains on the change (another level) and pointed at the Twisted bow over the Scythe.
+	 * The forms of Xarpus and of the Maiden the OSRS Wiki's infobox does not list are their mode's own rows: without them,
+	 * Xarpus turning into 8341 at the end would be the Entry Mode one by the name (Defence 100), the drains would be dropped
+	 * on the change (another level) and the Twisted bow pointed at over the Scythe.
 	 */
 	@Test
 	public void xarpusAndTheMaidenKeepTheirModeToTheEnd() throws java.io.IOException

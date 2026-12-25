@@ -44,7 +44,7 @@ public class SpecialAttackReadingTest
 	}
 
 	/**
-	 * CC-32: on the Alchemical Hydra with its damage reduction up, a Bandos godsword whose hitsplat shows 17 rolled about 68
+	 * On the Alchemical Hydra with its damage reduction up, a Bandos godsword whose hitsplat shows 17 rolled about 68
 	 * (OSRS Wiki, Alchemical Hydra/Strategies: "the Hydra reduces incoming damage by 75%"; equipment: "BGS spec applies
 	 * before Hydra's 75% damage reduction"), and lowers its Defence of 100 to the calculator's 32 for a godsword hit of 68
 	 * (hydra-bgs-68), not to 83. The Barrelchest anchor's drain goes by the damage rolled too (Barrelchest anchor, Mod Ash:
@@ -65,7 +65,7 @@ public class SpecialAttackReadingTest
 	}
 
 	/**
-	 * CC-32: when the reduction is up (OSRS Wiki, Alchemical Hydra: "At the start of each phase, it has a 75% damage
+	 * When the reduction is up (OSRS Wiki, Alchemical Hydra: "At the start of each phase, it has a 75% damage
 	 * reduction [...] Barring the last phase, the damage reduction is reapplied"; ids from its infobox: Serpentine 8615,
 	 * Electric 8619, Fire 8620, Extinguished 8621, the changes of colour 8616, 8617, 8618), and the roar that takes it off
 	 * (Alchemical Hydra/Strategies: "The Hydra will {{overhead|Roaaaaaaaaaaar!}} when hit by the correct vent"; "its damage
@@ -109,7 +109,7 @@ public class SpecialAttackReadingTest
 	}
 
 	/**
-	 * CC-50: two weapons the Special Attack Counter does not list are read as those whose special attack they have (OSRS
+	 * Two weapons the Special Attack Counter does not list are read as those whose special attack they have (OSRS
 	 * Wiki): the Arclight without charges (30305) as the Darklight, which it "functions identically to" (Arclight,
 	 * Charging), and the Tonalztics of Ralos without charges (28919) as the charged one, hitting once ("Uncharged, it will
 	 * only hit once"; Gallery: "A player performs Division with the uncharged weapon").

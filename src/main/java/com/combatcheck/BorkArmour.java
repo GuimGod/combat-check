@@ -10,9 +10,8 @@ package com.combatcheck;
  * 25% damage the Smorks take"): 8 and 0 with the Smorks at full health, 10 and 2 from 75% left, 12 and 4 from 50%, 14
  * and 6 from 25%. Stunned, neither (the calculator's phase "Stunned"; {@link BorkStun}).
  *
- * <p>The quarters lost are read from what the game shows, the most of three: the shouts at 75%, 50% and 25% (the
- * recorder, 2026-10-20, 79 fights: they come on the very tick of the hit that takes the Smorks past the mark, from the
- * Smorks and from Bork alike), the Smorks' boss health display when it shows them (exact), and their health bar over
+ * <p>The quarters lost are read from what the game shows, the most of three: the shouts at 75%, 50% and 25%, from the
+ * Smorks and from Bork alike, the Smorks' boss health display when it shows them (exact), and their health bar over
  * them, counted only once its rounding leaves no doubt. Never fewer for the rest of the fight: a new Bork, or Bork gone,
  * starts it again.
  */

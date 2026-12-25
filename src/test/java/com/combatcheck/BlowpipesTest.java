@@ -64,8 +64,7 @@ public class BlowpipesTest
 
 	/**
 	 * The Check message: the Toxic blowpipe's names its scales and is the Toxic's; one without scales (the blowpipes of
-	 * Sailing take none: its exact words not seen yet) is the blowpipe of Sailing last checked, and with none checked it is
-	 * not read.
+	 * Sailing take none) is the blowpipe of Sailing last checked, and with none checked it is not read.
 	 */
 	@Test
 	public void theCheckMessage()

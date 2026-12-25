@@ -735,9 +735,8 @@ public class SetCalcTest
 	}
 
 	/**
-	 * The Deathly rangers of a Challenge Mode raid of 24 (2026-10-14): read as a normal raid, Tumeken's shadow comes
-	 * out ahead of the Twisted bow, which is the switch the plugin called for while the Challenge Mode varbit read 0;
-	 * with Challenge Mode the Twisted bow is ahead, as in the calculator.
+	 * The Deathly rangers of a Challenge Mode raid of 24: read as a normal raid, Tumeken's shadow comes out ahead of the
+	 * Twisted bow; with Challenge Mode the Twisted bow is ahead, as in the calculator.
 	 */
 	@Test
 	public void theDeathlyRangersOfAChallengeModeRaidTakeTheTwistedBow() throws IOException

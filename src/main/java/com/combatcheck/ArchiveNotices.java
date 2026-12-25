@@ -5,16 +5,12 @@
 package com.combatcheck;
 
 /**
- * Two reminders of the Fractured Archive, from a report of the raid (2026-11-01), each about
- * what the player himself does, told after he does it:
+ * Two reminders of the Fractured Archive, each about what the player does, told after it is done:
  * <ul>
- * <li>Dreadnoth's Jellies (no row: never examined): a chinchompa on Short fuse, where the Medium fuse is the one (a
- * simulator and recorded fights, 25.5 against 15.5 a second, +32.5%), and the Ancient Magicks cast on them, where a
- * chinchompa is the one (the rooms with chinchompas on 80% or more of the Jellies about 7% faster; who cast Barrage and
- * throws instead gains 6 to 9 seconds a wave).</li>
+ * <li>Dreadnoth's Jellies (no row: their levels are not known): a chinchompa on Short fuse, where the Medium fuse is the
+ * one, and the Ancient Magicks cast on them, where a chinchompa is the one.</li>
  * <li>The special attack bar left unused: half of it or more for 50 ticks with a melee weapon in hand against a monster
- * of the raid melee reaches, and the Crimson kisten (50%) carried (the bar left at the end of the rooms, +0.22% of the
- * raid).</li>
+ * of the raid melee reaches, and the Crimson kisten (50%) carried.</li>
  * </ul>
  */
 final class ArchiveNotices
@@ -25,10 +21,7 @@ final class ArchiveNotices
 	static final int NOTICE_TICKS = 8;
 	/** A Jelly attacked this tick or up to this many before: the game shows no target between two attacks in the raid. */
 	static final int JELLY_TICKS = 5;
-	/**
-	 * The casting animations: 10092 in the Fractured Archive for the Ancient Magicks (recorded fights of 2026-10-20 to
-	 * 11-01: 283 casts of it on a Jelly followed by Ice or Blood Barrage's graphic on it), 1978 and 1979 the older ones.
-	 */
+	/** The casting animations: 10092 in the Fractured Archive for the Ancient Magicks, 1978 and 1979 the older ones. */
 	private static final int[] CAST_ANIMATIONS = {1978, 1979, 10092};
 	/** The fuse to throw with on the Jellies. */
 	static final String MEDIUM_FUSE = "Medium fuse";

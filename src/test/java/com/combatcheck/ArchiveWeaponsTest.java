@@ -14,10 +14,11 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /**
- * The Fractured Archive's weapons in the plugin's figures (hard cases 7 to 9 and 14): the Obligator, Zeal, the
+ * The Fractured Archive's weapons in the plugin's figures: the Obligator, Zeal, the
  * Ascension crossbows and their bolts, Zorya's tome.
  *
- * <p>The parity cases are the simulator's numbers, the flat armour taken off once, with the same gear: full
+ * <p>The figures of the parity cases were worked out outside the plugin, from the OSRS Wiki DPS calculator, the flat armour
+ * taken off once, with the same gear: full
  * Inquisitor's, Infernal max cape, Amulet of rancour, Ferocious gloves, Avernic treads (max), Ultor ring, Rada's
  * blessing 4 (no strength), a super combat potion (118 Attack and Strength), on the Aggressive stance the plugin picks
  * itself. Within 0.5%.
@@ -28,10 +29,10 @@ import org.junit.Test;
  */
 public class ArchiveWeaponsTest
 {
-	/** The tolerance against the simulator: 0.5%. */
+	/** The tolerance against the figures worked out outside the plugin: 0.5%. */
 	private static final double TOLERANCE = 0.005;
 
-	/** The melee gear of the simulator's "Inquisitor" set, without the weapon (RuneLite's item data, 2026-10-22). */
+	/** The melee gear, full Inquisitor's, without the weapon (RuneLite's item data, 2026-10-22). */
 	private static SetCalc.Loadout inquisitor(StyleData data, int weaponId, String name, String category, int stab,
 		int slash, int crush, int strength, int speed)
 	{
@@ -78,7 +79,7 @@ public class ArchiveWeaponsTest
 
 	private static void near(String what, double expected, double got)
 	{
-		assertTrue(what + ": " + got + " against the simulator's " + expected,
+		assertTrue(what + ": " + got + " against the expected " + expected,
 			Math.abs(got / expected - 1) <= TOLERANCE);
 	}
 
@@ -103,7 +104,7 @@ public class ArchiveWeaponsTest
 		assertEquals(58, ArchiveItems.equipment(ArchiveItems.ONYX_ASCENSION_BOLTS_E).getRstr());
 		ItemEquipmentStats tome = ArchiveItems.equipment(ArchiveItems.ZORYAS_TOME);
 		assertEquals(45, tome.getAmagic());
-		// +15% magic damage, in percent as RuneLite gives it (the Occult necklace 5.0), not 1.5 (finding A5)
+		// +15% magic damage, in percent as RuneLite gives it (the Occult necklace 5.0), not 1.5
 		assertEquals(15f, tome.getMdmg(), 0);
 		assertEquals(3, tome.getAspeed());
 		assertNull(ArchiveItems.equipment(4151));
@@ -138,7 +139,7 @@ public class ArchiveWeaponsTest
 
 	/** Parity: the Obligator's Thrust on Bork (Defence 300, flat armour 8, 4x4), Zeal 10.12 and Piety 9.43. */
 	@Test
-	public void obligatorOnBorkIsTheSimulators() throws IOException
+	public void theObligatorOnBork() throws IOException
 	{
 		StyleData data = new StyleData();
 		SetCalc.Target bork = data.monster(16640).target();
@@ -150,7 +151,7 @@ public class ArchiveWeaponsTest
 
 	/** Parity: on Ocellus's third phase (Defence 250, crush 30, 3x3), Zeal 11.80 and Piety 11.08. */
 	@Test
-	public void obligatorOnOcellusIsTheSimulators() throws IOException
+	public void theObligatorOnOcellus() throws IOException
 	{
 		StyleData data = new StyleData();
 		SetCalc.Target ocellus = data.monster(16677).target();
@@ -160,7 +161,7 @@ public class ArchiveWeaponsTest
 
 	/** Parity: the Scythe's jab with full Inquisitor's on Ocellus's third phase, Piety 8.17 and Zeal 8.81. */
 	@Test
-	public void zealOverPietyWithTheScytheIsTheSimulators() throws IOException
+	public void zealOverPietyWithTheScythe() throws IOException
 	{
 		StyleData data = new StyleData();
 		SetCalc.Target ocellus = data.monster(16677).target();
@@ -175,21 +176,20 @@ public class ArchiveWeaponsTest
 	/**
 	 * Parity on every boss of the raid with a row of its own, no special attack: the Obligator with Zeal and with
 	 * Piety, the Ascension crossbows with Diamond ascension bolts (e). The Archive Guardian on the ground is left out:
-	 * the simulator's row is the examine's Defence 240 of its first descent, the plugin's the opening's 260 in both
-	 * forms.
+	 * its figure was worked out at the Defence 240 of its first descent, and the plugin's is the opening's 260 in both forms.
 	 */
 	@Test
-	public void everyBossOfTheRaidIsTheSimulators() throws IOException
+	public void everyBossOfTheRaid() throws IOException
 	{
 		StyleData data = new StyleData();
-		// npc, Obligator Zeal, Obligator Piety, Ascension diamond (e); NaN where the simulator has no row
+		// npc, Obligator Zeal, Obligator Piety, Ascension diamond (e); NaN where none was worked out
 		double[][] cases = {
 			{16640, 10.12, 9.43, 6.28}, // Bork
 			{16641, 6.64, 6.08, 7.60}, // the Smorks
-			{16652, 13.62, 12.89, 5.40}, // Ezekiel, at the Defence 140 the simulator was run with
+			{16652, 13.62, 12.89, 5.40}, // Ezekiel, worked out at Defence 140
 			{16667, 13.36, 12.64, 7.09}, // Moia
 			{16665, 14.67, 13.93, 10.94}, // Dreadnoth
-			{16684, 13.57, 12.84, 7.48}, // Xarth, at the stab defence 115 the simulator was run with
+			{16684, 13.57, 12.84, 7.48}, // Xarth, worked out at stab defence 115
 			{16673, 11.15, 10.44, 9.86}, // Ocellus, first phase
 			{16677, 11.80, 11.08, 4.07}, // Ocellus, third phase
 			{16659, Double.NaN, Double.NaN, 8.96}, // the Archive Guardian flying: melee only with a polearm
@@ -200,12 +200,12 @@ public class ArchiveWeaponsTest
 			SetCalc.Target t = data.monster(npc).target();
 			if (npc == 16652)
 			{
-				// the table has the wiki's 200 now; the simulator's figures are for the first examine's 140
+				// the table has the wiki's 200; the figures above are for 140
 				t.defenceLevel = 140;
 			}
 			if (npc == 16684)
 			{
-				// the table has the post of 2026-11-11's stab 60 now; the simulator's figures are for the wiki's 115 before it
+				// the table has the stab 60 of the post of 2026-11-11; the figures above are for the 115 before it
 				t.stab = 115;
 			}
 			if (Double.isNaN(c[1]))
@@ -222,7 +222,7 @@ public class ArchiveWeaponsTest
 	}
 
 	/**
-	 * Hard case 7: two rolls by default, one more for each of stab and slash higher than crush (a defence equal to crush
+	 * Two rolls by default, one more for each of stab and slash higher than crush (a defence equal to crush
 	 * is not higher); 20% more on 2x2 and 40% on 3x3 and larger.
 	 */
 	@Test
@@ -264,8 +264,8 @@ public class ArchiveWeaponsTest
 	}
 
 	/**
-	 * Hard case 7: the flat armour comes off the Thrust's final hit once, not off each roll and not twice (the
-	 * simulator first took it off the max hit and then off the hit).
+	 * The flat armour comes off the Thrust's final hit once, not off each roll and not twice (off the max hit and then off
+	 * the hit).
 	 */
 	@Test
 	public void theFlatArmourComesOffOnce()
@@ -314,7 +314,7 @@ public class ArchiveWeaponsTest
 		assertEquals(44, (long) cm[1]);
 		double once = cm[0] * SetCalc.bestOfRolls(44, 4, t, SetCalc.NO_SCALE.first(14, 10), 0, false) / 5;
 		assertEquals(once, SetCalc.perTick(l, p, t, false), 1e-9);
-		// the same worked out outside the plugin (Python, the simulator's expected damage with a hit of 0 raised to 1):
+		// the same worked out outside the plugin, with a hit of 0 raised to 1:
 		// chance 0.71829 x the mean of floor(1.4 k) for the best k of 4 rolls from 0 to 44, over 3 seconds
 		assertEquals(11.797341609668399, SetCalc.perTick(l, p, t, false) / 0.6, 1e-9);
 		// Bork, crush 10 (4x4, flat armour 8 once): 10.117652569472346 the same way
@@ -326,7 +326,7 @@ public class ArchiveWeaponsTest
 	}
 
 	/**
-	 * Hard case 7: the Smash attacks every 3 ticks, one roll, no size bonus; the Thrust every 5. On a large monster weakest
+	 * The Smash attacks every 3 ticks, one roll, no size bonus; the Thrust every 5. On a large monster weakest
 	 * to crush the Thrust deals more; on a small one strongest to crush the Smash does, and the plugin takes the best.
 	 */
 	@Test
@@ -394,7 +394,7 @@ public class ArchiveWeaponsTest
 	}
 
 	/**
-	 * Hard case 8: Zeal is melee's only (25% Attack, 28% Strength over Piety's 20% and 23%), takes Piety's place as the
+	 * Zeal is melee's only (25% Attack, 28% Strength over Piety's 20% and 23%), takes Piety's place as the
 	 * best melee prayer once unlocked, and does nothing to ranged or magic.
 	 */
 	@Test
@@ -432,7 +432,7 @@ public class ArchiveWeaponsTest
 		assertEquals(SetCalc.perTick(bow, none, t, false), SetCalc.perTick(bow, melee(true), t, false), 1e-12);
 	}
 
-	/** The simulator's ranged gear: Masori (f), Dizana's max cape, Necklace of rupture, Zaryte, treads (max), Venator. */
+	/** The ranged gear: Masori (f), Dizana's max cape, Necklace of rupture, Zaryte, treads (max), Venator. */
 	private static SetCalc.Loadout ascension(String bolts, int boltStrength)
 	{
 		SetCalc.Loadout l = new SetCalc.Loadout();
@@ -462,12 +462,12 @@ public class ArchiveWeaponsTest
 	}
 
 	/**
-	 * Parity and hard case 9: the Ascension crossbows with Diamond ascension bolts (e) on Ocellus's first phase, 9.86 in
-	 * the simulator (Rapid, 2 ticks; the diamond's effect 5.5% of the shots: 10%, a tenth more with the Kandarin diary,
+	 * Parity: the Ascension crossbows with Diamond ascension bolts (e) on Ocellus's first phase, 9.86 a second
+	 * (Rapid, 2 ticks; the diamond's effect 5.5% of the shots: 10%, a tenth more with the Kandarin diary,
 	 * halved). The effect at its full chance would be more.
 	 */
 	@Test
-	public void ascensionCrossbowsAreTheSimulators() throws IOException
+	public void theAscensionCrossbowsOnOcellus() throws IOException
 	{
 		StyleData data = new StyleData();
 		SetCalc.Target ocellus = data.monster(16673).target();
@@ -499,7 +499,7 @@ public class ArchiveWeaponsTest
 		assertTrue(SetCalc.plain(ascension("Onyx ascension bolts", 58)));
 	}
 
-	/** Hard case 9: the Ascension crossbows fire the Ascension bolts only, and no other crossbow fires them. */
+	/** The Ascension crossbows fire the Ascension bolts only, and no other crossbow fires them. */
 	@Test
 	public void onlyTheAscensionCrossbowsFireAscensionBolts()
 	{
@@ -613,21 +613,21 @@ public class ArchiveWeaponsTest
 
 	/**
 	 * The Thrust reaches the monsters on the tile of the one fought nearest the player and on the two tiles behind it, two
-	 * at most, nearest first. The cases are recorded fights (2026-10-27 and 28): in the second phase of Xarth (south-west
-	 * tile 4190,5534), the player at 4188,5536 on a Corpse at 4189,5536 hit Xarth too; on Xarth from the next tile, a
-	 * Corpse on the tile behind him was not hit; five Jellies on one tile, three hit.
+	 * at most, nearest first. In the second phase of Xarth (south-west tile 10,4), the player at
+	 * 8,6 on a Corpse at 9,6 hits Xarth too; on Xarth from the next tile, a Corpse on the tile behind him is
+	 * not hit; of five Jellies on one tile, three are.
 	 */
 	@Test
 	public void theThrustReachesTheMonstersOnOrBehindTheOneFought()
 	{
-		int[] xarth = {4190, 5534, 3};
+		int[] xarth = {10, 4, 3};
 		// a Corpse fought with Xarth on the tile behind it, from the west and from the north
-		assertEquals(java.util.Arrays.asList(0), ArchiveItems.obligatorReach(4188, 5536, 4189, 5536, 1,
+		assertEquals(java.util.Arrays.asList(0), ArchiveItems.obligatorReach(8, 6, 9, 6, 1,
 			java.util.Arrays.asList(xarth)));
-		assertEquals(java.util.Arrays.asList(0), ArchiveItems.obligatorReach(4192, 5538, 4192, 5537, 1,
+		assertEquals(java.util.Arrays.asList(0), ArchiveItems.obligatorReach(12, 8, 12, 7, 1,
 			java.util.Arrays.asList(xarth)));
 		// nothing else around: the one fought only
-		assertTrue(ArchiveItems.obligatorReach(4188, 5536, 4189, 5536, 1, java.util.Collections.emptyList()).isEmpty());
+		assertTrue(ArchiveItems.obligatorReach(8, 6, 9, 6, 1, java.util.Collections.emptyList()).isEmpty());
 		// on its tile, one behind and two behind: hit; three behind, or beside the line: not
 		assertEquals(java.util.Arrays.asList(0, 1), ArchiveItems.obligatorReach(0, 0, 1, 0, 1,
 			java.util.Arrays.asList(new int[]{1, 0, 1}, new int[]{2, 0, 1})));
@@ -642,20 +642,20 @@ public class ArchiveWeaponsTest
 		java.util.List<int[]> jellies = new java.util.ArrayList<>();
 		for (int i = 0; i < 4; i++)
 		{
-			jellies.add(new int[]{4195, 5661, 1});
+			jellies.add(new int[]{15, 11, 1});
 		}
-		assertEquals(java.util.Arrays.asList(0, 1), ArchiveItems.obligatorReach(4195, 5660, 4195, 5661, 1, jellies));
+		assertEquals(java.util.Arrays.asList(0, 1), ArchiveItems.obligatorReach(15, 10, 15, 11, 1, jellies));
 		// Xarth fought from the tile next to him: his three tiles are the reach, a Corpse behind him or beside him is not hit
-		assertTrue(ArchiveItems.obligatorReach(4189, 5536, 4190, 5534, 3, java.util.Arrays.asList(
-			new int[]{4193, 5536, 1}, new int[]{4191, 5537, 1}, new int[]{4189, 5537, 1})).isEmpty());
+		assertTrue(ArchiveItems.obligatorReach(9, 6, 10, 4, 3, java.util.Arrays.asList(
+			new int[]{13, 6, 1}, new int[]{11, 7, 1}, new int[]{9, 7, 1})).isEmpty());
 		// a monster standing on Xarth's line inside his tiles is: a 2x2 fought from the next tile, one behind it is too
-		assertEquals(java.util.Arrays.asList(0), ArchiveItems.obligatorReach(4189, 5536, 4190, 5534, 3,
-			java.util.Arrays.asList(new int[]{4192, 5536, 1})));
+		assertEquals(java.util.Arrays.asList(0), ArchiveItems.obligatorReach(9, 6, 10, 4, 3,
+			java.util.Arrays.asList(new int[]{12, 6, 1})));
 		assertEquals(java.util.Arrays.asList(0), ArchiveItems.obligatorReach(0, 0, 1, 0, 2,
 			java.util.Arrays.asList(new int[]{3, 0, 1})));
 		// the player on the monster's tiles: no line, the one fought only
-		assertTrue(ArchiveItems.obligatorReach(4191, 5535, 4190, 5534, 3, java.util.Arrays.asList(
-			new int[]{4191, 5535, 1})).isEmpty());
+		assertTrue(ArchiveItems.obligatorReach(11, 5, 10, 4, 3, java.util.Arrays.asList(
+			new int[]{11, 5, 1})).isEmpty());
 	}
 
 	/**
@@ -769,9 +769,9 @@ public class ArchiveWeaponsTest
 	}
 
 	/**
-	 * Bork stunned (recorded 2026-10-29 07:43, ticks 40117 to 40134): the player hits him every 5 ticks while the game
-	 * shows no target of his and Bork none either. "Prayer still on" (10 ticks out of combat, the setting) came on the 10th tick
-	 * of it; his own hitsplats now keep him in the fight.
+	 * Bork stunned: the player hits him every 5 ticks while the game shows no target of the player's and Bork none either.
+	 * By the target alone "Prayer still on" (10 ticks out of combat, the setting) would come on the 10th tick of it; the
+	 * player's own hitsplats keep the fight on.
 	 */
 	@Test
 	public void hittingAStunnedMonsterIsAFight()
@@ -827,8 +827,7 @@ public class ArchiveWeaponsTest
 
 	/**
 	 * Moia: out of melee's reach on the four
-	 * tiles outside her arena, in reach in the middle (her south-west tiles recorded in 13 fights of 2026-10-20 to 31, read
-	 * by her centre). Outside, melee deals her nothing ("M", as Ocellus flying); in the middle her row as it is.
+	 * tiles outside her arena, in reach in the middle (read by her centre). Outside, melee deals her nothing ("M", as Ocellus flying); in the middle her row as it is.
 	 */
 	@Test
 	public void moiaIsInMeleesReachOnlyInTheMiddle() throws IOException

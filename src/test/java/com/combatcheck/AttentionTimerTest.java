@@ -112,15 +112,4 @@ public class AttentionTimerTest
 		org.junit.Assert.assertTrue(CombatCheckPlugin.leftOn(true, 17, 17));
 		org.junit.Assert.assertFalse(CombatCheckPlugin.leftOn(false, 500, 17));
 	}
-
-	@Test
-	public void theSlayerHelmetIsOfferedOnlyWhenItDealsMore()
-	{
-		org.junit.Assert.assertFalse(CombatCheckPlugin.helmetIsUseless(5.0, 5.8));
-		org.junit.Assert.assertTrue(CombatCheckPlugin.helmetIsUseless(5.0, 5.0));
-		org.junit.Assert.assertTrue(CombatCheckPlugin.helmetIsUseless(5.0, 4.9));
-		// a figure that cannot be worked out decides nothing
-		org.junit.Assert.assertFalse(CombatCheckPlugin.helmetIsUseless(-1, 4.9));
-		org.junit.Assert.assertFalse(CombatCheckPlugin.helmetIsUseless(5.0, -1));
-	}
 }

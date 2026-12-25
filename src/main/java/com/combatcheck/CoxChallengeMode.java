@@ -9,10 +9,9 @@ import net.runelite.client.util.Text;
 
 /**
  * Whether the Chambers of Xeric raid is a Challenge Mode one, from the game's own messages at the raid's start. The
- * varbit RAIDS_CHALLENGE_MODE read 0 inside every Challenge Mode raid measured (14 raids of 2026-10-14 to 2026-10-16,
- * the player not the party's leader), so the raid was scaled as a normal one. What told them apart, in each of the 14,
- * is the game's message on the tick the raid begins, right after "The raid has begun!": "Map Layout: Challenge Mode
- * (Full)." (a notification of the raid, as the other raid messages).
+ * varbit RAIDS_CHALLENGE_MODE can read 0 inside a Challenge Mode raid, for a player who is not the party's leader. What
+ * tells the raids apart is the game's message on the tick the raid begins, right after "The raid has begun!": "Map Layout:
+ * Challenge Mode (Full)." (a notification of the raid, as the other raid messages).
  */
 final class CoxChallengeMode
 {

@@ -12,8 +12,8 @@ import net.runelite.api.ChatMessageType;
 import org.junit.Test;
 
 /**
- * Challenge Mode read from the game's message at the raid's start (the varbit read 0 in the 14 Challenge Mode raids
- * measured, 2026-10-14 to 2026-10-16), and what it changes on the Deathly ranger in a raid of 23: the Twisted bow first
+ * Challenge Mode read from the game's message at the raid's start (the varbit can read 0
+ * there), and what it changes on the Deathly ranger in a raid of 23: the Twisted bow first
  * in Challenge Mode, Tumeken's shadow first in a normal raid.
  */
 public class CoxChallengeModeTest
@@ -21,7 +21,7 @@ public class CoxChallengeModeTest
 	@Test
 	public void theGamesMessagesTellTheMode()
 	{
-		// as the client's log has them (2026-10-16 12:56:10), on the tick the raid begins
+		// the game's messages on the tick the raid begins
 		assertEquals(Boolean.FALSE, CoxChallengeMode.read(ChatMessageType.FRIENDSCHATNOTIFICATION,
 			"<col=ef20ff>The raid has begun!</col>"));
 		assertEquals(Boolean.TRUE, CoxChallengeMode.read(ChatMessageType.FRIENDSCHATNOTIFICATION,
@@ -40,8 +40,7 @@ public class CoxChallengeModeTest
 	 * with Seeking dragon arrows, Masori (f), Dizana's max cape, Necklace of rupture, Zaryte vambraces, Avernic treads
 	 * (max) and Lightbearer, Rigour and +13 Ranged, against Tumeken's shadow with Ancestral, the Imbued Zamorak max
 	 * cape, Occult necklace, Confliction gauntlets, the same treads and ring, Augury and +13 Magic. Challenge Mode:
-	 * Twisted bow 12.14 per second, Shadow 10.09. Normal: Twisted bow 10.26, Shadow 10.49. The plugin's "Shadow +1.3%"
-	 * in a Challenge Mode raid was the normal raid's figure.
+	 * Twisted bow 12.14 per second, Shadow 10.09. Normal: Twisted bow 10.26, Shadow 10.49.
 	 */
 	@Test
 	public void deathlyRangerInARaidOf23() throws java.io.IOException

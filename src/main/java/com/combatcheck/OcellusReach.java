@@ -13,12 +13,8 @@ import java.util.Map;
  * magic as usual (OSRS Wiki, The Fractured Archive/Strategies: "Protect from Melee while he moves to the corner").
  *
  * <p>Only what is seen on the screen, the tile he stands on changing: on the tick he moves and the next ({@link
- * #AFTER_WALK}, for the tick he sometimes stands still in the middle of a walk, 24 times in 3,720 steps). Measured in
- * recorded fights of 2026-10-20 to 29 (a melee attack's animation on a tick and its hitsplat the tick after): 43 of 44
- * melee hits were 0 there, elsewhere about a third, the misses of a fight. The game keeps him out of reach 3 ticks more
- * after he stops, and from the 3rd to the 18th tick after "Death... awaits..." in the middle (62 of 62 zeros), but that is
- * a time no one sees: the plugin does not tell when a boss's mechanic starts or ends (Jagex's third-party client guidelines). The jump into
- * the middle (six tiles in one tick) is no walk: he is hit as usual right after it.
+ * #AFTER_WALK}, for the tick he sometimes stands still in the middle of a walk). The jump into the middle (six tiles
+ * in one tick) is no walk: he is hit as usual right after it.
  */
 final class OcellusReach
 {

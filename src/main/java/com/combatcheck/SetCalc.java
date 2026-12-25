@@ -120,6 +120,8 @@ final class SetCalc
 		boolean twoHanded;
 		/** The Blood moon set with the Dual macuahuitl: its attacks come sooner, which this class does not count. */
 		boolean bloodMoonSet;
+		/** A whole set is worn that adds damage this class does not count ({@link #counted}). */
+		boolean uncountedSet;
 		/**
 		 * The stab, slash, crush and ranged defence bonuses of everything worn, added up: Dinh's bulwark's strength
 		 * ({@link #bulwarkStrength}).
@@ -516,6 +518,12 @@ final class SetCalc
 		return x + x * demonbane(t, percent) / 100;
 	}
 
+	/** Whether this is one of the revenants, which the Amulet of avarice works on. */
+	static boolean revenant(String monsterName)
+	{
+		return monsterName != null && monsterName.startsWith("Revenant");
+	}
+
 	/**
 	 * What the Slayer helmet, the Salve amulet or the Amulet of avarice does for a combat class, as numerator, denominator and
 	 * the percentage the amulet adds to magic (the helmet multiplies magic; the amulets add to it). The OSRS Wiki
@@ -527,7 +535,7 @@ final class SetCalc
 	{
 		boolean melee = StyleCalc.MELEE.equals(combatClass);
 		boolean magic = StyleCalc.MAGIC.equals(combatClass);
-		if (l.avarice && t.name != null && t.name.startsWith("Revenant"))
+		if (l.avarice && revenant(t.name))
 		{
 			return magic ? new int[]{1, 1, 20} : new int[]{6, 5, 0};
 		}
@@ -561,10 +569,11 @@ final class SetCalc
 	}
 
 	/**
-	 * Weapons with a rule of their own that is not modelled here: no figure is shown for them. Among them the rat bone
-	 * weapons, which attack nothing but rats (OSRS Wiki, Bone mace: "cannot be used against any other type of
-	 * monster"; the table does not say which monsters are rats); the Dark bow (bh), which attacks only in Bounty
-	 * Hunter's areas and a few minigames (OSRS Wiki, Dark bow (bh)); and the Drygore blowpipe of the leagues, with two
+	 * Weapons never compared with another: most have a rule of their own that is not modelled here. The rat bone weapons
+	 * and the Dawnbringer have a figure, for the pieces worn with them, and are not compared all the same: the first attack
+	 * nothing but rats (OSRS Wiki, Bone mace: "cannot be used against any other type of monster"; the table does not say
+	 * which monsters are rats) and the second is the staff of Verzik's first phase. The Dark bow (bh) attacks only in Bounty
+	 * Hunter's areas and a few minigames (OSRS Wiki, Dark bow (bh)), and the Drygore blowpipe of the leagues has two
 	 * accuracy rolls the calculator does not have (OSRS Wiki, Drygore blowpipe).
 	 */
 	private static final String[] NOT_PLAIN = {
@@ -739,6 +748,18 @@ final class SetCalc
 			return staffBase(n, 99) > 0 || spellBase(l.spell, 99) > 0;
 		}
 		return !(StyleCalc.RANGED.equals(cls) && l.boltEffect);
+	}
+
+	/**
+	 * Whether the figures count all that what is worn does, so that they can say what a piece or a prayer adds to it: not with
+	 * the two ranged weapons that hit by the Strength level nor with the Holy water, which have formulas of their own (OSRS
+	 * Wiki, a page each), not with a blowpipe whose darts are not known, and not with a whole set on whose effect is left out.
+	 */
+	static boolean counted(Loadout l)
+	{
+		String n = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
+		return !Weapons.hitsByStrength(l.weaponName) && !n.startsWith("holy water") && (!n.contains("blowpipe") || l.dartKnown)
+			&& !l.uncountedSet;
 	}
 
 	/**
@@ -1186,8 +1207,8 @@ final class SetCalc
 
 	/**
 	 * The limit of each hit for the class, 0 for none (the calculator's linearMinTransformer): on Verzik's first phase 10
-	 * for melee and 3 otherwise (the Dawnbringer, which has no figure here, is not limited); on the Hueycoatl's tail 4,
-	 * or 9 for crush while crush is the highest attack bonus worn, or for an earth spell.
+	 * for melee and 3 otherwise (the Dawnbringer is not limited: {@link #magic}); on the Hueycoatl's tail 4, or 9 for crush
+	 * while crush is the highest attack bonus worn, or for an earth spell.
 	 */
 	static int hitLimit(Target t, String cls, boolean crushRule, boolean earthSpell)
 	{
@@ -1347,14 +1368,14 @@ final class SetCalc
 
 	/**
 	 * How much more the gear worn deals to the target with the best attack prayer the player has for the weapon's
-	 * class than with the prayers on now, in percent; NaN when there is no figure. Against a target whose defence is
-	 * low for the class the accuracy is near the top already and the prayer adds little (Augury's +25% accuracy and
-	 * +4% damage can come to a couple of percent); against a high one it adds much more.
+	 * class than with the prayers on now, in percent; NaN when there is no figure ({@link #counted}). Against a target
+	 * whose defence is low for the class the accuracy is near the top already and the prayer adds little (Augury's +25%
+	 * accuracy and +4% damage can come to a couple of percent); against a high one it adds much more.
 	 */
 	static double prayerGain(Loadout l, Player p, Target t)
 	{
 		String cls = combatClass(l);
-		if (cls == null)
+		if (cls == null || !counted(l))
 		{
 			return Double.NaN;
 		}
@@ -1481,6 +1502,10 @@ final class SetCalc
 		else if (n.contains("colossal blade"))
 		{
 			in.maxAdd = Math.min(10, 2 * t.size);
+		}
+		else if (Weapons.isRatBone(n))
+		{
+			in.maxAdd = Weapons.RAT_BONE;
 		}
 		else if ((n.contains("viggora") || n.contains("ursine")) && t.inWilderness && !Weapons.uncharged(l.weaponName))
 		{
@@ -1835,6 +1860,10 @@ final class SetCalc
 				// the calculator's: the boosted level and 10, no prayer, no stance, no helmet, the ammunition's strength alone
 				max = (((long) p.ranged + 10) * (l.ammoRangedStrength + 64) + 320) / 640;
 			}
+			if (Weapons.isRatBone(n))
+			{
+				max += Weapons.RAT_BONE;
+			}
 			int speed = accurate == 1 ? l.speed : Math.max(1, l.speed - 1); // Rapid attacks one tick sooner
 			if (t.oneHit)
 			{
@@ -1997,6 +2026,13 @@ final class SetCalc
 		{
 			max = max * 7 / 5;
 		}
+		// the Dawnbringer: the Trident of the swamp's max hit halved and rounded down, never under 2 (OSRS Wiki, Dawnbringer,
+		// "Maximum hit")
+		boolean dawnbringer = Weapons.isDawnbringer(n);
+		if (dawnbringer)
+		{
+			max = Math.max(2, max / 2);
+		}
 		if (element != null && "water".equals(element) && element.equals(l.tome))
 		{
 			roll = roll * 6 / 5;
@@ -2027,7 +2063,9 @@ final class SetCalc
 		noArmour.cap = t.cap;
 		noArmour.damageCap = t.damageCap;
 		noArmour.flatArmour = t.magicResistance;
-		int limit = hitLimit(t, StyleCalc.MAGIC, false, "earth".equals(element));
+		// Verzik's first phase limits every weapon but the Dawnbringer, which never misses there (OSRS Wiki, Theatre of
+		// Blood/Strategies: "the lone exception, which also ignores accuracy rolls")
+		int limit = dawnbringer ? 0 : hitLimit(t, StyleCalc.MAGIC, false, "earth".equals(element));
 		// Ahrim's set with the Amulet of the damned: a quarter of the spells deal 30% more, rounded down, before a hit of 0
 		// becomes 1 (the calculator's)
 		boolean ahrims = l.ahrimsSet && n.startsWith("ahrim's staff");
@@ -2088,7 +2126,8 @@ final class SetCalc
 			}
 			average = high < low ? 0 : sum / (high - low + 1);
 		}
-		double chance = t.wardenP2 || t.everyAttackLands ? 1 : withDefenceless(t, magicChance(l, roll, defenceRoll));
+		double chance = t.wardenP2 || t.everyAttackLands || dawnbringer && t.verzikP1 ? 1
+			: withDefenceless(t, magicChance(l, roll, defenceRoll));
 		if (t.freezeThreshold > 0 && (iceSpell(l.spell) || t.waterFreezes && "water".equals(element)))
 		{
 			chance = freezeChance(roll, p.magicUnboosted > 0 ? p.magicUnboosted : p.magic, t.freezeThreshold);
@@ -2429,6 +2468,16 @@ final class SetCalc
 		if (lowerName.contains("warped sceptre"))
 		{
 			return Math.max(1, (8L * magicLevel + 96) / 37);
+		}
+		if (Weapons.isDawnbringer(lowerName))
+		{
+			// the Trident of the swamp's, halved once the magic damage is counted ({@link #magic})
+			return Math.max(1, magicLevel / 3 - 2);
+		}
+		if (lowerName.startsWith("bone staff"))
+		{
+			// a third of the Magic level and 5 (OSRS Wiki, Bone staff, "Maximum hit"), the 10 of the rat bone weapons in it
+			return Math.max(1, magicLevel / 3 - 5) + Weapons.RAT_BONE;
 		}
 		if (lowerName.startsWith("crystal staff (") || lowerName.startsWith("corrupted staff ("))
 		{

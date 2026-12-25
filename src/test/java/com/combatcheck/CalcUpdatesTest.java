@@ -179,8 +179,7 @@ public class CalcUpdatesTest
 	{
 		StyleData data = new StyleData();
 		SetCalc.Target t = data.monster(16640).target();
-		BorkArmour.apply(t, 8, 0, true);
-		BorkStun.stun(t);
+		BorkStun.apply(t, 8, 0, 0);
 		SetCalc.Loadout mace = new SetCalc.Loadout();
 		mace.weaponName = "Inquisitor's mace";
 		mace.category = "Spiked";

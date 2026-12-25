@@ -267,6 +267,39 @@ final class Weapons
 	}
 
 	/**
+	 * The Eclipse atlatl and the Hunter's spear, ranged weapons whose max hit comes from the Strength level and the melee
+	 * strength bonus (OSRS Wiki, a page each): that bonus is what a piece offers them.
+	 */
+	static boolean hitsByStrength(String weaponName)
+	{
+		String n = weaponName == null ? "" : weaponName.toLowerCase(Locale.ROOT);
+		return n.startsWith("eclipse atlatl") || n.startsWith("hunter's spear");
+	}
+
+	/** The rod and the flails made to kill vampyres: staves by their type, but held for their melee styles. */
+	static boolean meleeStaff(String weaponName)
+	{
+		String n = weaponName == null ? "" : weaponName.toLowerCase(Locale.ROOT);
+		return n.startsWith("rod of ivandis") || n.startsWith("ivandis flail") || n.startsWith("blisterwood flail");
+	}
+
+	/** What a rat bone weapon adds to its max hit (OSRS Wiki, Bone mace: "effective against all types of rats"; it attacks no other). */
+	static final int RAT_BONE = 10;
+
+	/** The rat bone weapons: the Bone mace, the Bone shortbow and the Bone staff. */
+	static boolean isRatBone(String weaponName)
+	{
+		String n = weaponName == null ? "" : weaponName.toLowerCase(Locale.ROOT);
+		return n.startsWith("bone mace") || n.startsWith("bone shortbow") || n.startsWith("bone staff");
+	}
+
+	/** The staff of the Theatre of Blood that Verzik's first phase is fought with. */
+	static boolean isDawnbringer(String weaponName)
+	{
+		return weaponName != null && weaponName.toLowerCase(Locale.ROOT).startsWith("dawnbringer");
+	}
+
+	/**
 	 * A weapon that cannot attack without its charges (OSRS Wiki): the powered staves Tumeken's shadow, the Sanguinesti
 	 * staff, the Eye of Ayak and the Warped sceptre when "(uncharged)", and Craw's bow and the Webweaver bow without
 	 * revenant ether, "(u)", and the Bow of Faerdhinen and the Crystal bow "(inactive)", their charges of crystal used up

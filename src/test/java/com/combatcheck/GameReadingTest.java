@@ -29,7 +29,7 @@ public class GameReadingTest
 	private static final Set<String> KNOWN = set("hellhound", "abyssal demon", "revenant", "bosse", "spider", "bear");
 
 	/**
-	 * CC-12: an alt or a friend following the player, or traded with, is no fight with a player: the game's "interacting"
+	 * An alt or a friend following the player, or traded with, is no fight with a player: the game's "interacting"
 	 * is also following and trading (RuneLite API, Actor.getInteracting). Only where players can attack each other (the
 	 * Wilderness, a PvP area) does a player targeting the player, or targeted, silence the plugin.
 	 */
@@ -51,7 +51,7 @@ public class GameReadingTest
 	}
 
 	/**
-	 * CC-37: a boss task is of the boss the game names (SLAYER_TARGET 98 and the boss read from its table of boss tasks,
+	 * A boss task is of the boss the game names (SLAYER_TARGET 98 and the boss read from its table of boss tasks,
 	 * as RuneLite's Slayer plugin reads it), no longer "not known": the Slayer helmet counts on Cerberus, not on the
 	 * Abyssal Sire. The names are those of RuneLite's Slayer plugin (Task.java).
 	 */
@@ -92,7 +92,7 @@ public class GameReadingTest
 		assertEquals(Boolean.FALSE, CombatCheckPlugin.onTask(0, true, 5, false, "Cerberus", "Cerberus", set("bosse"), false, KNOWN));
 	}
 
-	/** CC-37: with the boss of the task known, SetEffects counts the Slayer helmet on it and keeps it on. */
+	/** With the boss of the task known, SetEffects counts the Slayer helmet on it and keeps it on. */
 	@Test
 	public void theHelmetCountsOnTheBossOfTheTask()
 	{
@@ -109,7 +109,7 @@ public class GameReadingTest
 	}
 
 	/**
-	 * CC-38: a task of Krystilia's (SLAYER_MASTER 7) counts only inside the Wilderness (OSRS Wiki, Slayer helmet): the
+	 * A task of Krystilia's (SLAYER_MASTER 7) counts only inside the Wilderness (OSRS Wiki, Slayer helmet): the
 	 * revenants of her task outside it are not on task. Another master's task counts anywhere. Konar's location is not
 	 * read (nothing tells where its area is): her task counts by its category, as before.
 	 */
@@ -130,7 +130,7 @@ public class GameReadingTest
 	}
 
 	/**
-	 * CC-39: Rigour and Augury need Defence 70 besides their scroll, which is read with no requirement (OSRS Wiki): below
+	 * Rigour and Augury need Defence 70 besides their scroll, which is read with no requirement (OSRS Wiki): below
 	 * it the ranged class is named and counted with Deadeye, the magic one with Mystic vigour.
 	 */
 	@Test
@@ -163,7 +163,7 @@ public class GameReadingTest
 	}
 
 	/**
-	 * CC-41: the ammunition kept in Dizana's quiver is shot only with the quiver worn (as RuneLite's Ammo plugin reads
+	 * The ammunition kept in Dizana's quiver is shot only with the quiver worn (as RuneLite's Ammo plugin reads
 	 * it): a Twisted bow with no arrows on and the quiver in the bank shoots nothing, and the dragon arrows of the quiver
 	 * are no longer counted for it. With the quiver worn (or put on by the switch) they are.
 	 */

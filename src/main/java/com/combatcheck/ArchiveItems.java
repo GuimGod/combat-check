@@ -57,9 +57,7 @@ final class ArchiveItems
 
 	/**
 	 * How many monsters besides the one fought the Obligator's Thrust reaches: "up to two additional targets on or behind
-	 * the main target, giving it an effective reach of 3 tiles" (OSRS Wiki, Obligator, read 2026-10-28). Measured in the
-	 * Fractured Archive (recorded fights of 2026-10-27 and 28, 721 Thrusts): five Jellies on one tile, three of them
-	 * hit by each Thrust.
+	 * the main target, giving it an effective reach of 3 tiles" (OSRS Wiki, Obligator, read 2026-10-28).
 	 */
 	static final int OBLIGATOR_EXTRA_TARGETS = 2;
 
@@ -146,13 +144,9 @@ final class ArchiveItems
 	 * The other monsters the Obligator's Thrust hits along with the one fought, as indices into {@code others} (each
 	 * {x, y, size} of its south-west tile), nearest first, {@link #OBLIGATOR_EXTRA_TARGETS} at most: those standing on the
 	 * tile of the monster fought nearest the player or on the two tiles behind it, in the line from the player to that
-	 * tile. Each is hit with its own rolls and size. Measured in recorded fights (2026-10-27 and 28, the Fractured
-	 * Archive): a Thrust on a Corpse with Xarth on the tile behind it hit Xarth too 5 times of 5 (the sixth, Xarth was
-	 * dead), with his own 40% more (up to 43; fought, he took up to 53 in that kill, 38 without the 40%); on Xarth from the tile next to him, a
-	 * Corpse on the tile behind him (the fourth from the player) was never hit (7 of 7), and a Corpse beside him not on the
-	 * line never (167); the Jellies on the tile fought, two besides it. The posts of 2026-06-16 and 2026-07-30 said a large
-	 * monster around takes the Thrust's targets away; the wiki and the post "Out Today" (2026-10-20) do not, and the game
-	 * does not. Empty when the player stands on the monster's tiles.
+	 * tile. Each is hit with its own rolls and size. The posts of 2026-06-16 and 2026-07-30 said a large
+	 * monster around takes the Thrust's targets away; the wiki and the post "Out Today" (2026-10-20) do not. Empty when the
+	 * player stands on the monster's tiles.
 	 */
 	static List<Integer> obligatorReach(int playerX, int playerY, int x, int y, int size, List<int[]> others)
 	{

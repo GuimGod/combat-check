@@ -1,10 +1,10 @@
-# The Theatre of Blood of 2026-10-17 (normal mode, 3 players, one with an Elder maul), as a "SPEC diagnostic" log
-# wrote it: tick, then the line; only the ticks from 3 before to 5 after each Elder maul, Dragon warhammer or Bandos
+# The Theatre of Blood (normal mode, 3 players, one with an Elder maul), as the client
+# shows it: tick, then the line; only the ticks from 3 before to 5 after each Elder maul, Dragon warhammer or Bandos
 # godsword animation and each party message, with the target line before each stretch. Projectile lines left out.
 # Players are numbers in the fight, never names; "(me)" is the player of the client. First raid (ticks 2175-3771): no
 # RuneLite party yet, so no party message. Second (6464-7955): a party of the three, every spec's message. Third
-# (10023-10042): a new team, one player's maul without a message. "world hop" marks a hop between raids (10:19 and 10:57
-# in the client's log): the plugin forgets the players and the numbers start again.
+# (10023-10042): a new team, one player's maul without a message. "world hop" marks a hop between raids:
+# the plugin forgets the players and the numbers start again.
 2175	target npc 52082 id 8360 at 10314,4316,0 size 6 | tint disabled 0
 2175	player 2 anim -1 frame -1 weapon 21003 at 10318,4322,0
 2175	player 1 (me) anim 7516 frame 0 weapon 21003 at 10320,4319,0

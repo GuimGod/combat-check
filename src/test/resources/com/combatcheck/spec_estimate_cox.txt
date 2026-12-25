@@ -1,8 +1,7 @@
-# Two stretches of a Chambers of Xeric raid (Challenge Mode, a mass of 20+ players, 2026-10-15), as a
-# "SPEC diagnostic" log wrote them: tick, then the line. Players are numbers in the fight, never names; "(me)" is the
+# Two stretches of a Chambers of Xeric raid (Challenge Mode, a mass of 20+ players), as the
+# client shows them: tick, then the line. Players are numbers in the fight, never names; "(me)" is the
 # player of the client. Tekton (NPC 7542) from tick 650 to 658 and Vasa Nistirio (7566) from 2915 to 2928. Projectile
-# lines are left out. The hitsplats were checked against the Combat Logger's file of the same raid: the same values on
-# every tick (1524 of 1524 ticks). The "party spec" lines are the answer key: the Special Attack Counter's message of each
+# lines are left out. The "party spec" lines are the answer key: the Special Attack Counter's message of each
 # party member who has it, a tick after the hit (Elder maul: hit 1 or 0; Dragon warhammer: the damage).
 650	target npc 63645 id 7542 at 13810,11023,3 size 4 | tint disabled 0
 650	player 1 anim 11124 frame 6 weapon 27100 at 13814,11026,3

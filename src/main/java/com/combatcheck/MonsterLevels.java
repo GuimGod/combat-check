@@ -29,8 +29,8 @@ final class MonsterLevels
 
 	/**
 	 * A boss of the Fractured Archive with the most hitpoints the game's boss health bar shows for it ({@code barMax}, 0
-	 * when the bar shows none): the raid gives its bosses more hitpoints with a bigger party (measured, about 43% of the
-	 * OSRS Wiki's for each player above two, a fit of ours and not a published formula), and the bar has them already
+	 * when the bar shows none): the raid gives its bosses more hitpoints with a bigger party (the formula is not
+	 * published), and the bar has them already
 	 * scaled, so they are taken from it as they are; without the bar the plugin passes the OSRS Wiki's table for the team
 	 * ({@link ArchiveScaling}). With neither (0), and for any other monster, it is left as it is.
 	 */

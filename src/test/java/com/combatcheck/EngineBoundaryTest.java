@@ -16,12 +16,12 @@ import org.junit.Test;
 
 /**
  * The damage engine stands on its own: none of its classes imports or calls the plugin, so that it can be copied
- * as it is into another plugin (the CA Planner). Read from the source files.
+ * as it is into another plugin. Read from the source files.
  */
 public class EngineBoundaryTest
 {
 	private static final String[] ENGINE = {"SetCalc", "SetEffects", "StyleCalc", "StyleData", "SwitchSet", "CoxScaling",
-		"DefenceDrains", "TobScaling", "ToaScaling", "MonsterLevels", "Weapons", "RemoteData"};
+		"DefenceDrains", "TobScaling", "ToaScaling", "MonsterLevels", "Weapons", "RemoteData", "MissingPieces"};
 
 	@Test
 	public void noEngineClassNamesThePlugin() throws IOException

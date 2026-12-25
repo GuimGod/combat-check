@@ -93,34 +93,33 @@ public class ToaScalingTest
 	}
 
 	/**
-	 * The release's review (2026-10-15) with the plugin's own code: Ba-Ba at raid level 300 took the Scythe over the Fang
-	 * (+19.7%) and the Scythe over the Shadow; the Obelisk and Akkha's Shadow took the Scythe over Tumeken's shadow. With
-	 * the raid's rules the calculator's order comes back: Fang 8.86 over Scythe 7.59 on Ba-Ba, the Shadow first on the
-	 * Obelisk at every raid level and on Akkha's Shadow from 150 (smelling salts, the review's gear).
+	 * Without the raid's rules the Scythe comes before the Fang (+19.7%) and the Shadow on Ba-Ba at raid level 300, and before
+	 * Tumeken's shadow on the Obelisk and on Akkha's Shadow. With them the order is the calculator's: Fang 8.86 over Scythe
+	 * 7.59 on Ba-Ba, the Shadow first on the Obelisk at every raid level and on Akkha's Shadow from 150 (smelling salts).
 	 */
 	@Test
-	public void theReviewCasesComeOutAsTheCalculator() throws IOException
+	public void theWeaponsComeInTheCalculatorsOrder() throws IOException
 	{
 		Map<String, SetCalcTest.Case> baba = at(11778, 300);
-		first(baba, "rev-fang", "rev-scythe");
-		assertEquals(8.861, baba.get("rev-fang").got / 0.6, 0.001);
-		assertEquals(7.588, baba.get("rev-scythe").got / 0.6, 0.001);
+		first(baba, "salts-fang", "salts-scythe");
+		assertEquals(8.861, baba.get("salts-fang").got / 0.6, 0.001);
+		assertEquals(7.588, baba.get("salts-scythe").got / 0.6, 0.001);
 		for (int level : new int[]{0, 150, 300, 400, 500})
 		{
 			Map<String, SetCalcTest.Case> obelisk = at(11751, level);
-			first(obelisk, "rev-shadow", "rev-scythe");
-			first(obelisk, "rev-shadow", "rev-fang");
+			first(obelisk, "salts-shadow", "salts-scythe");
+			first(obelisk, "salts-shadow", "salts-fang");
 		}
 		for (int level : new int[]{150, 300, 400, 500})
 		{
 			Map<String, SetCalcTest.Case> shadow = at(11797, level);
-			first(shadow, "rev-shadow", "rev-scythe");
-			first(shadow, "rev-shadow", "rev-fang");
+			first(shadow, "salts-shadow", "salts-scythe");
+			first(shadow, "salts-shadow", "salts-fang");
 		}
-		// Akkha at 300: Shadow 13.20 over Fang 9.20 over Scythe 8.95 (the plugin took the Scythe and asked Fang to Scythe)
+		// Akkha at 300: Shadow 13.20 over Fang 9.20 over Scythe 8.95
 		Map<String, SetCalcTest.Case> akkha = at(11789, 300);
-		first(akkha, "rev-shadow", "rev-fang");
-		first(akkha, "rev-fang", "rev-scythe");
+		first(akkha, "salts-shadow", "salts-fang");
+		first(akkha, "salts-fang", "salts-scythe");
 	}
 
 	/** Tumeken's shadow multiplies its bonuses by four in the raid: on Zebak at 400 it deals about a quarter more than with three. */

@@ -1,0 +1,553 @@
+/*
+ * Copyright (c) 2026, GuimGod
+ * All rights reserved. Licensed under the BSD 2-Clause License (see LICENSE).
+ */
+package com.combatcheck;
+
+import static com.combatcheck.PiecesTest.GRAARDOR;
+import static com.combatcheck.PiecesTest.MELEE;
+import static com.combatcheck.PiecesTest.NOTHING;
+import static com.combatcheck.PiecesTest.RANGED;
+import static com.combatcheck.PiecesTest.RANGED_VOID;
+import static com.combatcheck.PiecesTest.TORVA;
+import static com.combatcheck.PiecesTest.VORKATH;
+import static com.combatcheck.PiecesTest.abyssalDemon;
+import static com.combatcheck.PiecesTest.graardor;
+import static com.combatcheck.PiecesTest.list;
+import static com.combatcheck.PiecesTest.vorkath;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Arrays;
+import net.runelite.api.Prayer;
+import net.runelite.api.Skill;
+import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.game.ItemEquipmentStats;
+import org.junit.Test;
+
+/**
+ * Which of the pieces carried are worth putting on, and which of the worn ones taking off, where their bonuses alone say
+ * otherwise. The figures were worked by hand with the formulas of the OSRS Wiki's Damage per second pages, a landed 0 being
+ * a 1.
+ */
+public class PieceChoiceTest
+{
+	private static final int RING = 12;
+
+	/** The whip with all the melee gear on, and Piety. */
+	private static PiecesTest.Game whip(int id, String monster)
+	{
+		PiecesTest.Game g = new PiecesTest.Game().style(1).attack(id, monster).wear("Abyssal whip").wear(MELEE);
+		g.prayers.add(Prayer.PIETY);
+		return g;
+	}
+
+	/**
+	 * With no potion on it is the damage of now that counts, and with one that of all the levels it goes through. The whip on
+	 * a Blue dragon (Defence 104 x 134 = 13,936) with Piety, the Ultor ring (12 of strength) against the Bellator ring (20 of
+	 * slash and 6 of strength), which has the higher bonuses:
+	 * <ul>
+	 * <li>at 99, 129 x 193 = 24,897 and hits up to 43 for the Ultor ring, or 127 x 193 = 24,511 and 44 in the controlled
+	 * style, its best; 129 x 213 = 27,477 and 42 for the other: 0.4% less;
+	 * <li>at 98, 128 x 193 = 24,704 and 43, against 128 x 213 = 27,264 and 42: 1.3% more;
+	 * <li>at 96, 124 x 193 = 23,932 and 43 in the controlled style, against 126 x 213 = 26,838 and 41: 0.4% less;
+	 * <li>over 99 to 118, 0.4% more.
+	 * </ul>
+	 */
+	@Test
+	public void theDamageOfNowOrOverThePotion()
+	{
+		PiecesTest.Game g = whip(265, "Blue dragon").carry("Bellator ring");
+		assertEquals(NOTHING, g.left());
+		onlyWith(g, "Bellator ring", Skill.ATTACK, Skill.STRENGTH);
+		for (g.boost = 1; g.boost < 20; g.boost++)
+		{
+			assertEquals("+" + g.boost, list("Bellator ring"), g.left());
+		}
+		g.boost = -1;
+		assertEquals(list("Bellator ring"), g.left());
+		double ultor = (1 - 13938 / (2 * 24705.0)) * mean(43);
+		double bellator = (1 - 13938 / (2 * 27265.0)) * mean(42);
+		assertEquals(100 * (bellator / ultor - 1), g.gain(), 1e-9);
+		g.boost = -3;
+		assertEquals("a level drained is not a potion", NOTHING, g.left());
+	}
+
+	/**
+	 * General Graardor, 259 x 154 = 39,886 of ranged defence, and the Bow of Faerdhinen: 107 x 337 = 36,059 and hits up to 32
+	 * with the Venator ring, 107 x 343 = 36,701 and 31 with a ring of 16 of accuracy: 1.4% less now, 0.6% more over 99 to 118.
+	 */
+	@Test
+	public void theDamageOfNowOrOverARangingPotion()
+	{
+		PiecesTest.Game g = graardor().wear("Bow of Faerdhinen", "Venator ring").wear(RANGED);
+		g.add(1, "A ring", ItemEquipmentStats.builder().slot(RING).arange(16).build(), false);
+		assertEquals(NOTHING, g.left());
+		onlyWith(g, "A ring", Skill.RANGED);
+	}
+
+	/**
+	 * A Dark beast, 169 x 154 = 26,026 of magic defence, and Fire Surge with Augury: 132 x 203 = 26,796 and hits up to 32 with a
+	 * ring of 7 of accuracy, 132 x 196 = 25,872 and 33 with one of 2% of damage: 0.4% less now, 0.2% more over 99 to 118.
+	 */
+	@Test
+	public void theDamageOfNowOrOverAnImbuedHeart()
+	{
+		PiecesTest.Game g = new PiecesTest.Game().attack(4005, "Dark beast").wear("Kodai wand", "Ancestral hat", "Ancestral robe top",
+			"Ancestral robe bottom", "Occult necklace", "Eternal boots", "Imbued Zamorak cape");
+		g.add(1, "A ring", ItemEquipmentStats.builder().slot(RING).amagic(7).build(), true);
+		g.add(2, "Another ring", ItemEquipmentStats.builder().slot(RING).mdmg(2).build(), false);
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, 51);
+		g.prayers.add(Prayer.AUGURY);
+		assertEquals(NOTHING, g.left());
+		onlyWith(g, "Another ring", Skill.MAGIC);
+	}
+
+	/** The piece is asked for with a potion of one of these skills on, and not with one of any other. */
+	private static void onlyWith(PiecesTest.Game g, String piece, Skill... skills)
+	{
+		for (Skill skill : new Skill[]{Skill.ATTACK, Skill.STRENGTH, Skill.RANGED, Skill.MAGIC, Skill.DEFENCE})
+		{
+			for (int boost = 1; boost < 4; boost++)
+			{
+				g.boosts.put(skill, boost);
+				assertEquals(skill + " +" + boost, Arrays.asList(skills).contains(skill) ? list(piece) : NOTHING, g.left());
+			}
+			g.boosts.clear();
+		}
+	}
+
+	/** A ring of 20 of slash and 5 of strength for the Ultor ring on a Demonic gorilla: 0.2% less over 99 to 118. */
+	@Test
+	public void aPieceThatLosesOverThePotion()
+	{
+		PiecesTest.Game g = whip(7144, "Demonic gorilla");
+		g.add(1, "A ring", ItemEquipmentStats.builder().slot(RING).aslash(20).str(5).build(), false);
+		for (g.boost = 0; g.boost < 20; g.boost++)
+		{
+			assertEquals("+" + g.boost, NOTHING, g.left());
+		}
+	}
+
+	/**
+	 * A piece is judged over all the levels a potion takes the player through: a point of Strength adds to the max hit at
+	 * one level and not at the next, and the piece must not come and go as the potion wears off.
+	 */
+	@Test
+	public void aPieceDoesNotComeAndGoAsAPotionWearsOff()
+	{
+		PiecesTest.Game g = graardor().wear("Scythe of Vitur").wear(MELEE).bare("Torva platebody", "Torva platelegs")
+			.carry("Bandos chestplate", "Bandos tassets");
+		g.prayers.add(Prayer.PIETY);
+		for (g.boost = 19; g.boost >= 0; g.boost--)
+		{
+			assertEquals("+" + g.boost, list("Bandos chestplate", "Bandos tassets"), g.left());
+			assertTrue("+" + g.boost + ": " + g.gain(), g.gain() >= 0);
+		}
+		// one of them alone is worth nothing at some of the levels, and is asked for all the same
+		g.equip("Bandos chestplate");
+		boolean nothingNow = false;
+		for (g.boost = 19; g.boost >= 0; g.boost--)
+		{
+			assertEquals("+" + g.boost, list("Bandos tassets"), g.left());
+			nothingNow |= g.gain() == 0;
+		}
+		assertTrue(nothingNow);
+	}
+
+	/** A monster of the table on which every attack lands. */
+	private static StyleData.Monster alwaysHit()
+	{
+		StyleData.Monster always = null;
+		for (StyleData.Monster m : PiecesTest.DATA.monsters())
+		{
+			if (m.everyAttackLands && m.immune.isEmpty() && !m.oneHit && m.hitpoints > 200)
+			{
+				always = m;
+			}
+		}
+		return always;
+	}
+
+	/** What only adds accuracy adds nothing where every attack lands. */
+	@Test
+	public void aPieceThatAddsNoDamageIsNotAskedFor()
+	{
+		StyleData.Monster always = alwaysHit();
+		// the Boots of Brimstone give a bow accuracy and no strength
+		PiecesTest.Game g = new PiecesTest.Game().style(1).attack(always.id, always.name).wear("Twisted bow", "Dragon arrow")
+			.wear(RANGED).bare("Pegasian boots").carry("Boots of Brimstone");
+		assertEquals(always.name, NOTHING, g.left());
+		assertEquals(list("Boots of Brimstone"), g.attack(GRAARDOR, "General Graardor").left());
+	}
+
+	/**
+	 * A worn piece that holds the weapon back is asked off where that adds damage. The Torva platebody (-18 of magic) with the
+	 * Kodai wand on General Graardor: 108 x 74 against 89 x 362 = 32,218, 82 with the Ancestral hat and 100 with the platebody
+	 * off too; hits up to 23 with the hat and without it. Where every attack lands neither adds a thing.
+	 */
+	@Test
+	public void aPieceThatHoldsTheWeaponBack()
+	{
+		PiecesTest.Game g = graardor().wear("Kodai wand", "Torva platebody").carry("Ancestral hat");
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, 16);
+		assertEquals(list("Ancestral hat"), g.left());
+		assertEquals(list("Torva platebody"), g.off());
+		assertEquals(100 * (100 / 74.0 - 1), g.gain(), 1e-9);
+		// with "Pieces to take off" off it stays on in the percentage too
+		g.takeOffPieces = false;
+		assertEquals(list("Ancestral hat"), g.left());
+		assertEquals(NOTHING, g.off());
+		assertEquals(100 * (82 / 74.0 - 1), g.gain(), 1e-9);
+
+		StyleData.Monster always = alwaysHit();
+		g = new PiecesTest.Game().attack(always.id, always.name).wear("Kodai wand", "Torva platebody");
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, 16);
+		assertEquals(NOTHING, g.left());
+		assertEquals(always.name, NOTHING, g.off());
+		// a carried piece that is not asked for, as it adds nothing there, does not have the worn one taken off for it
+		assertEquals(NOTHING, g.carry("Ancestral robe top").left());
+		assertEquals(always.name, NOTHING, g.off());
+	}
+
+	/** A set carried for another fight, that deals less than what is on, is not asked for; a forgotten piece still is. */
+	@Test
+	public void aSetThatDealsLessThanWhatIsOnIsNotAskedFor()
+	{
+		PiecesTest.Game g = graardor().wear("Twisted bow", "Dragon arrow").wear(RANGED).bare("Ava's assembler").carry(RANGED_VOID)
+			.carry("Ava's assembler");
+		g.prayers.add(Prayer.RIGOUR);
+		assertEquals(list("Ava's assembler"), g.left());
+		// of the melee set no piece alone is better left out, only the whole of it (the OSRS Wiki calculator: 3.17 a tick
+		// with Torva and Barrows gloves, 3.14 with the set)
+		assertEquals(NOTHING, graardor().wear("Scythe of Vitur").wear(MELEE).wear("Barrows gloves").carry("Void melee helm",
+			"Elite void top", "Elite void robe", "Void knight gloves").left());
+	}
+
+	/**
+	 * With the Salve amulet the ranged Void deals less on Vorkath than the Masori that is on (the OSRS Wiki calculator: 5.56 a
+	 * second against 6.42), and still more than what is on without the amulet (5.18): the amulet alone is asked for.
+	 */
+	@Test
+	public void aSetIsJudgedApartFromTheAmuletCarriedWithIt()
+	{
+		PiecesTest.Game g = vorkath().wear("Twisted bow", "Dragon arrow").wear(RANGED).carry(RANGED_VOID).carry("Salve amulet(ei)");
+		assertEquals(list("Salve amulet(ei)"), g.left());
+		assertTrue("" + g.gain(), g.gain() > 15);
+	}
+
+	/**
+	 * With no Defence to get through, Torva deals more than the three pieces, though each of them is worth more than Torva's
+	 * with the other two on (the OSRS Wiki calculator: 7.60 a second with Torva, 7.42 with the set, 7.41 without any one).
+	 */
+	@Test
+	public void inquisitorsSetWhereItDealsLess()
+	{
+		assertEquals(NOTHING, new PiecesTest.Game().style(1).attack(7799, "Ammonite Crab").wear("Dual macuahuitl").wear(MELEE)
+			.carry("Inquisitor's great helm", "Inquisitor's hauberk", "Inquisitor's plateskirt").left());
+	}
+
+	/**
+	 * The Inquisitor's three pieces add 2.5% to a crush weapon (OSRS Wiki, Inquisitor's armour): with the two others on, each
+	 * is worth it. On an Acidic Araxyte, which takes the max hit of every crush attack (OSRS Wiki, Acidic Araxyte), they only
+	 * make up for the strength of the Torva they would take off: (132 x 212 + 320) / 640 = 44, 45 with the 2.5%, against 45 for
+	 * 132 x 218. Only the ring is asked for, over the 42 of 132 x 206. On General Graardor their accuracy counts.
+	 */
+	@Test
+	public void piecesThatOnlyMakeUpForWhatTheyReplace()
+	{
+		PiecesTest.Game g = new PiecesTest.Game().style(1).attack(13675, "Acidic Araxyte").wear("Abyssal bludgeon").wear(MELEE)
+			.bare("Ultor ring").carry("Inquisitor's great helm", "Inquisitor's hauberk", "Inquisitor's plateskirt", "Ultor ring");
+		g.prayers.add(Prayer.PIETY);
+		assertEquals(list("Ultor ring"), g.left());
+		assertEquals(100 * (45 / 42.0 - 1), g.gain(), 1e-9);
+		assertEquals(4, g.attack(GRAARDOR, "General Graardor").left().size());
+	}
+
+	/**
+	 * A Void set not whole yet and a Slayer helmet on its task (OSRS Wiki, Void Knight equipment and Slayer helmet): a tenth
+	 * of accuracy and of strength, or a sixth of both. The whip alone on an Abyssal demon (Defence 144 x 84 = 12,096):
+	 * <ul>
+	 * <li>108 x 146 = 15,768 and hits up to 25 with neither, in the controlled style;
+	 * <li>121 x 146 = 17,666 and 27 with the Void melee helm, in the accurate one;
+	 * <li>18,396 and 29 with the Slayer helmet, in the controlled one: it is asked for, and no other piece.
+	 * </ul>
+	 */
+	@Test
+	public void theVoidSetOrTheSlayerHelmet()
+	{
+		String[] three = {"Elite void top", "Elite void robe", "Void knight gloves"};
+		double neither = (1 - 12098 / (2 * 15769.0)) * mean(25);
+		for (boolean worn : new boolean[]{true, false})
+		{
+			PiecesTest.Game g = abyssalDemon().wear("Abyssal whip").carry("Void melee helm", "Slayer helmet (i)");
+			g = worn ? g.wear(three) : g.carry(three);
+			assertEquals(worn ? 1 : 4, g.left().size());
+			assertTrue(g.left().contains("Void melee helm"));
+			assertEquals(100 * ((1 - 12098 / (2 * 17667.0)) * mean(27) / neither - 1), g.gain(), 1e-9);
+			g.task("Abyssal demons");
+			for (g.boost = 19; g.boost >= 0; g.boost--)
+			{
+				assertEquals("+" + g.boost, list("Slayer helmet (i)"), g.left());
+			}
+			g.boost = 0;
+			g.next();
+			assertEquals(100 * ((1 - 12098 / (2 * 18397.0)) * mean(29) / neither - 1), g.gain(), 1e-9);
+		}
+		// the helm of another style is no part of the set in use
+		assertEquals(list("Slayer helmet (i)"), abyssalDemon().task("Abyssal demons").wear("Abyssal whip", "Void ranger helm")
+			.wear(three).carry("Void melee helm", "Slayer helmet (i)").left());
+	}
+
+	/**
+	 * Whole and worn, a set stays on: neither the Slayer helmet, nor a robe and an amulet with more bonuses, are asked for over
+	 * it. Another set in the inventory, or a second piece of the same one, changes nothing.
+	 */
+	@Test
+	public void aWholeSetWornStaysOn()
+	{
+		PiecesTest.Game g = abyssalDemon().task("Abyssal demons").wear("Abyssal whip", "Void melee helm", "Elite void top",
+			"Elite void robe", "Void knight gloves").carry("Slayer helmet (i)");
+		assertEquals(NOTHING, g.left());
+		assertEquals(NOTHING, g.carry("Void knight top").left());
+
+		g = graardor().wear("Ahrim's staff", "Ahrim's hood", "Ahrim's robetop", "Ahrim's robeskirt", "Amulet of the Damned")
+			.carry("Ancestral robe top", "Occult necklace");
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, 51);
+		assertEquals(NOTHING, g.left());
+		assertEquals(NOTHING, g.carry("Void mage helm", "Elite void top", "Elite void robe", "Void knight gloves").left());
+	}
+
+	/**
+	 * A whole set carried may be worth less than what is on, and one of its pieces more. The Bow of Faerdhinen with the
+	 * Ferocious gloves (-16 of ranged) still on, on General Graardor (259 x 154 = 39,886): 107 x 303 = 32,421 and hits up to 31
+	 * in the Masori armour; 117 x 237 = 27,729 and 34 with the elite Void set, 6% less; 107 x 319 = 34,133 and 31 with its
+	 * gloves alone. Next to better gloves they are not asked for.
+	 */
+	@Test
+	public void onePieceOfASetByItself()
+	{
+		PiecesTest.Game g = graardor().wear("Bow of Faerdhinen", "Venator ring").wear(RANGED).wear("Ferocious gloves").carry(RANGED_VOID);
+		g.takeOffPieces = false;
+		assertEquals(list("Void knight gloves"), g.left());
+		assertEquals(100 * (319 / 303.0 - 1), g.gain(), 1e-9);
+		// with "Pieces to take off" on, bare hands do as well
+		g.takeOffPieces = true;
+		assertEquals(NOTHING, g.left());
+		assertEquals(list("Ferocious gloves"), g.off());
+		assertEquals(100 * (319 / 303.0 - 1), g.gain(), 1e-9);
+		assertEquals(list("Zaryte vambraces"), g.carry("Zaryte vambraces").left());
+		assertEquals(NOTHING, g.off());
+	}
+
+	/**
+	 * An enchanted Salve amulet adds 20%, one that is not 16.67% (OSRS Wiki, Salve amulet): of two that work with the weapon it
+	 * is the one asked for, carried after the other or with the other on. On an Ankou (Defence 109 x 64 = 6,976):
+	 * <ul>
+	 * <li>the whip, 108 x 146 = 15,768 and hits up to 25, or 18,921 and 30;
+	 * <li>the Bow of Faerdhinen, 107 x 192 = 20,544 and 28: 23,968 and 32 with the Salve amulet(i), 24,652 and 33 with the (ei).
+	 * </ul>
+	 */
+	@Test
+	public void theSalveAmuletThatAddsTheMost()
+	{
+		PiecesTest.Game g = ankou("Abyssal whip").carry("Salve amulet", "Salve amulet(ei)", "Salve amulet(i)");
+		assertEquals(list("Salve amulet(ei)"), g.left());
+		assertEquals(100 * ((1 - 6978 / (2 * 18922.0)) * mean(30) / ((1 - 6978 / (2 * 15769.0)) * mean(25)) - 1), g.gain(), 1e-9);
+		assertEquals(list("Salve amulet(e)"), ankou("Abyssal whip").wear("Salve amulet(i)").carry("Salve amulet(e)").left());
+
+		g = ankou("Bow of Faerdhinen").wear("Salve amulet(i)").carry("Salve amulet(e)");
+		assertEquals("that one is for melee", NOTHING, g.left());
+		assertEquals(list("Salve amulet(ei)"), g.carry("Salve amulet(ei)", "Necklace of anguish").left());
+		assertEquals(100 * ((1 - 6978 / (2 * 24653.0)) * mean(33) / ((1 - 6978 / (2 * 23969.0)) * mean(32)) - 1), g.gain(), 1e-9);
+
+		// by the melee bonus of the amulet, with no figure; the page of the other weapon does not say it of that one
+		assertEquals(list("Salve amulet(e)"), ankou("Eclipse atlatl").wear("Salve amulet").carry("Salve amulet(i)", "Salve amulet(e)")
+			.left());
+		assertEquals(NOTHING, ankou("Hunter's spear").wear("Salve amulet(i)").carry("Salve amulet(e)", "Amulet of torture").left());
+	}
+
+	private static PiecesTest.Game ankou(String weapon)
+	{
+		return new PiecesTest.Game().style(1).attack(7257, "Ankou").wear(weapon);
+	}
+
+	/**
+	 * Guthan's set is asked for with his warspear whatever it deals, for its healing. The other pieces are judged with it on:
+	 * the ring of 12 of strength is asked for too, though all of it deals less than the Torva that is on. On General Graardor
+	 * (259 x 154 = 39,886), at 108 x 139 = 15,012: hits up to 26 now, 23 with the set, 25 with both. So are Dharok's.
+	 */
+	@Test
+	public void aPieceNextToASetWornForMoreThanItsDamage()
+	{
+		for (String[] set : new String[][]{{"Guthan's warspear", "Guthan's helm", "Guthan's platebody", "Guthan's chainskirt"},
+			{"Dharok's greataxe", "Dharok's helm", "Dharok's platebody", "Dharok's platelegs"}})
+		{
+			PiecesTest.Game g = graardor().wear(set[0]).wear(TORVA).carry(set[1], set[2], set[3], "Ultor ring");
+			assertEquals(list(set[1], set[2], set[3], "Ultor ring"), g.left());
+			assertTrue("" + g.gain(), g.gain() < 0);
+			if (set[0].startsWith("Guthan's"))
+			{
+				assertEquals(100 * (mean(25) / mean(26) - 1), g.gain(), 1e-9);
+			}
+			// a ring that takes 1 or 2 off the max hit is not, where there is no Defence for its accuracy to get through
+			g = new PiecesTest.Game().style(1).attack(7799, "Ammonite Crab").wear(set[0]).wear(TORVA).carry(set[1], set[2], set[3]);
+			g.add(1, "A ring", ItemEquipmentStats.builder().slot(RING).aslash(17).str(-8).build(), false);
+			assertEquals(list(set[1], set[2], set[3]), g.left());
+		}
+	}
+
+	/**
+	 * The Amulet of the Damned is a part of Ahrim's set (OSRS Wiki, Amulet of the Damned): it is asked for with it, over an
+	 * amulet with more bonuses. A quarter of the spells deal 30% more. Fire Surge on an Ammonite Crab, 10 x 64 = 640 of
+	 * defence: 108 x 89 = 9,612 and hits up to 25 with a glory on, 108 x 147 = 15,876 and 25 with the set. With the Occult
+	 * necklace on they are up to 27: the robes go with it, and the amulet stays in the inventory.
+	 */
+	@Test
+	public void theAmuletOfTheDamnedWithItsSet()
+	{
+		String[] ahrim = {"Ahrim's hood", "Ahrim's robetop", "Ahrim's robeskirt", "Amulet of the Damned"};
+		PiecesTest.Game g = new PiecesTest.Game().attack(7799, "Ammonite Crab").wear("Ahrim's staff", "Amulet of glory").carry(ahrim);
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, 51);
+		assertEquals(list(ahrim), g.left());
+		int raised = 1;
+		for (int hit = 1; hit <= 25; hit++)
+		{
+			raised += hit * 13 / 10;
+		}
+		double set = (1 - 642 / (2 * 15877.0)) * (0.75 * mean(25) + 0.25 * raised / 26);
+		assertEquals(100 * (set / ((1 - 642 / (2 * 9613.0)) * mean(25)) - 1), g.gain(), 1e-9);
+
+		g = new PiecesTest.Game().attack(7799, "Ammonite Crab").wear("Ahrim's staff", "Occult necklace").carry(ahrim);
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, 51);
+		assertEquals(list(ahrim).subList(0, 3), g.left());
+
+		// with the brothers that need no amulet it adds no damage: it is an amulet like any other
+		g = new PiecesTest.Game().style(1).wear("Dharok's greataxe", "Dharok's helm", "Dharok's platebody", "Dharok's platelegs",
+			"Amulet of rancour").carry("Amulet of the Damned");
+		g.onlyInCombat = false;
+		assertEquals("with nothing to work the damage out for", NOTHING, g.left());
+		assertEquals(NOTHING, g.attack(7799, "Ammonite Crab").left());
+	}
+
+	/**
+	 * Which of the two depends on what takes the other slot. On Vorkath with the scythe, the helmet and the Amulet of rancour
+	 * have a roll of 110 x 236 x 7/6 = 30,286 and hits of 38, 19 and 9: more than the Salve amulet and the Torva helm, 107 x
+	 * 211 x 6/5 = 27,092 and 40, 20 and 10. Torva and rancour: 107 x 236 = 25,252 and 36, 18 and 9. All below his defence
+	 * roll of 38,356, so the chance goes as the roll does.
+	 */
+	@Test
+	public void theBetterOfTheSlayerHelmetAndTheSalveAmulet()
+	{
+		double none = 25252 * (mean(36) + mean(18) + mean(9));
+		double helmet = 30286 * (mean(38) + mean(19) + mean(9));
+		double amulet = 27092 * (mean(40) + mean(20) + mean(10));
+		String[] both = {"Slayer helmet (i)", "Salve amulet(ei)"};
+		for (int first = 0; first <= 1; first++)
+		{
+			PiecesTest.Game g = blueDragons("Scythe of Vitur").wear(MELEE).carry(both[first], both[1 - first]);
+			assertEquals(list("Slayer helmet (i)"), g.left());
+			assertEquals(100 * (helmet / none - 1), g.gain(), 1e-9);
+		}
+		assertEquals("the better on", NOTHING, blueDragons("Scythe of Vitur").wear(MELEE).wear("Slayer helmet (i)")
+			.carry("Torva full helm", "Salve amulet(ei)").left());
+		PiecesTest.Game g = blueDragons("Scythe of Vitur").wear(MELEE).wear("Salve amulet(ei)").carry("Slayer helmet (i)", "Amulet of rancour");
+		assertEquals("the other on", list("Slayer helmet (i)", "Amulet of rancour"), g.left());
+		assertEquals(100 * (helmet / amulet - 1), g.gain(), 1e-9);
+		// nothing better for the amulet's slot
+		assertEquals(list("Salve amulet(ei)"), blueDragons("Scythe of Vitur").wear(MELEE).bare("Amulet of rancour").carry(both).left());
+		// off the task there is only the amulet
+		assertEquals(list("Salve amulet(ei)"), vorkath().wear("Scythe of Vitur").wear(MELEE).carry(both).left());
+		// with no figure to tell by, the darts not being known, the amulet
+		g = blueDragons("Toxic blowpipe").wear(RANGED).carry(both);
+		assertEquals(list("Salve amulet(ei)"), g.left());
+		assertTrue("" + g.gain(), Double.isNaN(g.gain()));
+		assertEquals(list("Masori mask (f)"), blueDragons("Toxic blowpipe").wear(RANGED).wear(both)
+			.carry("Masori mask (f)", "Necklace of anguish").left());
+	}
+
+	/** Against Vorkath on a task of blue dragons. */
+	private static PiecesTest.Game blueDragons(String weapon)
+	{
+		return vorkath().task("Blue dragons").wear(weapon);
+	}
+
+	/**
+	 * Of the Elemental amulet and a Salve amulet, the one the finished switch deals more with: 2 more on the base hit of the
+	 * spell or 20% of accuracy and damage (OSRS Wiki, a page each). On Vorkath, with a Fire Strike: a roll of 39,177 and a
+	 * max hit of 18 with the first, 42,661 and 16 with the second. With a Fire Wave: the same rolls, 40 and 42. With no
+	 * amulet, 37,329 and 14 or 38. All below his defence roll, so the chance goes as the roll does.
+	 */
+	@Test
+	public void theBetterOfTwoAmuletsForASpellOnTheUndead()
+	{
+		String[] amulets = {"Elemental amulet", "Salve amulet(ei)"};
+		for (int better = 0; better <= 1; better++)
+		{
+			int spell = better == 0 ? 4 : 16;
+			double none = 37329 * mean(better == 0 ? 14 : 38);
+			double[] with = {39177 * mean(better == 0 ? 18 : 40), 42661 * mean(better == 0 ? 16 : 42)};
+			for (int first = 0; first <= 1; first++)
+			{
+				PiecesTest.Game both = casting(spell).carry(amulets[first], amulets[1 - first]);
+				assertEquals("spell " + spell, list(amulets[better]), both.left());
+				assertEquals("spell " + spell, 100 * (with[better] / none - 1), both.gain(), 1e-9);
+			}
+			assertEquals("spell " + spell + ", the better on", NOTHING, casting(spell).wear(amulets[better])
+				.carry(amulets[1 - better]).left());
+			PiecesTest.Game other = casting(spell).wear(amulets[1 - better]).carry(amulets[better]);
+			assertEquals("spell " + spell + ", the other on", list(amulets[better]), other.left());
+			assertEquals("spell " + spell, 100 * (with[better] / with[1 - better] - 1), other.gain(), 1e-9);
+		}
+	}
+
+	/** Against Vorkath with a spell of the standard book on autocast, all the magic gear but the amulet, and Augury. */
+	private static PiecesTest.Game casting(int spell)
+	{
+		PiecesTest.Game g = new PiecesTest.Game().attack(VORKATH, "Vorkath").wear("Kodai wand", "Tome of Fire").wear(PiecesTest.MAGIC)
+			.bare("Occult necklace");
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, spell);
+		g.prayers.add(Prayer.AUGURY);
+		return g;
+	}
+
+	/** Bork is stunned for some seconds, when every melee attack lands: a piece of accuracy stays asked for all the same. */
+	@Test
+	public void whatLastsSomeSecondsDoesNotChooseThePieces()
+	{
+		PiecesTest.Game g = new PiecesTest.Game().style(1).attack(BorkStun.BORK, "Bork").wear("Scythe of Vitur").wear(MELEE)
+			.bare("Ultor ring");
+		g.add(1, "A ring", ItemEquipmentStats.builder().slot(RING).aslash(20).acrush(20).build(), false);
+		assertEquals(list("A ring"), g.left());
+		assertTrue("" + g.gain(), g.gain() > 0);
+		g.says("Oof.");
+		assertEquals(list("A ring"), g.left());
+		assertEquals("and adds nothing now", 0, g.gain(), 1e-9);
+	}
+
+	/** The set another weapon is weighed with has the helmet or the amulet, never the two: they do not add up. */
+	@Test
+	public void theOtherWeaponsSetHasOneOfTheHelmetAndTheAmulet()
+	{
+		PiecesTest.Game g = blueDragons("Abyssal whip").wear(MELEE).carry("Scythe of Vitur", "Slayer helmet (i)", "Salve amulet(ei)");
+		g.weaponNotice = true;
+		for (int i = 0; i < 10; i++)
+		{
+			g.next();
+		}
+		PiecesTest.Game alone = blueDragons("Abyssal whip").wear(MELEE).carry("Scythe of Vitur", "Salve amulet(ei)");
+		alone.weaponNotice = true;
+		for (int i = 0; i < 10; i++)
+		{
+			alone.next();
+		}
+		assertEquals("the scythe with the amulet and the Torva helm on", alone.plugin.weaponAdvice().figure,
+			g.plugin.weaponAdvice().figure, 1e-9);
+	}
+
+	/** The mean of the hits up to a max, a 0 being a 1. */
+	private static double mean(int max)
+	{
+		return (max * (max + 1) / 2 + 1) / (double) (max + 1);
+	}
+}

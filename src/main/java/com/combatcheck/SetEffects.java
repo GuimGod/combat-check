@@ -6,13 +6,15 @@ package com.combatcheck;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The effects of armour that the numbers on the item do not show. A piece is ranked for a gear
  * switch by its attack and damage bonuses; a few sets give more than that under a condition,
  * and a few items are worn for a reason that has nothing to do with their bonuses. This class
  * knows those, by item name, so the switch reminder neither overlooks a conditional piece nor
- * asks the player to take one off. The conditions and sizes follow the OSRS Wiki DPS calculator.
+ * asks the player to take one off. With a weapon that gets nothing from the effect, or with a part of the
+ * set missing, it is a piece like any other ({@link #used}).
  */
 final class SetEffects
 {
@@ -40,6 +42,8 @@ final class SetEffects
 		Boolean onTask;
 		/** Whether the monster being fought is undead: TRUE, FALSE, or null when no monster is known. */
 		Boolean undead;
+		/** Whether it is a revenant: TRUE, FALSE, or null when no monster is known. */
+		Boolean revenant;
 		/** The weapon in hand does not use the ammunition slot. */
 		boolean ammoFree;
 	}
@@ -72,9 +76,20 @@ final class SetEffects
 	static final double INQUISITOR_UNIT = 3;
 	/** Enough to rank a piece of the void set in use above any other piece of its slot. */
 	static final double VOID_PIECE = 500;
+	/**
+	 * Score of the Berserker necklace with a TzHaar weapon: a fifth more damage, worth about 30 points of strength on a
+	 * typical set.
+	 */
+	static final double NECKLACE = 60;
+
+	/** Worn with a whole Barrows set, for what it adds to it. */
+	private static final String DAMNED = "amulet of the damned";
+	/** The Moons' sets (OSRS Wiki, Moons of Peril): how the names of the pieces begin, and the weapon each works with. */
+	private static final String[][] MOONS = {{"blood moon ", "dual macuahuitl"}, {"blue moon ", "blue moon spear"},
+		{"eclipse moon ", "eclipse atlatl"}};
 
 	private static final String[] KEPT = {
-		// in the Revenant Caves
+		// against the revenants
 		"Amulet of avarice",
 		// sets that work as a whole
 		"Void ", "Elite void ", "Obsidian helmet", "Obsidian platebody", "Obsidian platelegs", "Berserker necklace",
@@ -162,7 +177,7 @@ final class SetEffects
 	/**
 	 * The varbits that turn 1 when an elemental fragment of the Fractured Archive is broken: RuneLite's game values name
 	 * them TFA_MOTE_EARTH_UNLOCKED (16434), TFA_MOTE_AIR_UNLOCKED (16435), TFA_MOTE_FIRE_UNLOCKED (16436) and
-	 * TFA_MOTE_WATER_UNLOCKED (16437); fire's and earth's were seen turning 1 in recorded fights when they were broken.
+	 * TFA_MOTE_WATER_UNLOCKED (16437).
 	 */
 	static final int FRAGMENT_EARTH_VARBIT = 16434;
 	static final int FRAGMENT_AIR_VARBIT = 16435;
@@ -218,10 +233,10 @@ final class SetEffects
 		return c != null && StyleCalc.MELEE.equals(c.combatClass) && SetCalc.isBulwark(c.weaponName) ? 2 * defence / 12.0 : 0;
 	}
 
-	/** Extra score the piece has in this context. */
+	/** Extra score the piece has in this context: none for an effect the weapon in hand does not use ({@link #used}). */
 	static double scoreBonus(String itemName, Context c)
 	{
-		if (itemName == null)
+		if (itemName == null || !used(itemName, c))
 		{
 			return 0;
 		}
@@ -253,19 +268,181 @@ final class SetEffects
 		{
 			return VOID_PIECE;
 		}
-		boolean melee = StyleCalc.MELEE.equals(c.combatClass);
-		int salve = salveKind(itemName);
-		if (salve != 0 && Boolean.TRUE.equals(c.undead) && (melee || salve == SALVE_I || salve == SALVE_EI))
+		String n = lower(itemName);
+		if (n.startsWith(DAMNED))
 		{
-			return TASK_PIECE;
+			// a piece of Ahrim's set and of Karil's; with the others it adds no damage: worn it stays on, that is all
+			return alone(brother(c.weaponName)) ? 0 : VOID_PIECE;
+		}
+		if (n.startsWith("berserker necklace"))
+		{
+			return NECKLACE;
+		}
+		if (obsidian(n) || moon(n) != null)
+		{
+			return VOID_PIECE;
+		}
+		int salve = salveKind(itemName);
+		if (salve != 0)
+		{
+			return Boolean.TRUE.equals(c.undead) && (salve == SALVE_I || salve == SALVE_EI || asInMelee(c)) ? TASK_PIECE : 0;
 		}
 		int mask = maskKind(itemName);
-		if (mask != 0 && Boolean.TRUE.equals(c.onTask) && (melee || mask == MASK_IMBUED)
-			&& !(Boolean.TRUE.equals(c.undead) && ownsWorkingSalve(c)))
+		// next to a Salve amulet too, although only one of the two works: SwitchSet and MissingPieces tell which
+		return mask != 0 && Boolean.TRUE.equals(c.onTask) && (mask == MASK_IMBUED || asInMelee(c)) ? TASK_PIECE : 0;
+	}
+
+	/**
+	 * Whether the effect of a piece works now: with this weapon and, for a set, with the whole of it on the player, worn or
+	 * carried. TRUE for a piece with no such effect.
+	 */
+	private static boolean used(String itemName, Context c)
+	{
+		String n = lower(itemName);
+		if (n.startsWith("amulet of avarice"))
 		{
-			return TASK_PIECE;
+			// a fifth more accuracy and damage against the revenants, and nothing against anything else (OSRS Wiki)
+			return !Boolean.FALSE.equals(c.revenant);
 		}
-		return 0;
+		if (maskKind(itemName) == MASK)
+		{
+			return byStrength(c);
+		}
+		if (salveKind(itemName) != 0)
+		{
+			return salveWorks(itemName, c);
+		}
+		if (n.startsWith("void ") || n.startsWith("elite void "))
+		{
+			// the helm of another style is no part of the set
+			return voidKind(c.ownedNames, c.combatClass) != 0 && isVoidOf(itemName, c);
+		}
+		boolean tzhaar = StyleCalc.MELEE.equals(c.combatClass) && Weapons.isTzhaarWeapon(c.weaponName);
+		if (n.startsWith("berserker necklace"))
+		{
+			return tzhaar;
+		}
+		if (obsidian(n))
+		{
+			return tzhaar && obsidianSet(c.ownedNames);
+		}
+		if (n.startsWith(DAMNED))
+		{
+			return barrowsSet(brother(c.weaponName), c);
+		}
+		if (barrowsPart(itemName) > 0)
+		{
+			return barrowsSet(brother(itemName), c);
+		}
+		String[] moon = moon(n);
+		return moon == null || wholeMoonsSet(moon, c.weaponName, c.ownedNames);
+	}
+
+	/**
+	 * Whether this is a Salve amulet that works with the weapon in hand: one that is not imbued is for melee. One that is not
+	 * enchanted gives way to one that is, which adds more (OSRS Wiki, Salve amulet).
+	 */
+	private static boolean salveWorks(String itemName, Context c)
+	{
+		int kind = salveKind(itemName);
+		return (kind == SALVE_I || kind == SALVE_EI || kind != 0 && byStrength(c))
+			&& (kind == SALVE_E || kind == SALVE_EI || c.ownedNames == null || c.ownedNames.stream()
+				.mapToInt(SetEffects::salveKind)
+				.noneMatch(other -> other == SALVE_EI || other == SALVE_E && asInMelee(c)));
+	}
+
+	/** Melee, and the two ranged weapons that hit by the Strength level: a helmet or an amulet not imbued stays on with them. */
+	private static boolean byStrength(Context c)
+	{
+		return StyleCalc.MELEE.equals(c.combatClass) || Weapons.hitsByStrength(c.weaponName);
+	}
+
+	/**
+	 * Melee and the Eclipse atlatl, which uses the melee bonuses of the Slayer helmet and of the Salve amulets (OSRS Wiki,
+	 * Eclipse atlatl): the ones not imbued are asked for too. The page of the Hunter's spear does not say it of that one.
+	 */
+	private static boolean asInMelee(Context c)
+	{
+		return StyleCalc.MELEE.equals(c.combatClass) || startsWith(c.weaponName, "Eclipse atlatl");
+	}
+
+	/**
+	 * Whether a whole Barrows set does something for the fight (OSRS Wiki, each brother's equipment): Dharok's, Guthan's and
+	 * Verac's do, Karil's and Ahrim's with the Amulet of the damned alone. Torag's drains the run energy of a player.
+	 */
+	private static boolean barrowsSet(String brother, Context c)
+	{
+		return brother != null && c.ownedNames != null && wholeBarrowsSet(withWeapon(c), brother)
+			&& (alone(brother) || !"torag's ".equals(brother) && hasStart(c.ownedNames, DAMNED));
+	}
+
+	/** Dharok's, Guthan's or Verac's: the sets that need no amulet. */
+	private static boolean alone(String brother)
+	{
+		return "dharok's ".equals(brother) || "guthan's ".equals(brother) || "verac's ".equals(brother);
+	}
+
+	/**
+	 * Whether a piece is of a set worn for more than the damage it adds: with its own weapon in hand, Dharok's, Guthan's or
+	 * Verac's whole set is what the weapon was taken out for (Guthan's heals).
+	 */
+	static boolean wornForMore(SwitchSet.Piece p)
+	{
+		return p.setBonus >= VOID_PIECE && alone(brother(p.name));
+	}
+
+	/**
+	 * Whether a whole set is worn that adds damage the figures do not count: a Moons' set, Verac's, or Karil's with the Amulet
+	 * of the damned (its second hit).
+	 */
+	private static boolean uncountedSet(Collection<String> names)
+	{
+		if (names == null)
+		{
+			return false;
+		}
+		for (String name : names)
+		{
+			for (String[] moon : MOONS)
+			{
+				if (wholeMoonsSet(moon, name, names))
+				{
+					return true;
+				}
+			}
+		}
+		return wholeBarrowsSet(names, "verac's ") || wholeBarrowsSet(names, "karil's ") && hasStart(names, DAMNED);
+	}
+
+	/** Its own weapon and its three pieces. One that broke while worn still counts (OSRS Wiki, Moon equipment). */
+	private static boolean wholeMoonsSet(String[] moon, String weaponName, Collection<String> names)
+	{
+		return startsWith(weaponName, moon[1]) && hasStart(names, moon[0] + "helm") && hasStart(names, moon[0] + "chestplate")
+			&& hasStart(names, moon[0] + "tassets");
+	}
+
+	/** The Moons' set a piece is of, or null. */
+	private static String[] moon(String lowerName)
+	{
+		for (String[] moon : MOONS)
+		{
+			if (lowerName.startsWith(moon[0]) && !lowerName.startsWith(moon[1]))
+			{
+				return moon;
+			}
+		}
+		return null;
+	}
+
+	private static boolean obsidian(String lowerName)
+	{
+		return lowerName.startsWith("obsidian helmet") || lowerName.startsWith("obsidian platebody")
+			|| lowerName.startsWith("obsidian platelegs");
+	}
+
+	private static String lower(String name)
+	{
+		return name == null ? "" : name.toLowerCase(Locale.ROOT);
 	}
 
 	/** The kind of Slayer helmet or Black mask this is, in any colour, or 0. */
@@ -395,7 +572,7 @@ final class SetEffects
 		return itemName != null && itemName.toLowerCase(java.util.Locale.ROOT).contains(" blessing");
 	}
 
-	/** True when a Salve amulet that works for the class in use is worn or carried: the helmet adds nothing to it. */
+	/** True when a Salve amulet(ei) is worn or carried. */
 	private static boolean ownsSalveEi(Context c)
 	{
 		return c.ownedNames != null && c.ownedNames.stream().anyMatch(n -> salveKind(n) == SALVE_EI);
@@ -403,24 +580,6 @@ final class SetEffects
 
 	/** The number of the first surge, Wind Surge, in the game's autocast setting: no elemental spell comes after the four. */
 	static final int FIRST_SURGE = 48;
-
-	private static boolean ownsWorkingSalve(Context c)
-	{
-		if (c.ownedNames == null)
-		{
-			return false;
-		}
-		boolean melee = StyleCalc.MELEE.equals(c.combatClass);
-		for (String name : c.ownedNames)
-		{
-			int salve = salveKind(name);
-			if (salve != 0 && (melee || salve == SALVE_I || salve == SALVE_EI))
-			{
-				return true;
-			}
-		}
-		return false;
-	}
 
 	/**
 	 * A Slayer task or category name as the plugin compares them: lower case, without the plural "s"
@@ -547,12 +706,13 @@ final class SetEffects
 	}
 
 	/**
-	 * True for a piece that should stay on whatever else is carried. A Slayer helmet stays unless the
-	 * monster is known not to be of the task; a Salve amulet stays unless it is known not to be undead.
+	 * True for a piece that should stay on whatever else is carried: worn for an effect the weapon in hand uses ({@link
+	 * #used}). A Slayer helmet stays unless the monster is known not to be of the task; a Salve amulet stays unless it is
+	 * known not to be undead.
 	 */
 	static boolean keep(String itemName, Context c)
 	{
-		if (itemName == null)
+		if (itemName == null || c != null && !used(itemName, c))
 		{
 			return false;
 		}
@@ -728,6 +888,7 @@ final class SetEffects
 		// the calculator's isWearingBloodMoonSet: the Dual macuahuitl with the helm, the chestplate and the tassets
 		l.bloodMoonSet = hasStart(names, "Dual macuahuitl") && hasStart(names, "Blood Moon helm")
 			&& hasStart(names, "Blood Moon chestplate") && hasStart(names, "Blood Moon tassets");
+		l.uncountedSet = uncountedSet(names);
 	}
 
 	/**
@@ -880,13 +1041,15 @@ final class SetEffects
 			return false;
 		}
 		String b = brother(c.weaponName);
-		if (!b.equals(brother(itemName)))
-		{
-			return false;
-		}
+		return b.equals(brother(itemName)) && wholeBarrowsSet(withWeapon(c), b);
+	}
+
+	/** The names of everything worn and carried, the weapon in hand among them. */
+	private static List<String> withWeapon(Context c)
+	{
 		List<String> all = new java.util.ArrayList<>(c.ownedNames);
 		all.add(c.weaponName);
-		return wholeBarrowsSet(all, b);
+		return all;
 	}
 
 	/**
@@ -929,8 +1092,7 @@ final class SetEffects
 
 	/**
 	 * Whether the item's name starts so, with no regard to case: the game renames items now and then by case alone
-	 * ("Blood moon helm" became "Blood Moon helm", "Amulet of the damned" "Amulet of the Damned"), which left the Blood Moon
-	 * set unseen until 2026-11-19.
+	 * ("Blood moon helm" became "Blood Moon helm", "Amulet of the damned" "Amulet of the Damned").
 	 */
 	private static boolean startsWith(String s, String prefix)
 	{

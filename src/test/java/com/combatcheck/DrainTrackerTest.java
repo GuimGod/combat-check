@@ -62,7 +62,7 @@ public class DrainTrackerTest
 		DrainTracker tracker = new DrainTracker();
 		tracker.add(2, xarpus, SpecialWeapon.BANDOS_GODSWORD, 50, false, 105);
 		tracker.addEstimated(2, xarpus, SpecialWeapon.ELDER_MAUL, 1, false, 104, 9);
-		// maul then godsword 50 on 250: 163, less 50 = 113 (the simulator's order case); godsword first would be 130
+		// maul then godsword 50 on 250: 163, less 50 = 113; godsword first would be 130
 		assertEquals(113, tracker.of(2, xarpus).apply(250, 250, 0, false, 0).defence);
 		assertTrue(tracker.estimated(2, xarpus));
 		assertEquals(2, tracker.counted(2, xarpus));
@@ -88,9 +88,8 @@ public class DrainTrackerTest
 	}
 
 	/**
-	 * The Corporeal Beast left alive to restore the special attack (a solo kill draining its stats over trips to a pool:
-	 * before this, the Defence above it was full again each time the player came back): the one seen again at its
-	 * index takes over what was counted, and its stats go on coming back from the last special attack. Back after three
+	 * The Corporeal Beast left alive to restore the special attack, its stats drained over trips to a pool: the one seen again
+	 * at its index takes over what was counted, and its stats go on coming back from the last special attack. Back after three
 	 * minutes, or a monster of another kind at that index, it starts again.
 	 */
 	@Test

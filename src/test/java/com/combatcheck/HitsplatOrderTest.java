@@ -14,8 +14,7 @@ import org.junit.Test;
 
 /**
  * Which of the player's hitsplats on a tick is the special attack's, and the tick a party member's special attack is
- * counted on, against the raids of 2026-11-02 (recordings 19:15, 19:52 and 23:06, and the party's messages in the
- * client's log).
+ * counted on.
  */
 public class HitsplatOrderTest
 {
@@ -32,8 +31,8 @@ public class HitsplatOrderTest
 	/**
 	 * The player's own Tonalztics of Ralos with a thrall on the same tick: the Ralos is a delayed hit, so its two hitsplats
 	 * come first and the thrall's after them ("[delayed hits, thrall hit, veng, instant hits]", the Special Attack Counter,
-	 * which reads the first two). 19:15, line 9300: [20, 14, 0] is 2 hits (the last two read 1); 23:06, line 29314: [0, 0,
-	 * 1] is none (the last two read 1); the Blade of 19:52, line 34497: [0, 14, 2] is 1 (the last two read 2).
+	 * which reads the first two). [20, 14, 0] is 2 hits (the last two would read 1); [0, 0, 1] is none (the last two, 1);
+	 * [0, 14, 2] is 1 (the last two, 2).
 	 */
 	@Test
 	public void theRalosHitsplatsComeBeforeTheThralls()
@@ -68,40 +67,40 @@ public class HitsplatOrderTest
 	}
 
 	/**
-	 * A party member's Elder maul is counted on the tick its message comes, which is the tick its hit lands (77 of 77
-	 * messages 2 ticks after the animation); a Tonalztics of Ralos', or any other weapon's, the tick before its message (116
-	 * of 118 Ralos messages 3 ticks after the animation, the hit 2 after). The Blade, recorded: a party member's maul (animation
-	 * 13368, message and hit 13370) then the player's own Ralos (animation 13369, hit 13371, [0, 14, 2], 1 hit): Defence 136
-	 * as in the game; with the maul counted 2 ticks after its message it went after the Ralos, 145.
+	 * A party member's Elder maul is counted on the tick its message comes, which is the tick its hit lands (2 ticks
+	 * after the animation); a Tonalztics of Ralos', or any other weapon's, the tick before its message (3 ticks after the
+	 * animation, the hit 2 after). On The Blade a party member's maul (animation 98, message and hit 100) then the
+	 * player's own Ralos (animation 99, hit 101, [0, 14, 2], 1 hit) leave Defence 136; with the maul counted 2 ticks
+	 * after its message it would go after the Ralos, 145.
 	 */
 	@Test
 	public void thePartysElderMaulOnTheTickItsMessageComes()
 	{
-		assertEquals(13370, CombatCheckPlugin.partyHitTick(SpecialWeapon.ELDER_MAUL, 13370));
-		assertEquals(13371, CombatCheckPlugin.partyHitTick(SpecialWeapon.TONALZTICS_OF_RALOS, 13372));
+		assertEquals(100, CombatCheckPlugin.partyHitTick(SpecialWeapon.ELDER_MAUL, 100));
+		assertEquals(101, CombatCheckPlugin.partyHitTick(SpecialWeapon.TONALZTICS_OF_RALOS, 102));
 		assertEquals(100, CombatCheckPlugin.partyHitTick(SpecialWeapon.BANDOS_GODSWORD, 101));
 
 		DrainTracker drains = new DrainTracker();
 		drains.add(INDEX, BLADE, SpecialWeapon.ELDER_MAUL, 1, false,
-			CombatCheckPlugin.partyHitTick(SpecialWeapon.ELDER_MAUL, 13370));
+			CombatCheckPlugin.partyHitTick(SpecialWeapon.ELDER_MAUL, 100));
 		// the player's own, counted when it lands, on the tick of its hit
 		drains.add(INDEX, BLADE, SpecialWeapon.TONALZTICS_OF_RALOS,
-			CombatCheckPlugin.landedHits(Arrays.asList(0, 14, 2), 2), false, 13371);
+			CombatCheckPlugin.landedHits(Arrays.asList(0, 14, 2), 2), false, 101);
 		assertEquals(136, blade(drains));
 
 		// the order that gave 145: the Ralos first
 		DrainTracker wrong = new DrainTracker();
-		wrong.add(INDEX, BLADE, SpecialWeapon.TONALZTICS_OF_RALOS, 1, false, 13371);
-		wrong.add(INDEX, BLADE, SpecialWeapon.ELDER_MAUL, 1, false, 13372);
+		wrong.add(INDEX, BLADE, SpecialWeapon.TONALZTICS_OF_RALOS, 1, false, 101);
+		wrong.add(INDEX, BLADE, SpecialWeapon.ELDER_MAUL, 1, false, 102);
 		assertEquals(145, blade(wrong));
 
-		// two party members: a Ralos landing on 13369 (message 13370) before a maul landing on 13370 (message 13370), in
+		// two party members: a Ralos landing on 99 (message 100) before a maul landing on 100 (message 100), in
 		// whichever order the messages came
 		DrainTracker party = new DrainTracker();
 		party.add(INDEX, BLADE, SpecialWeapon.ELDER_MAUL, 1, false,
-			CombatCheckPlugin.partyHitTick(SpecialWeapon.ELDER_MAUL, 13370));
+			CombatCheckPlugin.partyHitTick(SpecialWeapon.ELDER_MAUL, 100));
 		party.add(INDEX, BLADE, SpecialWeapon.TONALZTICS_OF_RALOS, 1, false,
-			CombatCheckPlugin.partyHitTick(SpecialWeapon.TONALZTICS_OF_RALOS, 13370));
+			CombatCheckPlugin.partyHitTick(SpecialWeapon.TONALZTICS_OF_RALOS, 100));
 		assertEquals(145, blade(party));
 	}
 

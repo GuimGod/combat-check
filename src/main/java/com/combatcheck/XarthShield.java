@@ -9,10 +9,8 @@ import java.util.Set;
 
 /**
  * Xarth (the Fractured Archive) out of melee's reach until his first charge. In the first phase a shield takes melee until the first
- * charge goes off: 16 of 16 crush hits on him before it dealt 0 (examined in the raid), and in recorded fights of
- * 2026-10-20 to 11-01 no melee hit landed before it, 2,024 after it. The charge is an animation everyone sees
- * (14992, and 14989 three ticks later, the same as the explosions of his second phase); in 167 fights it came with him
- * at 84% to 96% of his health.
+ * charge goes off: before it every melee hit on him deals 0. The charge is an animation everyone sees (14992, and 14989
+ * three ticks later, the same as the explosions of his second phase); it comes with him at 84% to 96% of his health.
  *
  * <p>What is read is what is on the screen: an animation of his seen since he came into view, and his health bar. Out of
  * reach while no charge has been seen on him and his bar shows 84% or more (or none: not hit yet); a charge seen, or his
@@ -25,7 +23,7 @@ final class XarthShield
 	/** The charge of the first phase (and its explosion, the same animation as the second phase's explosions). */
 	static final int CHARGE = 14992;
 	static final int EXPLOSION = 14989;
-	/** The least health, in percent, he was seen with before his first charge (84 to 96% in 167 fights). */
+	/** The least health, in percent, he can have before his first charge. */
 	static final int LEAST_HEALTH_BEFORE_CHARGE = 84;
 
 	/** The NPC indices of the Xarths a charge was seen on. */

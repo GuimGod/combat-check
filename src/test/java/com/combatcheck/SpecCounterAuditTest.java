@@ -22,7 +22,7 @@ import net.runelite.client.plugins.specialcounter.SpecialWeapon;
 import org.junit.Test;
 
 /**
- * The special attack counter audited (2026-10-19): what each Defence-lowering special attack takes by the OSRS Wiki, in
+ * The special attacks counted: what each Defence-lowering special attack takes by the OSRS Wiki, in
  * every order they can land in (against the calculator's own function applied one at a time, tools/gen_spec_orders.py),
  * the Tonalztics of Ralos case by case, and the party's special attacks counted once whatever way they are seen (the
  * player's own, a Special Attack Counter message, an estimate from what the client shows).
@@ -474,7 +474,7 @@ public class SpecCounterAuditTest
 
 	/**
 	 * In the order the hits landed: an Elder maul's message comes on the tick of its hit, any other weapon's the tick after
-	 * its hit (measured 2026-11-02: maul 77 of 77 two ticks after the animation, Ralos 116 of 118 three), so a godsword
+	 * its hit (the maul's two ticks after the animation, the Tonalztics' three), so a godsword
 	 * landing before an Elder maul's hit is counted first, though both messages come on the same tick (Xarpus: godsword 50
 	 * then maul = 130, not 113); one landing after it, after it. The player's own goes by the tick of its hit too
 	 * (CombatCheckPlugin.landSpecialAttack).

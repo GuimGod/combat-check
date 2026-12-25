@@ -29,8 +29,8 @@ import org.junit.Test;
 
 /**
  * The special attacks of players whose specs do not come through the party, estimated from their animation and the
- * hitsplats on the monster ({@link SpecEstimate}), on ticks of a real raid ({@code spec_estimate_cox.txt}: the local
- * "SPEC diagnostic" lines, players as numbers) against the party's Special Attack Counter messages of the same ticks.
+ * hitsplats on the monster ({@link SpecEstimate}), on ticks of a raid ({@code spec_estimate_cox.txt},
+ * players as numbers) against the party's Special Attack Counter messages of the same ticks.
  */
 public class SpecEstimateTest
 {
@@ -102,7 +102,7 @@ public class SpecEstimateTest
 
 	/**
 	 * Plays the file's ticks as the plugin sees them: on each tick, the party's messages and the hitsplats (which come
-	 * before the tick's GameTick: 0 of 5644 after it in the raid's log), then the GameTick's count of the estimates whose hit
+	 * before the tick's GameTick), then the GameTick's count of the estimates whose hit
 	 * has landed, then the look at the players aiming at the monster. With {@code party} the messages are sent to the
 	 * estimate and counted exactly, as the plugin does; without, every player is taken as outside the party.
 	 */
@@ -274,7 +274,7 @@ public class SpecEstimateTest
 			"2919 13 DRAGON_WARHAMMER 25", "2919 16 DRAGON_WARHAMMER 37"), notEstimated);
 	}
 
-	/** The three cases measured, one by one: a decided Elder maul, a decided Dragon warhammer, an undecided one. */
+	/** Three cases, one by one: a decided Elder maul, a decided Dragon warhammer, an undecided one. */
 	@Test
 	public void aDecidedMaulADecidedHammerAndOneThatCannotCount() throws IOException
 	{
@@ -496,7 +496,7 @@ public class SpecEstimateTest
 		// none at all
 		assertTrue(e.seen(120, 9, false, 7642, 0, 11804, 5, npc, false));
 		assertTrue(e.resolve(121).isEmpty());
-		// one hitsplat on the tick before or after does not count: the tick is the one measured
+		// one hitsplat on the tick before or after does not count: only the tick the hit lands on does
 		assertTrue(e.seen(130, 10, false, 7642, 0, 11804, 5, npc, false));
 		e.hitsplat(130, npc, 40, HitsplatID.DAMAGE_OTHER, false);
 		e.hitsplat(132, npc, 40, HitsplatID.DAMAGE_OTHER, false);

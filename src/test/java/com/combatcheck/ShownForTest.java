@@ -110,9 +110,8 @@ public class ShownForTest
 	}
 
 	/**
-	 * The Guardians of a Challenge Mode raid (2026-10-17): the Crystal pickaxe wielded in the lobby with the ranged
-	 * armour on and "Only while fighting" off. The pieces' 5 seconds ran out before the first Guardian was attacked, and
-	 * the whole room showed nothing.
+	 * The Guardians of the Chambers of Xeric: the Crystal pickaxe wielded in the lobby with the ranged armour on and "Only
+	 * while fighting" off. The pieces' 5 seconds run out before the first Guardian is attacked; they get them again there.
 	 */
 	@Test
 	public void timeShownOutOfAFightDoesNotUseUpTheFights()

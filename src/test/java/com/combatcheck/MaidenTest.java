@@ -15,12 +15,11 @@ import java.util.Map;
 import org.junit.Test;
 
 /**
- * A Maiden of 2026-10-19 (tools/gen_maiden.py, maiden_sets.tsv): the Theatre of Blood in normal mode, a party of 3,
- * Defence 200 down to 19 (two Elder maul specials and a Bandos godsword's 66), the Scythe of vitur with the whole melee
- * switch against the Twisted bow with the Elite void, Dizana's max cape and Seeking dragon arrows. The plugin pointed
- * at the bow (+1.1%) where the calculator, run with a full super combat, put the Scythe 1% ahead: the player's Attack
- * and Strength were 117 then, not 118 (the Combat Logger), and at 117 the calculator puts the bow ahead too. Seeking
- * arrows' least hit of 3 was missing from the plugin (the bow 0.13% short).
+ * The Maiden (tools/gen_maiden.py, maiden_sets.tsv): the Theatre of Blood in normal mode, a party of 3, Defence 200 down
+ * to 19 (two Elder maul specials and a Bandos godsword's 66), the Scythe of vitur with the whole melee switch against the
+ * Twisted bow with the Elite void, Dizana's max cape and Seeking dragon arrows. With a full super combat (Attack and
+ * Strength 118) the calculator puts the Scythe 1% ahead, at 117 the bow. Seeking arrows' least hit of 3 is 0.13% of the
+ * bow's figure.
  */
 public class MaidenTest
 {

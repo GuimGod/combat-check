@@ -100,14 +100,13 @@ public class DefenceDrainsTest
 	}
 
 	/**
-	 * The answer key of a separate simulator (the calculator's own function for each step, in the order given), its 10
-	 * checks in the same order and with the same figures: Xarpus in normal mode (Defence 250, no floor), Sotetseg (200,
-	 * floor 100), and the case of the calculator on the web (tools.runescape.wiki/osrs-dps, 2026-10-15: Xarpus, a party
-	 * of three, two Elder mauls and a Bandos godsword of 43: Defence 63, slash defence roll 4608). The defence roll is
-	 * (Defence + 9) * (bonus + 64), Xarpus's slash bonus being 0.
+	 * Ten checks worked out outside the plugin, with the calculator's figure for each step in the order given: Xarpus in
+	 * normal mode (Defence 250, no floor), Sotetseg (200, floor 100), and the case of the calculator on the web
+	 * (tools.runescape.wiki/osrs-dps, 2026-10-15: Xarpus, a party of three, two Elder mauls and a Bandos godsword of 43:
+	 * Defence 63, slash defence roll 4608). The defence roll is (Defence + 9) * (bonus + 64), Xarpus's slash bonus being 0.
 	 */
 	@Test
-	public void theSimulatorsOrderCases() throws IOException
+	public void theOrderCases() throws IOException
 	{
 		StyleData data = new StyleData();
 		int xarpus = 8340;
@@ -324,7 +323,7 @@ public class DefenceDrainsTest
 	}
 
 	/**
-	 * CC-35: each special attack lowers the level the one before left, in the order they landed (OSRS Wiki, Dragon warhammer
+	 * Each special attack lowers the level the one before left, in the order they landed (OSRS Wiki, Dragon warhammer
 	 * and Elder maul, Special attack: "each reduction is calculated from the current temporary level"; Bandos godsword:
 	 * "drains the opponent's combat levels equal to the damage dealt"). The calculator applies its counts in one order of
 	 * its own, the percentages first: its numbers stand when they landed in that order (drains.tsv), and the other order
@@ -366,7 +365,7 @@ public class DefenceDrainsTest
 	}
 
 	/**
-	 * CC-36: the bone dagger and the Dorgeshuun crossbow lower Defence by their damage, but only while it is full (OSRS
+	 * The bone dagger and the Dorgeshuun crossbow lower Defence by their damage, but only while it is full (OSRS
 	 * Wiki, Bone dagger and Dorgeshuun crossbow, Special attack: "lowers the target's Defence by the amount of damage
 	 * dealt"; "they'll only try to reduce it if it's on (or above) its base level at the time", Mod Ash), which is a
 	 * godsword's hit that stops at Defence (the calculator's kq-bgs-30); the Barrelchest anchor lowers Defence by a tenth of
@@ -420,7 +419,7 @@ public class DefenceDrainsTest
 	}
 
 	/**
-	 * CC-48: the Accursed sceptre takes a level already lowered no further than 15% below the full one (OSRS Wiki, Accursed
+	 * The Accursed sceptre takes a level already lowered no further than 15% below the full one (OSRS Wiki, Accursed
 	 * sceptre, Special attack: "If the target's levels have already been reduced, Condemn will only drain them to a maximum
 	 * of 15%. As a result, multiple special attacks do not stack."), and the Seercull lowers Magic only while it is full
 	 * (Seercull, Special attack: "will only drain the opponent's Magic level if it is not already reduced; consecutive use
@@ -481,7 +480,7 @@ public class DefenceDrainsTest
 	}
 
 	/**
-	 * CC-33 and CC-49: the floors the OSRS Wiki gives that the calculator does not have (above them, its numbers stand:
+	 * The floors the OSRS Wiki gives that the calculator does not have (above them, its numbers stand:
 	 * drains.tsv): the Phantom Muspah 125 (Phantom Muspah/Strategies: "Muspah's defence can be reduced down to 125"), the
 	 * Doom of Mokhaiotl 60 (Doom of Mokhaiotl/Strategies, Combat: "Doom has a defence drain cap of 30, meaning that its
 	 * Defence can only be lowered to a minimum of 60"), the Fragment of Seren 60 (Fragment of Seren Speed-Trialist: "her
@@ -532,7 +531,7 @@ public class DefenceDrainsTest
 	}
 
 	/**
-	 * CC-33 and CC-49: monsters whose Defence comes back on a change of form, though the table's Defence is the same in
+	 * Monsters whose Defence comes back on a change of form, though the table's Defence is the same in
 	 * both (OSRS Wiki): the Phantom Muspah entering its shielded phase (Phantom Muspah/Strategies: "The defence reduction
 	 * will preserve between phases until the shielded phase, where Muspah's defence resets to 200") and Galvek going on to
 	 * another phase (Galvek, Mechanics: "he will reset his Defence to its original level after every phase"; ids by phase
@@ -551,7 +550,7 @@ public class DefenceDrainsTest
 		assertTrue(DefenceDrains.resets(8097, 8096));
 		assertTrue(DefenceDrains.resets(8096, 8098));
 		assertFalse("the same phase", DefenceDrains.resets(8094, 8095));
-		// Sotetseg into the maze, in every mode: the drains go (the Theatre of 2026-10-17: 8388 to 8387 and back, twice)
+		// Sotetseg into the maze, in every mode: the drains go (8388 to 8387 and back)
 		assertTrue(DefenceDrains.resets(8388, 8387));
 		assertTrue(DefenceDrains.resets(10865, 10864));
 		assertTrue(DefenceDrains.resets(10868, 10867));
@@ -562,7 +561,7 @@ public class DefenceDrainsTest
 	}
 
 	/**
-	 * CC-34: the fights that take no drain at all, whatever lands (OSRS Wiki, Temporary skill drain: "Some monsters are
+	 * The fights that take no drain at all, whatever lands (OSRS Wiki, Temporary skill drain: "Some monsters are
 	 * immune to stat drains. These include Verzik Vitur, the Awakened variants of the Forgotten Four, contracted Yama
 	 * fights, and Demonic Brutus"; Hard mode, The Forgotten Four: "They also become immune to stat drains, absorbing them";
 	 * Moons of Peril/Strategies, Weapon choice: "Defence-reducing special attacks and Death Charge have no effect on the

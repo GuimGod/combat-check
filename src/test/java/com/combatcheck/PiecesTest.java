@@ -1,0 +1,1072 @@
+/*
+ * Copyright (c) 2026, GuimGod
+ * All rights reserved. Licensed under the BSD 2-Clause License (see LICENSE).
+ */
+package com.combatcheck;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import net.runelite.api.Actor;
+import net.runelite.api.ChatMessageType;
+import net.runelite.api.Client;
+import net.runelite.api.EnumComposition;
+import net.runelite.api.GameState;
+import net.runelite.api.IndexedObjectSet;
+import net.runelite.api.Item;
+import net.runelite.api.ItemComposition;
+import net.runelite.api.ItemContainer;
+import net.runelite.api.MenuEntry;
+import net.runelite.api.NPC;
+import net.runelite.api.NPCComposition;
+import net.runelite.api.ParamID;
+import net.runelite.api.Player;
+import net.runelite.api.Prayer;
+import net.runelite.api.Skill;
+import net.runelite.api.WorldView;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.ChatMessage;
+import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.api.events.OverheadTextChanged;
+import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.config.ConfigManager;
+import net.runelite.client.game.ItemEquipmentStats;
+import net.runelite.client.game.ItemManager;
+import net.runelite.client.game.ItemStats;
+import org.junit.Test;
+
+/**
+ * The pieces of a gear switch as the plugin lists them, from the game (faked here) to what the notice shows: what is worn
+ * and carried goes by the items' names, with the OSRS Wiki's bonuses (pieces_items.tsv).
+ */
+public class PiecesTest
+{
+	private static final Map<String, Integer> IDS = new HashMap<>();
+	private static final Map<Integer, String> NAMES = new HashMap<>();
+	private static final Map<Integer, ItemStats> STATS = new HashMap<>();
+	static final StyleData DATA;
+
+	static
+	{
+		try (BufferedReader r = new BufferedReader(new InputStreamReader(
+			PiecesTest.class.getResourceAsStream("pieces_items.tsv"), StandardCharsets.UTF_8)))
+		{
+			DATA = new StyleData();
+			for (String line; (line = r.readLine()) != null; )
+			{
+				String[] c = line.split("\t");
+				if (line.startsWith("#") || c.length < 18)
+				{
+					continue;
+				}
+				int[] n = new int[18];
+				for (int i = 0; i < 18; i++)
+				{
+					n[i] = i == 1 || i == 12 ? 0 : Integer.parseInt(c[i]);
+				}
+				IDS.put(c[1], n[0]);
+				NAMES.put(n[0], c[1]);
+				STATS.put(n[0], new ItemStats(true, 1, 0, ItemEquipmentStats.builder().slot(n[2]).isTwoHanded(n[3] == 1).aspeed(n[4])
+					.astab(n[5]).aslash(n[6]).acrush(n[7]).amagic(n[8]).arange(n[9]).str(n[10]).rstr(n[11])
+					.mdmg(Float.parseFloat(c[12])).dstab(n[13]).dslash(n[14]).dcrush(n[15]).dmagic(n[16]).drange(n[17]).build()));
+			}
+		}
+		catch (IOException e)
+		{
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	static final String[] MELEE = {"Torva full helm", "Torva platebody", "Torva platelegs", "Amulet of rancour",
+		"Ferocious gloves", "Primordial boots", "Infernal cape", "Ultor ring"};
+	static final String[] RANGED = {"Masori mask (f)", "Masori body (f)", "Masori chaps (f)", "Necklace of anguish",
+		"Zaryte vambraces", "Pegasian boots", "Ava's assembler"};
+	static final String[] MAGIC = {"Ancestral hat", "Ancestral robe top", "Ancestral robe bottom", "Occult necklace",
+		"Tormented bracelet", "Eternal boots", "Imbued Zamorak cape"};
+	static final String[] TORVA = {"Torva full helm", "Torva platebody", "Torva platelegs"};
+	static final String[] MASORI = {"Masori mask (f)", "Masori body (f)", "Masori chaps (f)"};
+	static final String[] ANCESTRAL = {"Ancestral hat", "Ancestral robe top", "Ancestral robe bottom"};
+	static final String[] RANGED_VOID = {"Void ranger helm", "Elite void top", "Elite void robe", "Void knight gloves"};
+	static final String[] BLOOD_MOON = {"Blood Moon helm", "Blood Moon chestplate", "Blood Moon tassets"};
+	static final List<String> NOTHING = Collections.emptyList();
+
+	static final int GRAARDOR = 2215;
+	static final int VORKATH = 8061;
+	static final int ABYSSAL_DEMON = 415;
+
+	private interface Answer
+	{
+		Object to(String method, Object[] args);
+	}
+
+	/** Left to the default of the method's type. */
+	private static final Object NONE = new Object();
+
+	private static <T> T fake(Class<T> type, Answer answers)
+	{
+		return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) ->
+		{
+			String name = method.getName();
+			if (name.equals("equals"))
+			{
+				return proxy == args[0];
+			}
+			if (name.equals("hashCode"))
+			{
+				return System.identityHashCode(proxy);
+			}
+			Object a = answers.to(name, args);
+			Class<?> back = method.getReturnType();
+			return a != NONE ? a : back == int.class ? (Object) 0 : back == boolean.class ? (Object) false
+				: back == long.class ? (Object) 0L : back == short.class ? (Object) (short) 0 : null;
+		}));
+	}
+
+	private static Field field(Class<?> type, String name) throws ReflectiveOperationException
+	{
+		Field f = type.getDeclaredField(name);
+		f.setAccessible(true);
+		return f;
+	}
+
+	/** An object of RuneLite's with nothing in it but what is set after. */
+	private static <T> T empty(Class<T> type) throws ReflectiveOperationException
+	{
+		Class<?> unsafe = Class.forName("sun.misc.Unsafe");
+		return type.cast(unsafe.getMethod("allocateInstance", Class.class).invoke(field(unsafe, "theUnsafe").get(null), type));
+	}
+
+	/** The creatures of the scene. */
+	private static final class Around<T> implements IndexedObjectSet<T>
+	{
+		private final List<T> all;
+
+		Around(List<T> all)
+		{
+			this.all = all;
+		}
+
+		@Override
+		public T byIndex(int index)
+		{
+			return all.get(index);
+		}
+
+		@Override
+		public Iterator<T> iterator()
+		{
+			return all.iterator();
+		}
+	}
+
+	/** The game a tick at a time, with the plugin reading it. Every level is 99 and boosted by {@link #boost}. */
+	static final class Game
+	{
+		final CombatCheckPlugin plugin = new CombatCheckPlugin();
+		final Map<Integer, Integer> varbits = new HashMap<>();
+		final Map<Integer, Integer> varps = new HashMap<>();
+		final Set<Prayer> prayers = EnumSet.noneOf(Prayer.class);
+		/** Items of the test's own: no stats is one RuneLite does not know; a note has the item it is a note of. */
+		final Map<Integer, String> ownNames = new HashMap<>();
+		final Map<Integer, ItemStats> stats = new HashMap<>(STATS);
+		final Map<Integer, Integer> notes = new HashMap<>();
+		final int[] worn = new int[SwitchSet.SLOTS];
+		final List<Integer> carried = new ArrayList<>();
+		final List<NPC> npcs = new ArrayList<>();
+		String task;
+		Actor target;
+		int tick = 1000;
+		/** What a potion adds to every level now, and to these alone. */
+		int boost;
+		final Map<Skill, Integer> boosts = new EnumMap<>(Skill.class);
+		int hitpoints = 99;
+		boolean onlyInCombat = true;
+		boolean takeOffPieces = true;
+		boolean weaponNotice;
+
+		final Player me = fake(Player.class, (m, a) -> m.equals("getInteracting") ? target
+			: m.equals("getWorldLocation") ? new WorldPoint(3200, 3200, 0) : NONE);
+		final WorldView view = fake(WorldView.class, (m, a) -> m.equals("npcs") ? new Around<>(npcs)
+			: m.equals("players") ? new Around<>(Collections.<Player>emptyList()) : NONE);
+		final Client client = fake(Client.class, this::client);
+
+		Game()
+		{
+			try
+			{
+				ItemManager items = empty(ItemManager.class);
+				field(ItemManager.class, "client").set(items, client);
+				field(ItemManager.class, "itemStats").set(items, stats);
+				set("client", client);
+				set("itemManager", items);
+				// with no account's profile: nothing is kept in it nor read from it
+				set("configManager", empty(ConfigManager.class));
+				set("data", DATA);
+				set("config", new CombatCheckConfig()
+				{
+					@Override
+					public boolean onlyInCombat()
+					{
+						return onlyInCombat;
+					}
+
+					@Override
+					public boolean takeOffPieces()
+					{
+						return takeOffPieces;
+					}
+
+					@Override
+					public boolean weaponNotice()
+					{
+						return weaponNotice;
+					}
+
+					@Override
+					public boolean boltReminder()
+					{
+						return false;
+					}
+				});
+			}
+			catch (ReflectiveOperationException e)
+			{
+				throw new AssertionError(e);
+			}
+		}
+
+		private void set(String field, Object to) throws ReflectiveOperationException
+		{
+			field(CombatCheckPlugin.class, field).set(plugin, to);
+		}
+
+		private Object client(String method, Object[] a)
+		{
+			switch (method)
+			{
+				case "getGameState":
+					return GameState.LOGGED_IN;
+				case "getLocalPlayer":
+					return me;
+				case "getTickCount":
+					return tick;
+				case "getVarbitValue":
+					return varbits.getOrDefault((Integer) a[0], 0);
+				case "getVarpValue":
+					return varps.getOrDefault((Integer) a[0], 0);
+				case "getBoostedSkillLevel":
+					return a[0] == Skill.HITPOINTS ? hitpoints : 99 + boosts.getOrDefault(a[0], boost);
+				case "getRealSkillLevel":
+					return 99;
+				case "isPrayerActive":
+					return prayers.contains(a[0]);
+				case "getItemContainer":
+					return a[0].equals(InventoryID.WORN) ? container(worn) : a[0].equals(InventoryID.INV)
+						? container(carried.stream().mapToInt(i -> i).toArray()) : null;
+				case "getItemDefinition":
+					return item((Integer) a[0]);
+				case "getTopLevelWorldView":
+					return view;
+				case "getEnum":
+					return fake(EnumComposition.class, (m, b) -> m.equals("getIntValue") ? -1 : NONE);
+				case "getNpcDefinition":
+					return fake(NPCComposition.class, (m, b) -> m.equals("getCombatLevel") ? 500 : NONE);
+				case "getDBRowsByValue":
+					return Collections.singletonList(1);
+				case "getDBTableField":
+					return new Object[]{task};
+				default:
+					return NONE;
+			}
+		}
+
+		private static ItemContainer container(int[] ids)
+		{
+			Item[] items = Arrays.stream(ids).mapToObj(i -> new Item(i == 0 ? -1 : i, 1)).toArray(Item[]::new);
+			return fake(ItemContainer.class, (m, a) -> m.equals("getItems") ? items
+				: m.equals("getItem") ? (Integer) a[0] < items.length ? items[(Integer) a[0]] : null : NONE);
+		}
+
+		private ItemComposition item(int id)
+		{
+			boolean note = notes.containsKey(id);
+			return fake(ItemComposition.class, (m, a) ->
+			{
+				switch (m)
+				{
+					case "getName":
+						return name(id);
+					case "getId":
+						return id;
+					case "getNote":
+						return note ? 799 : -1;
+					case "getLinkedNoteId":
+						return note ? notes.get(id) : -1;
+					case "getPlaceholderTemplateId":
+						return -1;
+					case "getIntValue":
+						return a[0].equals(ParamID.QUIVER_AMMO_AVAILABLE) && name(id).contains("Dizana") ? 1 : 0;
+					default:
+						return NONE;
+				}
+			});
+		}
+
+		String name(int id)
+		{
+			return notes.containsKey(id) ? name(notes.get(id)) : ownNames.containsKey(id) ? ownNames.get(id)
+				: NAMES.getOrDefault(id, "null");
+		}
+
+		static int id(String name)
+		{
+			Integer id = IDS.get(name);
+			if (id == null)
+			{
+				throw new IllegalArgumentException("not in pieces_items.tsv: " + name);
+			}
+			return id;
+		}
+
+		private static int slot(String name)
+		{
+			return STATS.get(id(name)).getEquipment().getSlot();
+		}
+
+		/** Puts these on, each in its slot, from nowhere. */
+		Game wear(String... names)
+		{
+			for (String name : names)
+			{
+				worn[slot(name)] = id(name);
+			}
+			return this;
+		}
+
+		Game bare(String... names)
+		{
+			for (String name : names)
+			{
+				worn[slot(name)] = 0;
+			}
+			return this;
+		}
+
+		Game carry(String... names)
+		{
+			for (String name : names)
+			{
+				carried.add(id(name));
+			}
+			return this;
+		}
+
+		/** An item in notes, carried. */
+		Game carryNoted(int note, String name)
+		{
+			notes.put(note, id(name));
+			carried.add(note);
+			return this;
+		}
+
+		/** An item with the bonuses of another, carried. */
+		Game carryLike(int id, String name, String like)
+		{
+			ownNames.put(id, name);
+			stats.put(id, STATS.get(id(like)));
+			carried.add(id);
+			return this;
+		}
+
+		/** Another item, with these bonuses or, when null, none that RuneLite knows; worn, or carried. */
+		Game add(int id, String name, ItemEquipmentStats bonuses, boolean on)
+		{
+			ownNames.put(id, name);
+			stats.put(id, bonuses == null ? null : new ItemStats(true, 1, 0, bonuses));
+			if (on)
+			{
+				worn[bonuses.getSlot()] = id;
+			}
+			else
+			{
+				carried.add(id);
+			}
+			return this;
+		}
+
+		/** Puts on an item carried; what was in its slot goes to the inventory. */
+		Game equip(String name)
+		{
+			int id = id(name);
+			int slot = slot(name);
+			carried.set(carried.indexOf(id), worn[slot]);
+			worn[slot] = id;
+			if (slot == SwitchSet.WEAPON && STATS.get(id).getEquipment().isTwoHanded() && worn[SwitchSet.SHIELD] != 0)
+			{
+				carried.add(worn[SwitchSet.SHIELD]);
+				worn[SwitchSet.SHIELD] = 0;
+			}
+			carried.removeIf(i -> i == 0);
+			return this;
+		}
+
+		/** An item RuneLite has no data for, worn. */
+		Game wearUnknown(int id, String name, int slot)
+		{
+			ownNames.put(id, name);
+			worn[slot] = id;
+			return this;
+		}
+
+		/** The style of the weapon in hand, by its position. */
+		Game style(int position)
+		{
+			varps.put(VarPlayerID.COM_MODE, position);
+			return this;
+		}
+
+		Game task(String name)
+		{
+			task = name;
+			varps.put(VarPlayerID.SLAYER_COUNT, 50);
+			// each task has an id of its own
+			varps.put(VarPlayerID.SLAYER_TARGET, 1000 + (name.hashCode() & 0xffff));
+			varbits.put(VarbitID.SLAYER_MASTER, 5);
+			return this;
+		}
+
+		Game attack(int id, String name)
+		{
+			return attack(id, name, "Attack", false);
+		}
+
+		Game attack(int id, String name, String option, boolean follower)
+		{
+			npcs.clear();
+			NPC npc = fake(NPC.class, (m, a) -> m.equals("getId") ? id : m.equals("getName") ? name : m.equals("getIndex") ? 7
+				: m.equals("getHealthRatio") ? -1 : m.equals("getAnimation") ? -1 : m.equals("getTransformedComposition")
+				? fake(NPCComposition.class, (n, b) -> n.equals("isFollower") ? follower
+				: n.equals("getActions") ? new String[]{null, option} : NONE) : NONE);
+			npcs.add(npc);
+			target = npc;
+			return this;
+		}
+
+		/** The monster attacked says something. */
+		void says(String text)
+		{
+			plugin.onOverheadTextChanged(new OverheadTextChanged(target, text));
+		}
+
+		/** The player uses the Check option of an item: -1 for a worn one, whose item the game does not give. */
+		void checks(int itemId)
+		{
+			plugin.onMenuOptionClicked(new MenuOptionClicked(fake(MenuEntry.class, (m, a) -> m.equals("getOption") ? "Check"
+				: m.equals("getItemId") ? itemId : NONE)));
+		}
+
+		void chat(String text)
+		{
+			ChatMessage message = new ChatMessage();
+			message.setType(ChatMessageType.GAMEMESSAGE);
+			message.setMessage(text);
+			plugin.onChatMessage(message);
+		}
+
+		/** The next tick. */
+		Game next()
+		{
+			tick++;
+			try
+			{
+				Method update = CombatCheckPlugin.class.getDeclaredMethod("update", int.class);
+				update.setAccessible(true);
+				update.invoke(plugin, tick);
+			}
+			catch (InvocationTargetException e)
+			{
+				throw new AssertionError(e.getCause());
+			}
+			catch (ReflectiveOperationException e)
+			{
+				throw new AssertionError(e);
+			}
+			return this;
+		}
+
+		/** What the notice lists on the next tick, in its order. */
+		List<String> left()
+		{
+			next();
+			return plugin.missing().stream().map(this::name).collect(Collectors.toList());
+		}
+
+		List<String> off()
+		{
+			return plugin.takeOff().stream().map(this::name).collect(Collectors.toList());
+		}
+
+		/** The darts known in each kind of blowpipe. */
+		@SuppressWarnings("unchecked")
+		Map<String, Integer> darts()
+		{
+			try
+			{
+				return (Map<String, Integer>) field(CombatCheckPlugin.class, "blowpipeDarts").get(plugin);
+			}
+			catch (ReflectiveOperationException e)
+			{
+				throw new AssertionError(e);
+			}
+		}
+
+		private double number(String field)
+		{
+			try
+			{
+				return field(CombatCheckPlugin.class, field).getDouble(plugin);
+			}
+			catch (ReflectiveOperationException e)
+			{
+				throw new AssertionError(e);
+			}
+		}
+
+		/** The percentage of the notice now, NaN for none. */
+		double gain()
+		{
+			return number("piecesGain");
+		}
+
+		double prayerGain()
+		{
+			return number("prayerGain");
+		}
+	}
+
+	static List<String> list(String... names)
+	{
+		return Arrays.asList(names);
+	}
+
+	static Game graardor()
+	{
+		return new Game().style(1).attack(GRAARDOR, "General Graardor");
+	}
+
+	static Game vorkath()
+	{
+		return new Game().style(1).attack(VORKATH, "Vorkath");
+	}
+
+	static Game abyssalDemon()
+	{
+		return new Game().style(1).attack(ABYSSAL_DEMON, "Abyssal demon");
+	}
+
+	static void noPercentage(Game g, String... pieces)
+	{
+		assertEquals(list(pieces), g.left());
+		assertTrue(list(pieces) + ": " + g.gain(), Double.isNaN(g.gain()));
+	}
+
+	/** What was right before and stays so. */
+	@Test
+	public void theSwitchIsAskedForPieceByPiece()
+	{
+		Game g = graardor().wear("Scythe of Vitur").wear(RANGED).carry(MELEE);
+		assertEquals(list(MELEE), g.left());
+		double all = g.gain();
+		assertTrue("the whole switch is worth a lot: " + all, all > 50);
+		g = graardor().wear("Scythe of Vitur").wear(MELEE).carry(RANGED);
+		assertEquals(NOTHING, g.left());
+		// the crystal armour with a crystal bow, the Inquisitor's on crush
+		String[] crystal = {"Crystal helm", "Crystal body", "Crystal legs"};
+		assertEquals(list(crystal), graardor().wear("Bow of Faerdhinen").wear(RANGED).carry(crystal).left());
+		assertEquals(NOTHING, graardor().wear("Twisted bow", "Dragon arrow").wear(RANGED).carry(crystal).left());
+		String[] inquisitor = {"Inquisitor's great helm", "Inquisitor's hauberk", "Inquisitor's plateskirt"};
+		assertEquals(list(inquisitor), graardor().style(0).wear("Inquisitor's mace").wear(MELEE).carry(inquisitor).left());
+		assertEquals(NOTHING, graardor().wear("Scythe of Vitur").wear(MELEE).carry(inquisitor).left());
+		// a teleport ring, the ammunition, another weapon; the Amulet of blood fury, worn to heal; the Lightbearer
+		assertEquals(NOTHING, graardor().wear("Scythe of Vitur").wear(MELEE).bare("Ultor ring").carry("Ring of dueling", "Dragon arrow",
+			"Osmumten's fang").left());
+		assertEquals(NOTHING, graardor().wear("Scythe of Vitur").wear(MELEE).wear("Amulet of blood fury").carry("Amulet of rancour").left());
+		assertEquals(NOTHING, graardor().wear("Scythe of Vitur").wear(MELEE).wear("Lightbearer").carry("Ultor ring").left());
+		// a blessing into the slot a melee weapon leaves free
+		assertEquals(list("Rada's blessing 4"), graardor().wear("Scythe of Vitur").wear(MELEE).carry("Rada's blessing 4").left());
+		assertEquals(NOTHING, graardor().wear("Twisted bow").wear(RANGED).carry("Rada's blessing 4").left());
+		// a worn piece that does less than an empty slot is asked off, and that is worth something
+		g = graardor().wear("Twisted bow", "Dragon arrow").wear(RANGED).wear("Torva platebody");
+		assertEquals(NOTHING, g.left());
+		assertEquals(list("Torva platebody"), g.off());
+		assertTrue(g.gain() > 0);
+		g.takeOffPieces = false;
+		assertEquals(NOTHING, g.left());
+		assertEquals(NOTHING, g.off());
+		assertTrue(Double.isNaN(g.gain()));
+	}
+
+	@Test
+	public void theSlayerHelmetOnATaskOnly()
+	{
+		Game g = abyssalDemon().wear("Scythe of Vitur").wear(MELEE).carry("Slayer helmet (i)");
+		assertEquals("no task", NOTHING, g.left());
+		assertEquals(list("Slayer helmet (i)"), g.task("Abyssal demons").left());
+		assertEquals("another task", NOTHING, g.task("Hellhounds").left());
+		// worn on the task, it stays
+		assertEquals(NOTHING, abyssalDemon().task("Abyssal demons").wear("Scythe of Vitur").wear(MELEE).wear("Slayer helmet (i)")
+			.carry("Torva full helm").left());
+		// the Salve amulet on the undead, and not with the helmet
+		assertEquals("one of the two, never none", list("Salve amulet(ei)"), vorkath().task("Blue dragons")
+			.wear("Twisted bow", "Dragon arrow").wear(RANGED).carry("Salve amulet(ei)", "Slayer helmet (i)").left());
+		assertEquals("not undead", NOTHING, graardor().wear("Twisted bow", "Dragon arrow").wear(RANGED).carry("Salve amulet(ei)").left());
+	}
+
+	/** A Salve amulet and a Slayer helmet do not add up: with the amulet at work, the helmet is a helmet like any other. */
+	@Test
+	public void theSlayerHelmetWhereASalveAmuletWorks()
+	{
+		assertEquals(list("Torva full helm"), vorkath().task("Blue dragons").wear("Scythe of Vitur").wear(MELEE)
+			.wear("Salve amulet(ei)", "Slayer helmet (i)").carry("Torva full helm").left());
+		assertEquals(list("Masori mask (f)"), vorkath().task("Blue dragons").wear("Twisted bow", "Dragon arrow").wear(RANGED)
+			.wear("Salve amulet(ei)", "Slayer helmet (i)").carry("Masori mask (f)").left());
+		// still to be put on, the amulet takes the helmet's place too
+		assertEquals(list("Torva full helm", "Salve amulet(ei)"), vorkath().task("Blue dragons").wear("Scythe of Vitur").wear(MELEE)
+			.wear("Slayer helmet (i)").bare("Amulet of rancour").carry("Torva full helm", "Salve amulet(ei)").left());
+		// one that is not imbued does nothing for a bow
+		assertEquals(NOTHING, vorkath().task("Blue dragons").wear("Twisted bow", "Dragon arrow").wear(RANGED)
+			.wear("Salve amulet(e)", "Slayer helmet (i)").carry("Masori mask (f)").left());
+		// and none against a monster that is not undead
+		assertEquals(NOTHING, abyssalDemon().task("Abyssal demons").wear("Scythe of Vitur").wear(MELEE)
+			.wear("Salve amulet(ei)", "Slayer helmet (i)").carry("Torva full helm").left());
+		// also with no figure to tell by, the darts not being known
+		assertEquals(NOTHING, abyssalDemon().task("Abyssal demons").wear("Toxic blowpipe").wear(RANGED).wear("Slayer helmet (i)")
+			.carry("Masori mask (f)", "Salve amulet(ei)").left());
+	}
+
+	/** Its effect is on the revenants alone (OSRS Wiki, Amulet of avarice). */
+	@Test
+	public void theAmuletOfAvariceStaysOnAgainstTheRevenantsOnly()
+	{
+		assertEquals(list("Amulet of rancour"), graardor().wear("Scythe of Vitur").wear(MELEE).wear("Amulet of avarice")
+			.carry("Amulet of rancour").left());
+		assertEquals(list("Necklace of anguish"), graardor().wear("Twisted bow", "Dragon arrow").wear(RANGED).wear("Amulet of avarice")
+			.carry("Necklace of anguish").left());
+		Game g = new Game().style(1).attack(7940, "Revenant dragon").wear("Twisted bow", "Dragon arrow").wear(RANGED)
+			.wear("Amulet of avarice").carry("Necklace of anguish");
+		assertEquals(NOTHING, g.left());
+		// nor between two of them, with "Only while fighting" off
+		g.onlyInCombat = false;
+		g.target = null;
+		g.tick += 200;
+		for (int i = 0; i < 200; i++)
+		{
+			assertEquals(NOTHING, g.left());
+		}
+	}
+
+	/** The percentage of the notice on the next tick, to a tenth of a point of the OSRS Wiki calculator's. */
+	private static void percentage(double calculator, Game g)
+	{
+		assertFalse("nothing asked", g.left().isEmpty());
+		assertEquals(calculator, g.gain(), 0.1);
+	}
+
+	/**
+	 * The Dawnbringer never misses in Verzik's first phase, whose shield does not limit it, and the rat bone weapons deal 10
+	 * more on each max hit.
+	 */
+	@Test
+	public void theDawnbringersAndTheRatBoneWeaponsPercentages()
+	{
+		Game g = new Game().attack(8370, "Verzik Vitur").wear("Dawnbringer").wear(MELEE).bare("Ultor ring").carry(MAGIC);
+		percentage(19.7, g);
+		g.prayers.add(Prayer.AUGURY);
+		percentage(18.5, g);
+		percentage(17.4, new Game().attack(7222, "Scurrius").wear("Bone mace", "Fighter torso")
+			.carry("Dragon boots", "Barrows gloves", "Amulet of fury"));
+		g = new Game().attack(7222, "Scurrius").wear("Bone mace").wear(MELEE).bare("Torva platebody", "Primordial boots", "Ultor ring")
+			.carry("Torva platebody", "Primordial boots");
+		g.prayers.add(Prayer.PIETY);
+		percentage(4.7, g);
+		percentage(9.8, new Game().style(1).attack(7222, "Scurrius").wear("Bone shortbow", "Amethyst arrow").wear(RANGED)
+			.bare("Masori body (f)", "Necklace of anguish").carry("Masori body (f)", "Necklace of anguish"));
+		percentage(45.5, new Game().attack(7222, "Scurrius").wear("Bone staff").carry(MAGIC));
+		// the prayer's percentage goes by the same figures: Augury adds damage alone where every hit lands
+		g = new Game().attack(8370, "Verzik Vitur").wear("Dawnbringer").wear(MAGIC);
+		g.next();
+		assertTrue("Augury with the Dawnbringer in the first phase: " + g.prayerGain(), g.prayerGain() > 0 && g.prayerGain() < 8);
+	}
+
+	/** A Check on the blowpipe worn, whose item the game does not give, is of the one in hand. */
+	@Test
+	public void theDartsOfABlowpipeCheckedWhileWorn()
+	{
+		Game g = graardor().wear("Camphor blowpipe").carry("Rosewood blowpipe");
+		g.checks(-1);
+		g.chat("Darts: Adamant dart x 500.");
+		assertEquals((Integer) 810, g.darts().get("camphor"));
+		assertEquals(null, g.darts().get("rosewood"));
+		// one in the inventory is still its own
+		g.checks(Game.id("Rosewood blowpipe"));
+		g.chat("Darts: Dragon dart x 20.");
+		assertEquals((Integer) 11230, g.darts().get("rosewood"));
+		assertEquals((Integer) 810, g.darts().get("camphor"));
+		// a Check of another item worn changes nothing
+		g.wear("Scythe of Vitur");
+		g.checks(-1);
+		g.chat("Darts: Adamant dart x 20.");
+		assertEquals((Integer) 810, g.darts().get("rosewood"));
+	}
+
+	/** RuneLite has the bonuses of the pieces the game does not let the player wear: broken, damaged or out of charges. */
+	@Test
+	public void aBrokenPieceCannotBePutOn()
+	{
+		Game g = graardor().wear("Scythe of Vitur").wear(MELEE).wear("Neitiznot faceguard", "Bandos chestplate", "Bandos tassets")
+			.bare("Infernal cape");
+		g.carryLike(26376, "Torva full helm (damaged)", "Torva full helm");
+		g.carryLike(26378, "Torva platebody (damaged)", "Torva platebody");
+		g.carryLike(26380, "Torva platelegs (damaged)", "Torva platelegs");
+		g.carryLike(99010, "Infernal cape (broken)", "Infernal cape");
+		g.carryLike(99011, "Infernal cape (l)(mangled)", "Infernal cape");
+		assertEquals(NOTHING, g.left());
+		assertEquals(list("Torva platebody"), g.carry("Torva platebody").left());
+		// nor is it a part of a set
+		g = graardor().wear("Dharok's greataxe").carry("Dharok's helm", "Dharok's platebody").carryLike(99012, "Dharok's platelegs 0",
+			"Dharok's platelegs").wear(TORVA);
+		assertEquals(NOTHING, g.left());
+		// a weapon out of charges is held all the same: the pieces that go with it are asked for
+		g = graardor().carry("Torva platebody");
+		g.add(99013, "Arclight (inactive)", ItemEquipmentStats.builder().slot(SwitchSet.WEAPON).aspeed(4).aslash(10).build(), true);
+		g.next();
+		assertEquals("of the weapon in hand", "Arclight (inactive)", g.name(g.worn[SwitchSet.WEAPON]));
+	}
+
+	/**
+	 * What Karil's, Torag's and Ahrim's sets do (OSRS Wiki, each brother's equipment) adds no damage to a monster: with their
+	 * own weapon in hand too, their pieces are pieces like any other. With the Amulet of the damned Karil's and Ahrim's do.
+	 */
+	@Test
+	public void theBarrowsSetsThatAddNoDamage()
+	{
+		String[] karil = {"Karil's coif", "Karil's leathertop", "Karil's leatherskirt"};
+		String[] torag = {"Torag's helm", "Torag's platebody", "Torag's platelegs"};
+		String[] ahrim = {"Ahrim's hood", "Ahrim's robetop", "Ahrim's robeskirt"};
+		assertEquals(NOTHING, graardor().wear("Karil's crossbow", "Bolt rack").wear(RANGED).carry(karil).left());
+		assertEquals(NOTHING, graardor().wear("Torag's hammers").wear(MELEE).carry(torag).left());
+		assertEquals(NOTHING, graardor().wear("Ahrim's staff").wear(MAGIC).carry(ahrim).left());
+		// worn, they are the forgotten ones
+		assertEquals(list(MASORI), graardor().wear("Karil's crossbow", "Bolt rack").wear(karil).carry(MASORI).left());
+		assertEquals(list(TORVA), graardor().wear("Torag's hammers").wear(torag).carry(TORVA).left());
+		assertEquals(list(ANCESTRAL), graardor().wear("Ahrim's staff").wear(ahrim).carry(ANCESTRAL).left());
+		// with the amulet they are whole sets worn, and stay on
+		assertEquals(NOTHING, graardor().wear("Karil's crossbow", "Bolt rack", "Amulet of the Damned").wear(karil).carry(MASORI).left());
+		assertEquals(NOTHING, graardor().wear("Ahrim's staff", "Amulet of the Damned").wear(ahrim).carry(ANCESTRAL).left());
+		assertEquals("Torag's still adds none", list("Torva full helm", "Torva platebody", "Torva platelegs", "Amulet of rancour"),
+			graardor().wear("Torag's hammers", "Amulet of the Damned").wear(torag).carry(TORVA).carry("Amulet of rancour").left());
+	}
+
+	/** Worn for more than the damage it adds now: with its own weapon in hand it is what that weapon was taken out for. */
+	@Test
+	public void guthansAndDharoksSetsWithTheirOwnWeapon()
+	{
+		String[] guthan = {"Guthan's helm", "Guthan's platebody", "Guthan's chainskirt"};
+		assertEquals(list(guthan), graardor().wear("Guthan's warspear").wear(MELEE).carry(guthan).left());
+		assertEquals(NOTHING, graardor().wear("Scythe of Vitur").wear(MELEE).carry(guthan).carry("Guthan's warspear").left());
+		String[] dharok = {"Dharok's helm", "Dharok's platebody", "Dharok's platelegs"};
+		Game g = graardor().wear("Dharok's greataxe").wear(MELEE).carry(dharok);
+		assertEquals("at full hitpoints", list(dharok), g.left());
+		g.hitpoints = 20;
+		assertEquals(list(dharok), g.left());
+		assertTrue("" + g.gain(), g.gain() > 20);
+	}
+
+	/** Verac's set hits through the Defence: its whole set is asked for, and the figures do not count what it adds. */
+	@Test
+	public void aSetTheFiguresDoNotCountHasNoPercentage()
+	{
+		noPercentage(graardor().wear("Verac's flail").wear(MELEE).bare("Primordial boots").carry("Verac's helm", "Verac's brassard",
+			"Verac's plateskirt", "Primordial boots"), "Verac's helm", "Verac's brassard", "Verac's plateskirt", "Primordial boots");
+		// without one of them it is no set, and the rest has a figure
+		Game g = graardor().wear("Verac's flail").wear(MELEE).bare("Primordial boots").carry("Verac's helm", "Verac's brassard",
+			"Primordial boots");
+		assertEquals(list("Primordial boots"), g.left());
+		assertTrue("" + g.gain(), g.gain() > 0);
+		// nor has the prayer one, with the set on
+		g = graardor().wear("Verac's flail", "Verac's helm", "Verac's brassard", "Verac's plateskirt");
+		g.next();
+		assertTrue("" + g.prayerGain(), Double.isNaN(g.prayerGain()));
+	}
+
+	/** Left on for another weapon, a piece worn for its effect is a piece like any other. */
+	@Test
+	public void anEffectTheWeaponDoesNotUseKeepsNothingOn()
+	{
+		String[] melee = {"Torva full helm", "Torva platebody", "Torva platelegs", "Ferocious gloves"};
+		assertEquals("the ranged Void with a melee weapon", list(melee),
+			graardor().wear("Scythe of Vitur").wear(RANGED_VOID).carry(melee).left());
+		assertEquals("the Blood Moon set with a bow", list(MASORI),
+			graardor().wear("Twisted bow", "Dragon arrow").wear(BLOOD_MOON).carry(MASORI).left());
+		// a Slayer helmet or a Salve amulet that is not imbued helps melee only
+		assertEquals(list("Masori mask (f)"), abyssalDemon().task("Abyssal demons").wear("Twisted bow", "Dragon arrow").wear(RANGED)
+			.wear("Slayer helmet").carry("Masori mask (f)").left());
+		assertEquals(NOTHING, abyssalDemon().task("Abyssal demons").wear("Scythe of Vitur").wear(MELEE).wear("Slayer helmet")
+			.carry("Torva full helm").left());
+		assertEquals(list("Necklace of anguish"), vorkath().wear("Twisted bow", "Dragon arrow").wear(RANGED).wear("Salve amulet(e)")
+			.carry("Necklace of anguish").left());
+		assertEquals(NOTHING, vorkath().wear("Scythe of Vitur").wear(MELEE).wear("Salve amulet(e)").carry("Amulet of rancour").left());
+		// the Amulet of the damned, with a whole Barrows set in use only
+		assertEquals(NOTHING, graardor().wear("Dharok's greataxe", "Dharok's helm", "Dharok's platebody", "Dharok's platelegs",
+			"Amulet of the Damned").carry("Amulet of rancour").left());
+		assertEquals(list("Amulet of rancour"), graardor().wear("Scythe of Vitur", "Amulet of the Damned").carry("Amulet of rancour")
+			.left());
+	}
+
+	@Test
+	public void theWholeVoidSetIsAskedForAndStaysOn()
+	{
+		assertEquals(list(RANGED_VOID), graardor().wear("Twisted bow", "Dragon arrow", "Ava's assembler", "Necklace of anguish",
+			"Pegasian boots", "Torva full helm", "Torva platebody", "Torva platelegs", "Ferocious gloves").carry(RANGED_VOID).left());
+		// worn, it is not taken apart for better single pieces
+		assertEquals(NOTHING, graardor().wear("Twisted bow", "Dragon arrow", "Necklace of anguish").wear(RANGED_VOID).carry(MASORI)
+			.carry("Zaryte vambraces").left());
+		// without its helm it is no set
+		assertEquals(NOTHING, graardor().wear("Twisted bow", "Dragon arrow").wear(RANGED).carry("Elite void top", "Elite void robe",
+			"Void knight gloves").left());
+	}
+
+	@Test
+	public void obsidianArmourWithATzhaarWeapon()
+	{
+		String[] obsidian = {"Obsidian helmet", "Obsidian platebody", "Obsidian platelegs"};
+		// worn, it stays on, and the necklace with it
+		assertEquals(NOTHING, graardor().wear("Toktz-xil-ak", "Berserker necklace").wear(obsidian).carry(TORVA)
+			.carry("Amulet of rancour").left());
+		// carried, the set and the necklace are asked for
+		Game g = graardor().wear("Toktz-xil-ak").carry(obsidian).carry("Berserker necklace");
+		assertEquals(list("Obsidian helmet", "Obsidian platebody", "Obsidian platelegs", "Berserker necklace"), g.left());
+		// but not over an amulet that deals more (the OSRS Wiki calculator: 1.05 a second with the rancour, 0.87 without)
+		assertEquals(list(obsidian), g.wear("Amulet of rancour").left());
+		// with a piece missing it is no set, worn or carried
+		assertEquals(NOTHING, graardor().wear("Toktz-xil-ak").wear(TORVA).carry("Obsidian helmet", "Obsidian platebody").left());
+		assertEquals(list(TORVA), graardor().wear("Toktz-xil-ak").wear("Obsidian helmet", "Obsidian platebody").carry(TORVA).left());
+		// with another weapon neither does anything
+		assertEquals(list("Torva full helm", "Torva platebody", "Torva platelegs", "Amulet of rancour"), graardor()
+			.wear("Scythe of Vitur", "Berserker necklace").wear(obsidian).carry(TORVA).carry("Amulet of rancour").left());
+	}
+
+	@Test
+	public void aMoonsSetIsAskedForWithItsOwnWeapon()
+	{
+		// what its extra attacks are worth is not known
+		noPercentage(graardor().wear("Dual macuahuitl").wear(MELEE).carry(BLOOD_MOON), BLOOD_MOON);
+		assertEquals("worn, it stays on", NOTHING, graardor().wear("Dual macuahuitl").wear(MELEE).wear(BLOOD_MOON)
+			.carry("Torva full helm", "Torva platebody").left());
+		assertEquals("with another weapon", NOTHING, graardor().wear("Scythe of Vitur").wear(MELEE).carry(BLOOD_MOON).left());
+		Game g = graardor().wear("Dual macuahuitl").wear(MELEE).carry("Blood Moon helm", "Blood Moon chestplate");
+		assertEquals("not whole", NOTHING, g.left());
+		g.add(99008, "Blood Moon tassets (broken)", ItemEquipmentStats.builder().slot(7).build(), false);
+		assertEquals("one of them broken", NOTHING, g.left());
+		g = graardor().wear("Dual macuahuitl").wear(MELEE).wear("Blood Moon helm", "Blood Moon chestplate")
+			.carry("Torva full helm", "Torva platebody");
+		g.add(99009, "Blood Moon tassets (broken)", ItemEquipmentStats.builder().slot(7).build(), true);
+		assertEquals("a piece that broke while worn still counts", NOTHING, g.left());
+		String[] eclipse = {"Eclipse Moon helm", "Eclipse Moon chestplate", "Eclipse Moon tassets"};
+		assertEquals(list(eclipse), graardor().wear("Eclipse atlatl").wear(RANGED).carry(eclipse).left());
+	}
+
+	/** Worn, it is not an empty slot: nothing is asked for in its place, and what it adds is not known. */
+	@Test
+	public void aWornItemNothingIsKnownOfKeepsItsSlot()
+	{
+		Game g = graardor().wear("Twisted bow", "Dragon arrow").wear(RANGED).bare("Pegasian boots")
+			.carry("Pegasian boots", "Masori body (f)");
+		g.next();
+		assertTrue(g.gain() > 0);
+		noPercentage(g.wearUnknown(99006, "Body of tomorrow", 4), "Pegasian boots");
+		assertTrue("nor for the prayer", Double.isNaN(g.prayerGain()));
+		// nor is its slot's piece of a set the rest of it is asked for
+		g = graardor().wear("Twisted bow", "Dragon arrow").carry(RANGED_VOID);
+		assertEquals(4, g.left().size());
+		assertEquals(NOTHING, g.wearUnknown(99006, "Body of tomorrow", 4).left());
+	}
+
+	/** The vampyre flails are staves by their type, and held for their melee styles. */
+	@Test
+	public void theVampyreFlailsAreMeleeWeapons()
+	{
+		for (String flail : new String[]{"Ivandis flail", "Blisterwood flail", "Rod of Ivandis (10)"})
+		{
+			Game g = new Game().style(1).attack(4427, "Vampyre Juvinate").wear(flail, "Torva full helm", "Torva platebody")
+				.carry("Occult necklace", "Ancestral robe bottom", "Torva platelegs");
+			assertEquals(flail, list("Torva platelegs"), g.left());
+			assertTrue(flail + " " + g.gain(), g.gain() > 0);
+			// nor is the melee prayer the wrong one
+			g.prayers.add(Prayer.PIETY);
+			for (int i = 0; i < 10; i++)
+			{
+				g.next();
+				assertEquals(flail, null, g.plugin.prayerNotice());
+			}
+		}
+		// nor does a flail use the tome of the spell last set on autocast
+		Game g = graardor().wear("Blisterwood flail", "Tome of Fire").carry("Avernic defender");
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, 51);
+		assertEquals(list("Avernic defender"), g.left());
+		// any other staff is held for its magic, whatever style is on
+		assertEquals(list("Occult necklace"), graardor().wear("Kodai wand").carry("Occult necklace", "Torva platelegs").left());
+	}
+
+	/** With a spell on autocast they are staves like any other (OSRS Wiki, a page each: they can autocast). */
+	@Test
+	public void theVampyreStavesCastSpellsToo()
+	{
+		String[] robes = {"Occult necklace", "Ancestral robe top", "Ancestral robe bottom"};
+		for (String staff : new String[]{"Rod of Ivandis (10)", "Ivandis flail", "Blisterwood flail"})
+		{
+			Game g = new Game().style(4).attack(4427, "Vampyre Juvinate").wear(staff).carry(robes).carry("Torva platelegs");
+			g.varbits.put(VarbitID.AUTOCAST_SPELL, 16);
+			assertEquals(staff, list(robes), g.left());
+			assertTrue(staff + " " + g.gain(), g.gain() > 0);
+		}
+	}
+
+	/** The Eclipse atlatl and the Hunter's spear aim by the ranged bonus and hit by the melee strength bonus. */
+	@Test
+	public void theRangedWeaponsThatHitByStrength()
+	{
+		for (String weapon : new String[]{"Eclipse atlatl", "Hunter's spear"})
+		{
+			// over the anguish: 10 of accuracy and 8 of strength, against 15 and none; there is no formula for it here
+			noPercentage(graardor().wear(weapon, "Necklace of anguish").carry("Amulet of fury"), "Amulet of fury");
+			assertEquals(weapon, NOTHING, graardor().wear(weapon, "Amulet of fury").carry("Necklace of anguish").left());
+			// the Slayer helmet that is not imbued stays on
+			assertEquals(weapon, NOTHING, abyssalDemon().task("Abyssal demons").wear(weapon, "Slayer helmet").carry("Masori mask (f)")
+				.left());
+			// nor for the prayer
+			Game g = graardor().wear(weapon);
+			g.next();
+			assertTrue(weapon + " " + g.prayerGain(), Double.isNaN(g.prayerGain()));
+		}
+	}
+
+	/**
+	 * The atlatl uses the melee bonuses of the Slayer helmet and of the Salve amulets (OSRS Wiki, Eclipse atlatl): the ones
+	 * that are not imbued are asked for too. Of the Hunter's spear its page does not say it. No other ranged weapon does.
+	 */
+	@Test
+	public void theHelmetAndTheAmuletNotImbuedWithTheAtlatl()
+	{
+		for (String weapon : new String[]{"Eclipse atlatl", "Hunter's spear", "Twisted bow"})
+		{
+			boolean atlatl = weapon.equals("Eclipse atlatl");
+			assertEquals(weapon, atlatl ? list("Slayer helmet") : NOTHING, abyssalDemon().task("Abyssal demons")
+				.wear(weapon, "Masori mask (f)").carry("Slayer helmet").left());
+			assertEquals(weapon, atlatl ? list("Salve amulet(e)") : NOTHING, vorkath().wear(weapon, "Necklace of anguish")
+				.carry("Salve amulet(e)").left());
+			// against a monster that is not undead it is an amulet like any other, and worth nothing
+			assertEquals(weapon, NOTHING, graardor().wear(weapon, "Necklace of anguish").carry("Salve amulet(e)").left());
+		}
+	}
+
+	@Test
+	public void aPieceInNotesCannotBePutOn()
+	{
+		Game g = graardor().wear("Scythe of Vitur").wear(MELEE).bare("Primordial boots").carryNoted(99005, "Primordial boots");
+		assertEquals(NOTHING, g.left());
+		assertEquals(list("Primordial boots"), g.carry("Primordial boots").left());
+		assertEquals("what the inventory marks", Game.id("Primordial boots"), g.plugin.pieceOf(Game.id("Primordial boots")));
+		assertEquals("the notes are not marked", -1, g.plugin.pieceOf(99005));
+		// a note is no part of a set, no weapon to point at and no bolts to put on
+		assertEquals(NOTHING, graardor().wear("Dharok's greataxe").wear(TORVA).carry("Dharok's helm", "Dharok's platebody")
+			.carryNoted(99005, "Dharok's platelegs").left());
+		g = graardor().wear("Abyssal whip").wear(MELEE).carryNoted(99005, "Scythe of Vitur");
+		g.weaponNotice = true;
+		for (int i = 0; i < 10; i++)
+		{
+			g.next();
+		}
+		assertEquals(null, g.plugin.weaponAdvice());
+		g = graardor().wear("Abyssal whip").wear(MELEE).carry("Scythe of Vitur");
+		g.weaponNotice = true;
+		for (int i = 0; i < 10; i++)
+		{
+			g.next();
+		}
+		assertEquals(Game.id("Scythe of Vitur"), g.plugin.weaponAdvice().itemId);
+	}
+
+	@Test
+	public void quietWithNoWeaponInHand()
+	{
+		Game g = graardor().carry(MELEE).carry("Scythe of Vitur").wear("Twisted buckler");
+		assertEquals(NOTHING, g.left());
+		assertEquals(NOTHING, g.off());
+		g.onlyInCombat = false;
+		assertEquals(NOTHING, g.left());
+		assertEquals(MELEE.length, g.equip("Scythe of Vitur").left().size());
+	}
+
+	@Test
+	public void aBlowpipeWithItsDartsNotKnownStillHasItsPieces()
+	{
+		Game g = graardor().wear("Toxic blowpipe").carry(RANGED);
+		noPercentage(g, RANGED);
+		assertTrue("nor for the prayer", Double.isNaN(g.prayerGain()));
+		// after a Check they are
+		g.chat("Darts: Dragon dart x 1,234. Scales: 16,383 (100.0%).");
+		assertEquals(list(RANGED), g.left());
+		assertTrue("" + g.gain(), g.gain() > 10);
+		assertTrue("" + g.prayerGain(), g.prayerGain() > 10);
+	}
+
+	@Test
+	public void onlyAMonsterIsAFight()
+	{
+		Game g = new Game().style(1).wear("Scythe of Vitur").carry(MELEE);
+		assertEquals("nothing fought", NOTHING, g.left());
+		assertEquals("a pet", NOTHING, g.attack(GRAARDOR, "General Graardor", "Attack", true).left());
+		assertEquals("a banker", NOTHING, g.attack(99997, "Someone at a bank", "Bank", false).left());
+		// a monster the table does not have yet: the pieces, without a figure
+		noPercentage(g.attack(99999, "Horror of tomorrow"), MELEE);
+		// it is remembered as any other, for a minute, and let go with the next one attacked
+		g.target = null;
+		for (int i = 0; i < 100; i++)
+		{
+			assertEquals("tick " + i, list(MELEE), g.left());
+		}
+		assertEquals("a minute later", NOTHING, g.left());
+		assertEquals("met again", list(MELEE), g.attack(99999, "Horror of tomorrow").left());
+		// an id the table does not have, of a monster it has
+		assertEquals(list(MELEE), g.attack(99998, "General Graardor").left());
+		assertTrue("" + g.gain(), g.gain() > 0);
+		// with "Only while fighting" off, anywhere
+		g = new Game().style(1).wear("Scythe of Vitur").carry(MELEE);
+		g.onlyInCombat = false;
+		assertEquals(list(MELEE), g.left());
+	}
+}
