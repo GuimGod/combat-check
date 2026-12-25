@@ -16,7 +16,7 @@ import org.junit.Test;
 
 /**
  * The Confliction gauntlets (confliction_sets.tsv, tools/gen_confliction.py): with a magic weapon of one hand the accuracy
- * is rolled the calculator's way for them; Tumeken's shadow, two-handed, gets their bonuses only. The Eye of Ayak, the
+ * is rolled their way ({@link HitChance#confliction}); Tumeken's shadow, two-handed, gets their bonuses only. The Eye of Ayak, the
  * Sanguinesti staff, the Kodai wand and the Shadow with the gauntlets and with the Tormented bracelet, against the Nylocas
  * Hagios, Verzik's second and third phases, Vorkath, Kree'arra and an Abyssal demon.
  */
@@ -56,15 +56,17 @@ public class ConflictionTest
 	}
 
 	@Test
-	public void theRollIsTheCalculators()
+	public void theGauntletsRollBetter()
 	{
-		// BaseCalc.getConflictionGauntletsAccuracyRoll: the double roll over one plus it less the single roll
 		long attack = 30000;
 		long defence = 20000;
-		double single = StyleCalc.chance(attack, defence);
-		double twice = StyleCalc.fangChance(attack, defence);
-		assertEquals(twice / (1 + twice - single), StyleCalc.conflictionChance(attack, defence), 1e-12);
-		assertTrue(StyleCalc.conflictionChance(attack, defence) > single);
+		SetCalc.Loadout gauntlets = new SetCalc.Loadout();
+		gauntlets.conflictionGauntlets = true;
+		double single = HitChance.standard(attack, defence);
+		assertEquals(HitChance.confliction(attack, defence), SetCalc.magicChance(gauntlets, attack, defence), 0);
+		assertTrue(SetCalc.magicChance(gauntlets, attack, defence) > single);
+		gauntlets.twoHanded = true;
+		assertEquals(single, SetCalc.magicChance(gauntlets, attack, defence), 0);
 		List<String> none = java.util.Collections.emptyList();
 		SetCalc.Loadout l = new SetCalc.Loadout();
 		SetEffects.wornSets(l, java.util.Arrays.asList("Eye of Ayak", "Confliction gauntlets"));

@@ -21,7 +21,8 @@ import org.junit.Test;
 public class EngineBoundaryTest
 {
 	private static final String[] ENGINE = {"SetCalc", "SetEffects", "StyleCalc", "StyleData", "SwitchSet", "CoxScaling",
-		"DefenceDrains", "TobScaling", "ToaScaling", "MonsterLevels", "Weapons", "RemoteData", "MissingPieces"};
+		"DefenceDrains", "TobScaling", "ToaScaling", "MonsterLevels", "Weapons", "RemoteData", "MissingPieces", "KillTime",
+		"Ammunition", "HitChance", "FightPhases", "MonsterRules", "WeaponKinds", "Vampyres", "WornBonuses", "WornSets", "Levels"};
 
 	@Test
 	public void noEngineClassNamesThePlugin() throws IOException

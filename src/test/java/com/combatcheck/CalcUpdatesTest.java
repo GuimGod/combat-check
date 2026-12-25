@@ -43,27 +43,17 @@ public class CalcUpdatesTest
 	}
 
 	/**
-	 * A demonbane weapon's bonus in whole numbers, as the calculator adds it (x + x * percent / 100, rounded down), its
-	 * percentage first scaled by the demon's share: a max hit of 125 with the Emberlight on Yama (120%: 84%) is 230, which
-	 * the multiplier in floating point made 229; on Dreadnoth (25%) the Scorching bow's 30% is 7%.
+	 * A demonbane weapon's bonus is rounded down once, at the end, in whole numbers: a max hit of 125 with the Emberlight on
+	 * Yama (120% of its 70%: 84%) is 230, which the multiplier in floating point made 229.
 	 */
 	@Test
 	public void theDemonbaneBonusIsInWholeNumbers()
 	{
-		SetCalc.Target yama = new SetCalc.Target();
-		yama.demon = true;
-		yama.demonbane = 120;
-		assertEquals(84, SetCalc.demonbane(yama, 70));
-		assertEquals(230, SetCalc.withDemonbane(125, yama, 70));
+		assertEquals(230, WeaponKinds.withDemonbane(125, 70, 120));
 		assertEquals("the floating point way", 229, (long) (125 * (1 + 84 / 100.0)));
-		SetCalc.Target dreadnoth = new SetCalc.Target();
-		dreadnoth.demon = true;
-		dreadnoth.demonbane = 25;
-		assertEquals(7, SetCalc.demonbane(dreadnoth, 30));
-		assertEquals(17, SetCalc.demonbane(dreadnoth, 70));
-		SetCalc.Target notADemon = new SetCalc.Target();
-		notADemon.demonbane = 25;
-		assertEquals(100, SetCalc.withDemonbane(100, notADemon, 70));
+		// Dreadnoth takes a quarter of the Scorching bow's 30%: 7.5%, not 7%
+		assertEquals(215, WeaponKinds.withDemonbane(200, 30, 25));
+		assertEquals(100, WeaponKinds.withDemonbane(100, 0, 25));
 	}
 
 	/**
@@ -83,15 +73,15 @@ public class CalcUpdatesTest
 		SetCalc.Target t = new SetCalc.Target();
 		// max 40, every shot lands: the plain shot's mean 20; the effect's 0 to 48, a 0 raised to 1: (1 + 1 + ... + 48) / 49
 		double effect = (1 + 48.0 * 49 / 2) / 49;
-		double shot = SetCalc.withBolt(SetCalc.ONYX, false, false, p, t, 40, 20, SetCalc.NO_SCALE, SetCalc.NO_SCALE, 0, 1);
+		double shot = SetCalc.withBolt(SetCalc.ONYX, false, false, p, t, 40, 20, SetCalc.NO_SCALE, SetCalc.NO_SCALE, null, 1);
 		assertEquals(0.89 * 20 + 0.11 * effect, shot, 1e-9);
 		// half the shots land: the effect on half as many
-		double half = SetCalc.withBolt(SetCalc.ONYX, false, false, p, t, 40, 10, SetCalc.NO_SCALE, SetCalc.NO_SCALE, 0, 0.5);
+		double half = SetCalc.withBolt(SetCalc.ONYX, false, false, p, t, 40, 10, SetCalc.NO_SCALE, SetCalc.NO_SCALE, null, 0.5);
 		assertEquals(0.89 * 10 + 0.5 * 0.11 * effect, half, 1e-9);
-		double ascension = SetCalc.withBolt(SetCalc.ONYX, false, true, p, t, 40, 20, SetCalc.NO_SCALE, SetCalc.NO_SCALE, 0, 1);
+		double ascension = SetCalc.withBolt(SetCalc.ONYX, false, true, p, t, 40, 20, SetCalc.NO_SCALE, SetCalc.NO_SCALE, null, 1);
 		assertEquals(0.945 * 20 + 0.055 * effect, ascension, 1e-9);
 		t.undead = true;
-		assertEquals(20, SetCalc.withBolt(SetCalc.ONYX, false, false, p, t, 40, 20, SetCalc.NO_SCALE, SetCalc.NO_SCALE, 0, 1),
+		assertEquals(20, SetCalc.withBolt(SetCalc.ONYX, false, false, p, t, 40, 20, SetCalc.NO_SCALE, SetCalc.NO_SCALE, null, 1),
 			0);
 		// with no bolts on, the gain shown is over the next best kind carried, not over the worst
 		boolean[] three = {false, true, true, true};
@@ -167,7 +157,7 @@ public class CalcUpdatesTest
 			assertEquals(String.valueOf(id), -100, data.monster(id).magic);
 		}
 		assertEquals("Phantom Muspah", data.monster(12074).name);
-		assertTrue("Ba-Ba's baboon in the Tombs", data.monster(11781).toa && data.monster(11781).toaRoom);
+		assertTrue("Ba-Ba's baboon in the Tombs", data.monster(11781).toa);
 	}
 
 	/**

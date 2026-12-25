@@ -79,13 +79,13 @@ final class OcellusLastPhase
 	}
 
 	/** His levels, with the Defence of the last quadrant once in it. */
-	DefenceDrains.Levels levels(Object npc, DefenceDrains.Levels full)
+	Levels levels(Object npc, Levels full)
 	{
 		if (!last.contains(npc))
 		{
 			return full;
 		}
-		DefenceDrains.Levels l = full.copy();
+		Levels l = full.copy();
 		l.defence = LAST_DEFENCE;
 		return l;
 	}
@@ -100,7 +100,7 @@ final class OcellusLastPhase
 	 * Ocellus in each moment of the phase, for what must not change with them: {@code t} at the most and the least Defence of
 	 * the phase and at the last quadrant's, each with his bonuses up ({@code row}'s) and down.
 	 */
-	static List<SetCalc.Target> moments(StyleData.Monster row, DefenceDrains.Levels full, Consumer<SetCalc.Target> rest)
+	static List<SetCalc.Target> moments(StyleData.Monster row, Levels full, Consumer<SetCalc.Target> rest)
 	{
 		List<SetCalc.Target> all = new ArrayList<>();
 		for (int defence : defences(row))

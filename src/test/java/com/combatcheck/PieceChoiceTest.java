@@ -32,7 +32,12 @@ import org.junit.Test;
  */
 public class PieceChoiceTest
 {
+	private static final int CAPE = 1;
+	private static final int BODY = 4;
+	private static final int GLOVES = 9;
+	private static final int BOOTS = 10;
 	private static final int RING = 12;
+	private static final int MATOMENOS = 8366;
 
 	/** The whip with all the melee gear on, and Piety. */
 	private static PiecesTest.Game whip(int id, String monster)
@@ -126,6 +131,116 @@ public class PieceChoiceTest
 		for (g.boost = 0; g.boost < 20; g.boost++)
 		{
 			assertEquals("+" + g.boost, NOTHING, g.left());
+		}
+	}
+
+	/**
+	 * Ice Barrage holds a Nylocas Matomenos for certain from a roll of 22,032 (OSRS Wiki, Nylocas Matomenos). With 103 worn and
+	 * Augury it is 132 x 167 = 22,044. Either of a ring and boots that take 5 away for some damage makes it uncertain: none
+	 * is asked for. At 102 one of the two still leaves it certain, 136 x 162 = 22,032: the boots, 124% of 30 for 119%.
+	 */
+	@Test
+	public void piecesThatEachBreakAFreeze()
+	{
+		PiecesTest.Game g = matomenos(65);
+		g.add(2, "A ring", ItemEquipmentStats.builder().slot(RING).amagic(5).build(), true);
+		g.add(3, "Boots", ItemEquipmentStats.builder().slot(BOOTS).amagic(5).build(), true);
+		g.add(4, "Another ring", ItemEquipmentStats.builder().slot(RING).mdmg(2).build(), false);
+		g.add(5, "Other boots", ItemEquipmentStats.builder().slot(BOOTS).mdmg(5).build(), false);
+		assertEquals(NOTHING, g.left());
+		g.boost = 3;
+		assertEquals(list("Other boots"), g.left());
+		assertEquals(100 * (mean(37) / mean(35) - 1), g.gain(), 1e-9);
+	}
+
+	/**
+	 * Of two pieces, one makes the freeze certain, 132 x 170 = 22,440, and the other would undo it, 132 x 164 = 21,648: only
+	 * the first is asked for, with no figure, as nothing is certain without it.
+	 */
+	@Test
+	public void aPieceThatWouldUndoTheFreezeAnotherMakesCertain()
+	{
+		PiecesTest.Game g = matomenos(60);
+		g.add(2, "A ring", ItemEquipmentStats.builder().slot(RING).amagic(6).build(), true);
+		g.add(3, "Another ring", ItemEquipmentStats.builder().slot(RING).mdmg(2).build(), false);
+		g.add(4, "A robe", ItemEquipmentStats.builder().slot(BODY).amagic(12).build(), false);
+		assertEquals(list("A robe"), g.left());
+		assertTrue("" + g.gain(), Double.isNaN(g.gain()));
+	}
+
+	/**
+	 * A ring of accuracy alone. With the freeze certain at 118, 156 x 142 = 22,152, and not at 99, 132 x 142 = 18,744, it is
+	 * asked for while the potion is on too: the damage of now is the same, and it will hold the monster at more of the levels.
+	 * With the freeze certain at them all it never is.
+	 */
+	@Test
+	public void accuracyThatKeepsTheFreezeAsThePotionWearsOff()
+	{
+		PiecesTest.Game g = matomenos(50);
+		g.add(2, "A ring", ItemEquipmentStats.builder().slot(RING).amagic(25).build(), false);
+		g.boost = 19;
+		assertEquals(list("A ring"), g.left());
+		assertEquals(0, g.gain(), 1e-9);
+		g.boost = 0;
+		assertEquals(list("A ring"), g.left());
+
+		g = matomenos(75);
+		g.add(2, "A ring", ItemEquipmentStats.builder().slot(RING).amagic(25).build(), false);
+		assertEquals(NOTHING, g.left());
+		g.boost = 19;
+		assertEquals(NOTHING, g.left());
+	}
+
+	/** The Kodai wand (28 of accuracy, 15% of damage), Ice Barrage and Augury, and a cape of so much accuracy. */
+	private static PiecesTest.Game matomenos(int accuracy)
+	{
+		PiecesTest.Game g = new PiecesTest.Game().attack(MATOMENOS, "Nylocas Matomenos").wear("Kodai wand");
+		g.add(1, "A cape", ItemEquipmentStats.builder().slot(CAPE).amagic(accuracy).build(), true);
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, 46);
+		g.prayers.add(Prayer.AUGURY);
+		return g;
+	}
+
+	/**
+	 * A shield with more damage and less accuracy than the one worn, for the same freeze. With Augury and Magic 99 neither is
+	 * enough, 132 x 165 = 21,780 at the most: it is asked for with no figure. With 100 only the one worn is, 134 x 165 = 22,110
+	 * for 134 x 162 = 21,708, and it stays on. From 102 on both are, 136 x 162 = 22,032, and a max hit of 38 is better than 37:
+	 * 742 over 39 hits for 704 over 38.
+	 */
+	@Test
+	public void aFreezeThatOnlyTheWornShieldMakesCertain()
+	{
+		PiecesTest.Game g = new PiecesTest.Game().attack(MATOMENOS, "Nylocas Matomenos").wear("Ancient sceptre",
+			"Ancestral robe top", "Ancestral robe bottom", "Occult necklace", "Tome of Fire").carry("Elidinis' ward");
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, 46);
+		g.prayers.add(Prayer.AUGURY);
+		assertEquals(list("Elidinis' ward"), g.left());
+		assertTrue("" + g.gain(), Double.isNaN(g.gain()));
+		for (int boost : new int[]{1, 2, 3, 10, 19})
+		{
+			g.boost = boost;
+			assertEquals("+" + boost, boost < 3 ? NOTHING : list("Elidinis' ward"), g.left());
+			assertEquals("+" + boost, boost < 3 ? Double.NaN : 100 * (742 / 39.0 / (704 / 38.0) - 1), g.gain(), 1e-9);
+		}
+	}
+
+	/**
+	 * The Hueycoatl's tail takes 9 of a hit at the most with crush the highest attack bonus and 4 with any other (OSRS Wiki, The
+	 * Hueycoatl/Strategies). The gloves and the boots each make magic the highest, 81 or 83 over 80: neither is asked for,
+	 * though the other alone would lower the damage too. With more crush on they both are.
+	 */
+	@Test
+	public void piecesThatEachLowerWhatTheTailTakes()
+	{
+		for (int crush : new int[]{30, 60})
+		{
+			PiecesTest.Game g = new PiecesTest.Game().attack(14014, "The Hueycoatl").wear("Ancient sceptre");
+			g.add(1, "A cape", ItemEquipmentStats.builder().slot(CAPE).acrush(crush).amagic(55).build(), true);
+			g.add(2, "Gloves", ItemEquipmentStats.builder().slot(GLOVES).amagic(6).build(), false);
+			g.add(3, "Boots", ItemEquipmentStats.builder().slot(BOOTS).amagic(8).build(), false);
+			g.varbits.put(VarbitID.AUTOCAST_SPELL, 9);
+			assertEquals(crush == 30 ? NOTHING : list("Gloves", "Boots"), g.left());
+			assertTrue("" + g.gain(), crush == 30 || g.gain() > 0);
 		}
 	}
 

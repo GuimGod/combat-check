@@ -15,6 +15,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import org.junit.Test;
 
 /**
@@ -23,14 +25,22 @@ import org.junit.Test;
  */
 public class VariantsTest
 {
-	/** What every rule kept by name says of an item: the same for a dress and its item. */
+	/**
+	 * What the rules kept by name say of an item: the same for a dress and its item. Not the Corpbane weapons, whose list on
+	 * the OSRS Wiki has no "(cr)" or "(bh)" spear: the plugin reads those as the plain ones ({@link Variants#base}).
+	 */
 	private static String rules(String name)
 	{
 		StringBuilder s = new StringBuilder();
 		s.append(SetEffects.keep(name)).append(SetEffects.carriedForUse(name)).append(SetEffects.maskKind(name))
-			.append(SetEffects.salveKind(name)).append(SetEffects.crystalWeight(name)).append(SetEffects.gauntletItem(name))
+			.append(SetEffects.salveKind(name)).append(WornSets.crystalSteps(name)).append(WornSets.crystalBow(name))
 			.append(SetEffects.isBlessing(name)).append(Weapons.inquisitorWeight(name)).append(Weapons.isFang(name))
-			.append(Weapons.isTzhaarWeapon(name)).append(Weapons.cannotAttackUncharged(name));
+			.append(WeaponKinds.obsidian(name)).append(Weapons.cannotAttackUncharged(name))
+			.append(WeaponKinds.demonbane(name)).append(WeaponKinds.abyssal(name))
+			.append(WeaponKinds.twoHits(name)).append(WeaponKinds.smokeStaff(name)).append(WeaponKinds.hurtsLeafy(name, null))
+			.append(WeaponKinds.hurtsLeafy(null, name)).append(WeaponKinds.pickaxeLevel(name))
+			.append(Vampyres.harms(3, name, null, false)).append(Vampyres.harms(2, name, null, false))
+			.append(Vampyres.harms(2, null, name, false)).append(WornSets.amuletElement(Collections.singletonList(name)));
 		for (String cls : new String[]{StyleCalc.MELEE, StyleCalc.RANGED, StyleCalc.MAGIC})
 		{
 			s.append(SetEffects.voidKind(Collections.singletonList(name), cls));
@@ -68,7 +78,7 @@ public class VariantsTest
 					+ data.category(item));
 			}
 			// the ammunition a ranged weapon fires
-			if (Weapons.listed(dress) && !Weapons.listed(item))
+			if (Ammunition.knownWeapon(dress) && !Ammunition.knownWeapon(item))
 			{
 				wrong.add(dress + " " + dressName + " fires its list, " + item + " has none");
 			}
@@ -96,6 +106,7 @@ public class VariantsTest
 		}
 		assertEquals(3, byClass.size());
 		int compared = 0;
+		Set<String> none = new TreeSet<>();
 		for (Map.Entry<Integer, Integer> e : Variants.all().entrySet())
 		{
 			String category = data.category(e.getValue());
@@ -112,11 +123,18 @@ public class VariantsTest
 			}
 			String before = k.loadout.weaponName;
 			String beforeCategory = k.loadout.category;
+			int beforeSpell = k.loadout.spell;
 			try
 			{
+				// Fire Surge, for the staves that cast: without a spell they would have no figure to compare
+				k.loadout.spell = 51;
 				k.loadout.category = category;
 				k.loadout.weaponName = Variants.name(e.getValue());
 				double item = SetCalc.perTick(k.loadout, k.player, k.target, false);
+				if (item < 0)
+				{
+					none.add(Variants.name(e.getValue()));
+				}
 				k.loadout.weaponName = Variants.name(e.getKey());
 				double dress = SetCalc.perTick(k.loadout, k.player, k.target, false);
 				assertEquals(k.loadout.weaponName + " as " + Variants.name(e.getValue()), item, dress, 1e-12);
@@ -126,8 +144,11 @@ public class VariantsTest
 			{
 				k.loadout.weaponName = before;
 				k.loadout.category = beforeCategory;
+				k.loadout.spell = beforeSpell;
 			}
 		}
+		assertEquals("with no figure to compare",
+			new TreeSet<>(Arrays.asList("Sanguinesti staff (uncharged)", "Tumeken's shadow (uncharged)")), none);
 		assertTrue("weapons compared: " + compared, compared > 300);
 	}
 

@@ -21,26 +21,25 @@ import java.util.Locale;
  * Anything this class does not know is left out: such a weapon is reported by
  * {@link #plain(Loadout)} so that no figure is shown.
  *
- * <p>The fights the OSRS Wiki calculator has rules of its own for are counted as it counts them: the Chambers
- * of Xeric's, the Tombs of Amascut's (Tumeken's shadow four times, Osmumten's fang's double roll the raid's
- * way, the Keris partisan of the sun below a quarter of the hitpoints, the defence roll by the raid level),
- * Verzik's first phase and the Hueycoatl's tail (each hit limited), the Nightmare's totems (magic twice), the
- * monsters every attack of a class lands at the max hit on, and the Corporeal Beast (half of each hit but
- * magic's and a corpbane stab's). The Royal Titans get no ranged figure: their ranged accuracy depends on
- * whether they stand in melee distance, which is not known here.
+ * <p>The chance to hit is {@link HitChance}'s, and what a weapon, a worn piece or a monster does by a rule of its own is in
+ * {@link WeaponKinds}, {@link Vampyres}, {@link WornSets}, {@link WornBonuses} and {@link MonsterRules}, all written from the
+ * OSRS Wiki's pages. The sums here take the steps in the order of the OSRS Wiki DPS calculator, and so do the rules that are
+ * still in them: the Tombs of Amascut's (Tumeken's shadow four times, the Keris partisan of the sun below a quarter of the
+ * hitpoints, the defence roll by the raid level), the Nightmare's totems (magic twice) and the monsters every attack of a
+ * class lands at the max hit on. The Royal Titans get no ranged figure: their ranged accuracy depends on whether they stand
+ * in melee distance, which is not known here. The Wardens of the Tombs' second phase get none at all: every attack lands
+ * there and the accuracy goes to the damage, by a formula that is not published.
  *
- * <p>Ruby and diamond bolts (e) are counted with the monster's current health; the other enchanted bolts
- * are not. Dizana's quiver charged, the blessed one and Dizana's max cape add 10 ranged accuracy and 1 ranged strength
+ * <p>Ruby bolts (e) are counted with the monster's current health, diamond and onyx ones by their own rules; the effects of
+ * the other enchanted bolts are not counted. Dizana's quiver charged, the blessed one and Dizana's max cape add 10 ranged accuracy and 1 ranged strength
  * to the arrows and bolts the weapon shoots ({@link #QUIVER_ACCURACY}; not to javelins, as the OSRS Wiki says and the
  * calculator does not). Not counted: anything a monster does during the fight.
  */
 final class SetCalc
 {
 	/**
-	 * What Dizana's quiver adds to the arrows and bolts the weapon shoots: the calculator's calculateEquipmentBonusesFromGear
-	 * (its cape "Dizana's max cape", "Blessed Dizana's quiver" or the charged "Dizana's quiver", and ammunition of the
-	 * weapon's list) and the OSRS Wiki (Blessed Dizana's quiver: "an additional +1 Ranged Strength and +10 Ranged accuracy
-	 * is applied to stored arrows and bolts"; Dizana's max cape: "retains the perks of the blessed Dizana's quiver").
+	 * What Dizana's quiver charged, the blessed one and Dizana's max cape add to the arrows and bolts the weapon shoots (OSRS
+	 * Wiki, the page of each).
 	 */
 	static final int QUIVER_ACCURACY = 10;
 	static final int QUIVER_STRENGTH = 1;
@@ -90,6 +89,8 @@ final class SetCalc
 		boolean dharokSet;
 		/** Ahrim's whole set with the Amulet of the damned: a quarter of the spells deal 30% more. */
 		boolean ahrimsSet;
+		/** Karil's whole set with the Amulet of the damned: now and then a second hit ({@link WornSets#karilsSecondHit}). */
+		boolean karilsSet;
 		/** The whole obsidian armour: with a TzHaar weapon, a tenth more accuracy and max hit. */
 		boolean obsidianSet;
 		/** A Berserker necklace: with a TzHaar weapon, a fifth more damage on each hit. */
@@ -107,15 +108,17 @@ final class SetCalc
 		 * with arrows or bolts shot ({@link #ammo}), {@link #QUIVER_ACCURACY} and {@link #QUIVER_STRENGTH} more.
 		 */
 		boolean dizanaQuiver;
-		/** Efaritay's aid worn: a vampyre of tier 2 takes damage from any weapon. */
+		/** Efaritay's aid worn, for the vampyres ({@link Vampyres}). */
 		boolean efaritay;
 		/** The Confliction gauntlets worn: with a weapon of one hand, magic rolls its accuracy their way. */
 		boolean conflictionGauntlets;
 		/**
 		 * The element of the amulet worn that adds 2 to the base max hit of a spell of its element ("fire" for the Amulet
-		 * of fire), "all" for the Elemental amulet, null for none (the calculator's hasMatchingElementalAmulet).
+		 * of fire), "all" for the Elemental amulet, null for none ({@link WornSets#amuletElement}).
 		 */
 		String elementalAmulet;
+		/** The Chaos gauntlets worn: more on the base max hit of a bolt spell ({@link WornBonuses#CHAOS_GAUNTLETS}). */
+		boolean chaosGauntlets;
 		/** The weapon takes both hands (the game's item data). */
 		boolean twoHanded;
 		/** The Blood moon set with the Dual macuahuitl: its attacks come sooner, which this class does not count. */
@@ -170,6 +173,8 @@ final class SetCalc
 	static final class Target
 	{
 		String name = "";
+		/** Its npc id, for a rule of one form of a monster alone ({@link MonsterRules#dousedTakesMaxHit}). */
+		int npcId;
 		int defenceLevel;
 		int stab;
 		int slash;
@@ -196,13 +201,6 @@ final class SetCalc
 		 * Magicks (the Archive Guardian).
 		 */
 		String immune = "";
-		/** Zulrah: a hit above this is rolled again between 45 and 50. 0 for every other monster. */
-		int cap;
-		/**
-		 * The Fragment of Seren: a hit above this becomes a random this, this + 1 or this + 2, never more than the hit
-		 * (the calculator's linearMinTransformer(2, 22)). 0 for every other monster.
-		 */
-		int damageCap;
 		/** The Salve amulet works on it. */
 		boolean undead;
 		/** The player is on a Slayer task of this monster: the Slayer helmet works on it. */
@@ -214,10 +212,7 @@ final class SetCalc
 		boolean leafy;
 		/** A monster of the Chambers of Xeric: the Twisted bow scales with up to 350 magic instead of 250. */
 		boolean xerician;
-		/**
-		 * A vampyre's tier, 0 for none: tier 3 takes damage only from the vampyrebane weapons, tier 2 also from the silver
-		 * ones and with Efaritay's aid (the calculator's isImmune).
-		 */
+		/** A vampyre's tier, 0 for none ({@link Vampyres}). */
 		int vampyre;
 		/** What each hit that lands is divided by, rounded down, for melee, ranged and magic (1 for no division). */
 		int meleeDivisor = 1;
@@ -237,26 +232,22 @@ final class SetCalc
 		boolean meleeLands;
 		/** A hit that lands kills it, whatever the hit: every attack deals its hitpoints (Scurrius's rats, the Flowers). */
 		boolean oneHit;
-		/**
-		 * Araxxor's Acidic, Mirrorback and Ruptura araxytes: every attack lands at the max hit with the Noxious halberd, with a
-		 * crush style while crush is the highest attack bonus worn, and with a crossbow while ranged is (the calculator's for
-		 * the Acidic and the Mirrorback, the OSRS Wiki's for the Ruptura too).
-		 */
+		/** One of Araxxor's araxytes that some attacks always deal their max hit to ({@link MonsterRules#araxyteTakesMaxHit}). */
 		boolean araxyteMax;
 		/**
-		 * The Abyssal Sire's Respiratory systems: every hit that lands is at least half the max hit (added to the least
-		 * hit), and a demonbane weapon's hit that lands kills one (the calculator's, by the name).
+		 * The Abyssal Sire's Respiratory systems: every hit that lands is at least half the max hit, and a demonbane weapon's
+		 * hit that lands kills one ({@link MonsterRules#halfAtLeast}, {@link MonsterRules#diesToDemonbane}).
 		 */
 		boolean leastHalfMax;
 		boolean demonbaneKills;
 		/**
-		 * The magic attack bonus at which a freeze always lands on it, whatever its defence ({@link SetCalc#freezeThreshold});
-		 * 0 for a monster a freeze rolls against as any spell.
+		 * The magic attack bonus from which a freeze always lands on it, whatever its defence ({@link
+		 * MonsterRules#guaranteedFreezeBonus}); 0 for a monster a freeze rolls against as any spell.
 		 */
 		int freezeThreshold;
-		/** The Corpse of Xarth, which a water spell holds as a freeze does. */
+		/** A water spell holds it as a freeze does ({@link MonsterRules#waterHolds}). */
 		boolean waterFreezes;
-		/** Its magic defence is rolled with its Defence level, not its Magic level (the Ice demon, Verzik Vitur). */
+		/** Its magic defence is rolled with its Defence level, not its Magic level ({@link MonsterRules#magicDefenceFromDefence}). */
 		boolean magicDefenceFromDefence;
 		/** How much of a demonbane weapon's bonus a demon takes, in percent. */
 		int demonbane = 100;
@@ -284,29 +275,23 @@ final class SetCalc
 		boolean alwaysMaxMelee;
 		boolean alwaysMaxRanged;
 		boolean alwaysMaxMagic;
-		/**
-		 * The Hueycoatl's tail: each hit that lands is limited to a random 0 to 4, or 0 to 9 with a crush style when crush
-		 * is the highest attack bonus worn (then a hit left at nothing, a miss too, deals 1) or with an earth spell.
-		 */
+		/** The Hueycoatl's tail: a hit deals no more than its cap, and a miss can deal 1 ({@link MonsterRules#hueycoatlTail}). */
 		boolean hueycoatlTail;
-		/** Verzik's first phase: each hit that lands is limited to a random 0 to 10 for melee, 0 to 3 for ranged and magic. */
+		/** Verzik's first phase: a hit over its limit is rolled again ({@link MonsterRules#verzikFirstPhase}). */
 		boolean verzikP1;
-		/**
-		 * The Royal Titans' elementals: a spell lands with the magic attack bonus / 100 + 0.3 (45% more with the Void
-		 * mage set), at most always, and then at its max hit.
-		 */
+		/** The Royal Titans' elementals: a spell lands by the magic attack bonus alone ({@link MonsterRules#titanElementalChance}). */
 		boolean titanElemental;
-		/**
-		 * The Wardens of the Tombs of Amascut's second phase: every attack lands; ranged and magic deal 15% to 60% of their
-		 * max hit by what is left of the attack roll, and the Twisted bow's accuracy counts twice there.
-		 */
+		/** The Wardens of the Tombs of Amascut's second phase: no figure ({@link SetCalc#perTick}). */
 		boolean wardenP2;
+		/**
+		 * The raid changes its levels, or its Magic level alone, in a way that is not published ({@link CoxScaling#known}): no
+		 * figure, or none for what goes by the Magic level.
+		 */
+		boolean levelsUnknown;
+		boolean magicUnknown;
 		/** No ranged figure: the Royal Titans' ranged accuracy depends on whether they stand in melee distance. */
 		boolean noRangedFigure;
-		/**
-		 * The Tormented Demon's fire shield: each hit of anything but a demonbane weapon or an abyssal weapon in melee is
-		 * four fifths, at least 1 (the calculator's, outside its phase "Unshielded").
-		 */
+		/** The Tormented Demon's fire shield, which some weapons go through ({@link MonsterRules#fireShieldShare}). */
 		boolean fireShield;
 		/**
 		 * The share of the attacks that meet it without defence, every one of them landing; the others roll against its
@@ -321,39 +306,10 @@ final class SetCalc
 		double scytheSpeed;
 	}
 
-	/**
-	 * The highest of the attack bonuses worn, as the calculator picks it (getHighestOffensiveStyle): "slash", "stab",
-	 * "crush", "ranged" or "magic", a tie going to the earlier of them in that order.
-	 */
-	static String highestBonus(int stab, int slash, int crush, int ranged, int magic)
+	/** The highest of the five attack bonuses worn, or null when two of them tie for it. */
+	private static String highestBonus(Loadout l)
 	{
-		String best = "slash";
-		int most = slash;
-		if (stab > most)
-		{
-			best = "stab";
-			most = stab;
-		}
-		if (crush > most)
-		{
-			best = "crush";
-			most = crush;
-		}
-		if (ranged > most)
-		{
-			best = "ranged";
-			most = ranged;
-		}
-		return magic > most ? "magic" : best;
-	}
-
-	/**
-	 * Araxxor's araxytes take the max hit of a melee attack from the Noxious halberd, and from a crush style while crush is
-	 * the highest attack bonus worn ({@link #highestBonus}; the calculator's getHitChance and getAttackerDist).
-	 */
-	static boolean araxyteMaxMelee(String lowerName, String type, String highest)
-	{
-		return lowerName.startsWith("noxious halberd") || StyleCalc.CRUSH.equals(type) && "crush".equals(highest);
+		return WornBonuses.highestAttackBonus(l.stab, l.slash, l.crush, l.ranged, l.magic);
 	}
 
 	/** An attack's chance to land with the share of attacks that meet the monster without defence (and land). */
@@ -362,15 +318,8 @@ final class SetCalc
 		return t.defencelessShare <= 0 ? chance : t.defencelessShare + (1 - t.defencelessShare) * chance;
 	}
 
-	/** The Tormented Demon's shield: four fifths of each hit, at least 1, on the monster's side (after a 0 is raised to 1). */
-	static final Scale FIRE_SHIELD = new Scale(4, 5, 1, false);
-
-	/** An abyssal weapon (the calculator's isUsingAbyssal, in melee): the whip, the tentacle, the dagger, the bludgeon. */
-	static boolean abyssalWeapon(String lowerName)
-	{
-		return lowerName.contains("abyssal whip") || lowerName.contains("abyssal tentacle")
-			|| lowerName.contains("abyssal dagger") || lowerName.contains("abyssal bludgeon");
-	}
+	/** What the Tormented Demon's shield leaves of a hit, on the monster's side (after a 0 is raised to 1). */
+	static final Scale FIRE_SHIELD = new Scale(MonsterRules.fireShieldShare(), false, false);
 
 	static final int RUBY = 1;
 	static final int DIAMOND = 2;
@@ -429,18 +378,18 @@ final class SetCalc
 	/** The same, with the effect's hits scaled as {@link #hitScale} says (the Great Olm's claws take a third). */
 	static double withBolt(int bolt, boolean zaryte, Player p, Target t, long max, double normal, Scale scale)
 	{
-		return withBolt(bolt, zaryte, p, t, max, normal, scale, scale, 0);
+		return withBolt(bolt, zaryte, p, t, max, normal, scale, scale, null);
 	}
 
 	/**
 	 * The same, with the diamond bolt's effect scaled as the monster's side of {@code diamondScale} says and the ruby
 	 * bolt's as the monster's side of {@code rubyScale} (the effects come after the player's own scaling: {@link
-	 * Scale#monsterPart}): on the Corporeal Beast the first is halved and the second is not. Each effect is then taken as
-	 * the monster's own rules take any hit ({@link #takes}: its flat armour, Zulrah's cap, and with a {@code limit} the
-	 * limit of Verzik's first phase or the Hueycoatl's tail), as the calculator does.
+	 * Scale#monsterPart}): the Corporeal Beast's half of a ruby's comes earlier ({@link #rubyHit}). Each effect is then taken as
+	 * the monster's own rules take any hit ({@link #takes}: its flat armour, and a {@code limit} when it has one), as the
+	 * calculator does.
 	 */
 	static double withBolt(int bolt, boolean zaryte, Player p, Target t, long max, double normal, Scale diamondScale,
-		Scale rubyScale, int limit)
+		Scale rubyScale, int[] limit)
 	{
 		return withBolt(bolt, zaryte, false, p, t, max, normal, diamondScale, rubyScale, limit);
 	}
@@ -453,7 +402,7 @@ final class SetCalc
 	 * not give the numbers. The Kandarin diary's tenth is taken on the halved chance, as on any bolts.
 	 */
 	static double withBolt(int bolt, boolean zaryte, boolean halved, Player p, Target t, long max, double normal,
-		Scale diamondScale, Scale rubyScale, int limit)
+		Scale diamondScale, Scale rubyScale, int[] limit)
 	{
 		return withBolt(bolt, zaryte, halved, p, t, max, normal, diamondScale, rubyScale, limit, Double.NaN);
 	}
@@ -465,7 +414,7 @@ final class SetCalc
 	 * c446f2e and 7116717). Without {@code accuracy} the onyx bolts count as plain ones.
 	 */
 	static double withBolt(int bolt, boolean zaryte, boolean halved, Player p, Target t, long max, double normal,
-		Scale diamondScale, Scale rubyScale, int limit, double accuracy)
+		Scale diamondScale, Scale rubyScale, int[] limit, double accuracy)
 	{
 		double diary = (p.kandarinDiary ? 1.1 : 1.0) * (halved ? 0.5 : 1.0);
 		if (bolt == ONYX)
@@ -476,7 +425,7 @@ final class SetCalc
 			}
 			double chance = 0.11 * diary;
 			long top = max * (zaryte ? 132 : 120) / 100;
-			double effect = landed(0, top, t, diamondScale.monsterPart(), limit, false);
+			double effect = landed(0, top, t, diamondScale.monsterPart(), limit);
 			return (1 - chance) * normal + accuracy * chance * effect;
 		}
 		if (bolt == DIAMOND)
@@ -484,7 +433,7 @@ final class SetCalc
 			double chance = 0.10 * diary;
 			long top = max * (zaryte ? 126 : 115) / 100;
 			// the effect rolls from 0 to its top, a 0 raised to 1 like any hit that lands (the calculator's order)
-			double effect = landed(0, top, t, diamondScale.monsterPart(), limit, false);
+			double effect = landed(0, top, t, diamondScale.monsterPart(), limit);
 			return chance * effect + (1 - chance) * normal;
 		}
 		int health = t.hitpointsNow > 0 ? t.hitpointsNow : t.hitpoints;
@@ -493,29 +442,8 @@ final class SetCalc
 			return normal;
 		}
 		double chance = 0.06 * diary;
-		// the Gemstone Crab's health never runs out: the effect stops lower on it
 		long hit = rubyScale.monsters(rubyHit(zaryte, t));
-		return chance * takes(hit, t, limit, false) + (1 - chance) * normal;
-	}
-
-	/**
-	 * Extra accuracy and damage of a demonbane weapon on this monster, in percent; 0 when it is not a demon. The weapon's
-	 * percentage is scaled by the monster's share and rounded down: 5% on Duke Sucellus (70) is 3%, 30% on Dreadnoth (25)
-	 * is 7% (the calculator's demonbaneFactor).
-	 */
-	static int demonbane(Target t, int percent)
-	{
-		return t.demon ? percent * t.demonbane / 100 : 0;
-	}
-
-	/**
-	 * {@code x} with a demonbane weapon's {@code percent} added, in whole numbers as the calculator does (its
-	 * trackAddFactor: x + x * percent / 100, rounded down). A multiplier in floating point lost 1 on some values (a max hit
-	 * of 125 with the Emberlight on Yama, 84%: 230, not 229).
-	 */
-	static long withDemonbane(long x, Target t, int percent)
-	{
-		return x + x * demonbane(t, percent) / 100;
+		return chance * takes(hit, t, limit) + (1 - chance) * normal;
 	}
 
 	/** Whether this is one of the revenants, which the Amulet of avarice works on. */
@@ -524,48 +452,10 @@ final class SetCalc
 		return monsterName != null && monsterName.startsWith("Revenant");
 	}
 
-	/**
-	 * What the Slayer helmet, the Salve amulet or the Amulet of avarice does for a combat class, as numerator, denominator and
-	 * the percentage the amulet adds to magic (the helmet multiplies magic; the amulets add to it). The OSRS Wiki
-	 * calculator's rules: the Amulet of avarice first, against the revenants (24/20, "do not stack with the Slayer helmet
-	 * (i)": OSRS Wiki, Amulet of avarice; the 15% more of the Forinthry surge is not counted); then the Salve amulet, against
-	 * the undead; otherwise the helmet, on a task.
-	 */
+	/** What the Slayer helmet, the Salve amulet or the Amulet of avarice worn does on this monster ({@link WornBonuses#headOrNeck}). */
 	static int[] headOrNeck(Loadout l, Target t, String combatClass)
 	{
-		boolean melee = StyleCalc.MELEE.equals(combatClass);
-		boolean magic = StyleCalc.MAGIC.equals(combatClass);
-		if (l.avarice && revenant(t.name))
-		{
-			return magic ? new int[]{1, 1, 20} : new int[]{6, 5, 0};
-		}
-		if (t.undead && l.salve != 0)
-		{
-			boolean enchanted = l.salve == SetEffects.SALVE_E || l.salve == SetEffects.SALVE_EI;
-			boolean imbued = l.salve == SetEffects.SALVE_I || l.salve == SetEffects.SALVE_EI;
-			if (melee || imbued)
-			{
-				if (magic)
-				{
-					return new int[]{1, 1, enchanted ? 20 : 15};
-				}
-				return enchanted ? new int[]{6, 5, 0} : new int[]{7, 6, 0};
-			}
-			// an amulet that is not imbued does nothing for ranged or magic, and the helmet does not replace it
-			// in the calculator only when the amulet's own rule applied: here it did not, so the helmet may
-		}
-		if (t.onTask && l.mask != 0)
-		{
-			if (melee)
-			{
-				return new int[]{7, 6, 0};
-			}
-			if (l.mask == SetEffects.MASK_IMBUED)
-			{
-				return new int[]{23, 20, 0};
-			}
-		}
-		return new int[]{1, 1, 0};
+		return WornBonuses.headOrNeck(combatClass, l.mask, l.salve, l.avarice, t.onTask, t.undead, revenant(t.name));
 	}
 
 	/**
@@ -595,14 +485,10 @@ final class SetCalc
 		return n.startsWith("dinh's bulwark") || n.startsWith("dinh's blazing bulwark");
 	}
 
-	/**
-	 * The strength Dinh's bulwark adds in its Pummel style, the one that attacks (its Block style has none): the stab,
-	 * slash, crush and ranged defence bonuses worn, less 800, over 12, less 38, rounded toward 0 and never below 0
-	 * (OSRS Wiki, Dinh's bulwark, "Strength buff"; the calculator's Equipment.ts, the same sum). 0 for any other weapon.
-	 */
+	/** The strength Dinh's bulwark adds ({@link WornBonuses#bulwarkStrength}); 0 for any other weapon. */
 	static int bulwarkStrength(Loadout l)
 	{
-		return isBulwark(l.weaponName) ? Math.max(0, (l.defence - 800) / 12 - 38) : 0;
+		return isBulwark(l.weaponName) ? WornBonuses.bulwarkStrength(l.defence) : 0;
 	}
 
 	/**
@@ -777,10 +663,28 @@ final class SetCalc
 			// no figure, not even a lenient one: the Obligator uncharged (ArchiveItems.noFigure)
 			return -1;
 		}
-		String immune = t.immune == null ? "" : t.immune;
-		if (immune.contains("p") && !(StyleCalc.MELEE.equals(cls) && PICKAXE.equals(l.category)))
+		if (t.wardenP2)
 		{
-			return 0;
+			// every attack lands and the player's accuracy goes to the damage (OSRS Wiki, Tombs of Amascut/Strategies), by a
+			// formula that is not published
+			return -1;
+		}
+		if (t.levelsUnknown || t.magicUnknown && (StyleCalc.MAGIC.equals(cls) || Weapons.has(l.weaponName, "twisted bow")))
+		{
+			return -1;
+		}
+		String immune = t.immune == null ? "" : t.immune;
+		if (immune.contains("p"))
+		{
+			if (!(StyleCalc.MELEE.equals(cls) && PICKAXE.equals(l.category)))
+			{
+				return 0;
+			}
+			if (WeaponKinds.pickaxeLevel(l.weaponName) == 0)
+			{
+				// a pickaxe whose Mining level is not known: what it deals to the Guardians is not either
+				return -1;
+			}
 		}
 		String n = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
 		if (immune.contains("s"))
@@ -789,10 +693,10 @@ final class SetCalc
 			// calculator's since 741f2f2), which is not read here: they get no figure, anything else 0
 			return StyleCalc.MELEE.equals(cls) && n.startsWith("magic secateurs") ? -1 : 0;
 		}
-		// the monsters only some weapons hurt (the calculator's isImmune): the leafy ones, the vampyres of tiers 2 and
-		// 3, the Doom of Mokhaiotl's shield, the Fire Warrior of Lesarkus
-		if (t.leafy && !leafBladed(l, cls) || vampyreImmune(l, t, cls)
-			|| immune.contains("b") && !demonbaneWeapon(n, cls) && !(StyleCalc.MAGIC.equals(cls) && unknownSpell(l, n))
+		// the monsters only some weapons hurt: the leafy ones, the vampyres of tiers 2 and 3, the Doom of Mokhaiotl's
+		// shield, the Fire Warrior of Lesarkus
+		if (t.leafy && !leafBladed(l, cls) || t.vampyre > 0 && !Vampyres.harms(t.vampyre, l.weaponName, l.ammo, l.efaritay)
+			|| immune.contains("b") && !demonbaneWeapon(l, cls) && !(StyleCalc.MAGIC.equals(cls) && unknownSpell(l, n))
 			|| immune.contains("i") && !(StyleCalc.RANGED.equals(cls) && "Ice arrows".equalsIgnoreCase(l.ammoWorn)))
 		{
 			return 0;
@@ -869,85 +773,12 @@ final class SetCalc
 		return staffBase(lowerName, 99) == 0 && spellBase(l.spell, 99) == 0;
 	}
 
-	/**
-	 * What hurts a leafy monster (the calculator's isWearingLeafBladedWeapon): a leaf-bladed battleaxe, sword or spear
-	 * in melee, Magic Dart, or broad arrows or bolts shot by the weapon.
-	 */
+	/** What hurts a leafy monster: the weapon or its ammunition ({@link WeaponKinds#hurtsLeafy}), or the spell Magic Dart. */
 	static boolean leafBladed(Loadout l, String cls)
 	{
 		String n = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
-		if (StyleCalc.MELEE.equals(cls))
-		{
-			return n.contains("leaf-bladed");
-		}
-		if (StyleCalc.MAGIC.equals(cls))
-		{
-			return staffBase(n, 99) == 0 && l.spell == MAGIC_DART;
-		}
-		String ammo = l.ammo == null ? "" : l.ammo.toLowerCase(Locale.ROOT);
-		return ammo.equals("broad arrows") || ammo.equals("broad bolts") || ammo.equals("amethyst broad bolts")
-			|| ammo.equals("seeking broad arrows");
-	}
-
-	/**
-	 * True when nothing of this weapon hurts the vampyre (the calculator's isImmune and wearingVampyrebane): tier 3
-	 * takes damage only from the Ivandis and Blisterwood flails, the Blisterwood sickle, the Hallowed flail, the Sunspear
-	 * and the Blisterwood stake; tier 2 also from the Rod of Ivandis, any silver weapon or silver bolts, and from any
-	 * weapon with Efaritay's aid on.
-	 */
-	static boolean vampyreImmune(Loadout l, Target t, String cls)
-	{
-		if (t.vampyre < 2)
-		{
-			return false;
-		}
-		String n = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
-		if (vampyrebane(t, cls, n))
-		{
-			return false;
-		}
-		if (t.vampyre == 3)
-		{
-			return true;
-		}
-		return !l.efaritay && !silverWeapon(l, n, cls);
-	}
-
-	/**
-	 * A vampyrebane weapon for the vampyre's tier (the calculator's wearingVampyrebane): the Blisterwood stake shot, the
-	 * Ivandis and Blisterwood flails, the Blisterwood sickle, the Hallowed flail and the Sunspear in melee (in any style on
-	 * tier 2), and the Rod of Ivandis on tier 2.
-	 */
-	static boolean vampyrebane(Target t, String cls, String lowerName)
-	{
-		boolean melee = StyleCalc.MELEE.equals(cls);
-		return StyleCalc.RANGED.equals(cls) && lowerName.equals("blisterwood stake") || (melee || t.vampyre == 2)
-			&& (lowerName.equals("ivandis flail") || lowerName.equals("blisterwood sickle") || lowerName.equals("blisterwood flail")
-			|| lowerName.equals("hallowed flail") || lowerName.equals("sunspear") || t.vampyre == 2 && lowerName.startsWith("rod of ivandis"));
-	}
-
-	/** A silver weapon (the calculator's isWearingSilverWeapon): silver bolts or a Blisterwood stake, or a silver melee weapon. */
-	private static boolean silverWeapon(Loadout l, String lowerName, String cls)
-	{
-		if (StyleCalc.RANGED.equals(cls))
-		{
-			String ammo = l.ammo == null ? "" : l.ammo.toLowerCase(Locale.ROOT);
-			return ammo.startsWith("silver bolts") || lowerName.equals("blisterwood stake");
-		}
-		if (!StyleCalc.MELEE.equals(cls))
-		{
-			return false;
-		}
-		for (String s : new String[]{"blessed axe", "ivandis flail", "blisterwood flail", "hallowed flail", "silver sickle",
-			"emerald sickle", "ruby sickle", "blisterwood sickle", "silverlight", "darklight", "arclight", "rod of ivandis",
-			"wolfbane"})
-		{
-			if (lowerName.equals(s) || lowerName.startsWith(s + " ") || lowerName.startsWith("enchanted " + s))
-			{
-				return true;
-			}
-		}
-		return false;
+		return StyleCalc.MAGIC.equals(cls) ? staffBase(n, 99) == 0 && l.spell == MAGIC_DART
+			: WeaponKinds.hurtsLeafy(l.weaponName, l.ammo);
 	}
 
 	/** The weapon category of the pickaxes in the bundled table. */
@@ -955,43 +786,35 @@ final class SetCalc
 
 	/**
 	 * How each hit that lands is scaled against a monster, in the calculator's order: first the player's own multipliers
-	 * ({@link #before}, each rounded down: a vampyrebane weapon's, Efaritay's aid's), then the numerator and divisor
-	 * with their floor, on the player's side of the raise of a hit of 0 that landed to 1 or on the monster's, and last,
-	 * on the monster's side, the most a hit deals ({@link #most}).
+	 * ({@link #before}, each rounded down: a vampyrebane weapon's, Efaritay's aid's), then the part of it the monster takes
+	 * ({@link MonsterRules#share}), on the player's side of the raise of a hit of 0 that landed to 1 or on the monster's.
 	 */
 	static final class Scale
 	{
 		final int numerator;
 		final int divisor;
-		/** The least a hit of 1 or more becomes; 0 for no floor. */
-		final int floor;
+		/** A hit of 1 or more stays at least 1. */
+		final boolean keepsOne;
 		/** The numerator and divisor are the player's hit's (before the raise to 1), not the monster's (after it). */
 		final boolean playerSide;
 		/** The player's own multipliers, numerator and divisor in turn, each rounded down, before anything else. */
 		final int[] before;
-		/** The most a hit deals once scaled, on the monster's side (a silver weapon on a vampyre of tier 2); 0 for none. */
-		final int most;
 		/** The least a hit that landed is raised to after the player's own multipliers: 1, 3 with Seeking arrows shot. */
 		final int least;
 
-		Scale(int numerator, int divisor, int floor, boolean playerSide)
+		/** @param share the part of the hit taken, as {numerator, divisor} */
+		Scale(int[] share, boolean keepsOne, boolean playerSide)
 		{
-			this(numerator, divisor, floor, playerSide, new int[0], 0);
+			this(share[0], share[1], keepsOne, playerSide, new int[0], 1);
 		}
 
-		Scale(int numerator, int divisor, int floor, boolean playerSide, int[] before, int most)
-		{
-			this(numerator, divisor, floor, playerSide, before, most, 1);
-		}
-
-		Scale(int numerator, int divisor, int floor, boolean playerSide, int[] before, int most, int least)
+		private Scale(int numerator, int divisor, boolean keepsOne, boolean playerSide, int[] before, int least)
 		{
 			this.numerator = numerator;
 			this.divisor = divisor;
-			this.floor = floor;
+			this.keepsOne = keepsOne;
 			this.playerSide = playerSide;
 			this.before = before;
-			this.most = most;
 			this.least = least;
 		}
 
@@ -1002,7 +825,7 @@ final class SetCalc
 		 */
 		Scale raisedTo(int least)
 		{
-			return new Scale(numerator, divisor, floor, playerSide, before, most, Math.max(this.least, least));
+			return new Scale(numerator, divisor, keepsOne, playerSide, before, Math.max(this.least, least));
 		}
 
 		/**
@@ -1015,24 +838,18 @@ final class SetCalc
 			b[0] = numerator;
 			b[1] = divisor;
 			System.arraycopy(before, 0, b, 2, before.length);
-			return new Scale(this.numerator, this.divisor, floor, playerSide, b, most, least);
+			return new Scale(this.numerator, this.divisor, keepsOne, playerSide, b, least);
 		}
 
 		/** True when it changes no hit. */
 		boolean plain()
 		{
-			return numerator == divisor && floor == 0 && before.length == 0 && most == 0 && least == 1;
+			return numerator == divisor && before.length == 0 && least == 1;
 		}
 
-		/** The numerator and divisor on one hit: rounded down, and kept at the floor when it was at least that. */
-		long main(long hit)
+		private long main(long hit)
 		{
-			long d = hit * numerator / divisor;
-			if (floor != 0)
-			{
-				d = hit >= floor ? Math.max(floor, d) : Math.max(hit, d);
-			}
-			return d;
+			return MonsterRules.share(hit, numerator, divisor, keepsOne);
 		}
 
 		/** A hit rolled that landed: the player's multipliers, the raise of a 0 to 1 (or to {@link #least}), the monster's side. */
@@ -1043,38 +860,37 @@ final class SetCalc
 			{
 				h = h * before[i] / before[i + 1];
 			}
-			h = playerSide ? Math.max(least, main(h)) : main(Math.max(least, h));
-			return most > 0 ? Math.min(most, h) : h;
+			return playerSide ? Math.max(least, main(h)) : main(Math.max(least, h));
 		}
 
 		/** A hit made once the others are raised to 1 (a ruby bolt's effect, the Twinflame staff's second hit): the monster's side. */
 		long monsters(long hit)
 		{
-			long h = playerSide ? hit : main(hit);
-			return most > 0 ? Math.min(most, h) : h;
+			return playerSide ? hit : main(hit);
 		}
 
 		/** The monster's side alone, for a hit made after the player's own scaling and before the raise (a diamond bolt's effect). */
 		Scale monsterPart()
 		{
-			return playerSide ? new Scale(1, 1, 0, false, new int[0], most, least)
-				: before.length == 0 ? this : new Scale(numerator, divisor, floor, false, new int[0], most, least);
+			return playerSide ? new Scale(1, 1, false, false, new int[0], least)
+				: before.length == 0 ? this : new Scale(numerator, divisor, keepsOne, false, new int[0], least);
 		}
 	}
 
 	/** A hit left as it is. */
-	static final Scale NO_SCALE = new Scale(1, 1, 0, false);
+	static final Scale NO_SCALE = new Scale(new int[]{1, 1}, false, false);
+	/** Half of every hit, on the monster's side: the Corporeal Beast's, a vampyre's of tier 2 with Efaritay's aid. */
+	static final Scale HALF = new Scale(new int[]{1, 2}, false, false);
 
 	/**
-	 * How each hit that lands is scaled against this monster, as numerator, divisor and floor (the OSRS Wiki
-	 * calculator's rules): a pickaxe on a Guardian of the Chambers of Xeric deals (50 + Mining level + the pickaxe's
-	 * bonus) / 150 of its hit; Tekton, the Glowing crystal, the Great Olm and the Ice demon take a part of some classes'
-	 * hits, the Ice demon of all of them but a fire spell's or a demonbane weapon's; the Kraken and the Cave kraken a
-	 * seventh of a ranged hit, at least 1; the Slagilith a third of any hit but a pickaxe's; the ogres (Zogre, Skogre,
-	 * Slash Bash) a quarter, half of Crumble Undead's, all of a Comp ogre bow's with brutal arrows. The Nightmare's
-	 * totems take twice the hits of magic. The Tormented Demon's fire shield takes a fifth off each hit, at least 1, of
-	 * anything but a demonbane weapon or an abyssal weapon in melee. A vampyre has rules of its own ({@link
-	 * #vampyreScale}).
+	 * How each hit that lands is scaled against this monster: a pickaxe on a Guardian of the Chambers of Xeric ({@link
+	 * MonsterRules#guardianShare}); the Tormented Demon's fire shield ({@link MonsterRules#fireShieldShare}) for anything but
+	 * a demonbane weapon or an abyssal one in melee; a vampyre's rules ({@link #vampyreScale}). The divisions and
+	 * multiplications of the others are the bundled table's (the calculator's: Tekton, the Glowing crystal, the Great Olm and
+	 * the Ice demon take a part of some classes' hits, the Ice demon of all of them but a fire spell's or a demonbane
+	 * weapon's; the Kraken and the Cave kraken a seventh of a ranged hit, at least 1; the Slagilith a third of any hit but a
+	 * pickaxe's; the Nightmare's totems twice the hits of magic), and the ogres' (Zogre, Skogre, Slash Bash) a quarter, half
+	 * of Crumble Undead's, all of a Comp ogre bow's with brutal arrows.
 	 */
 	static Scale hitScale(Loadout l, Player p, Target t, String cls)
 	{
@@ -1082,18 +898,18 @@ final class SetCalc
 		if (t.immune != null && t.immune.contains("p"))
 		{
 			return StyleCalc.MELEE.equals(cls) && PICKAXE.equals(l.category)
-				? new Scale(50 + p.mining + pickaxeBonus(n), 150, 0, true) : NO_SCALE;
+				? new Scale(MonsterRules.guardianShare(p.mining, WeaponKinds.pickaxeLevel(l.weaponName)), false, true) : NO_SCALE;
 		}
 		if (t.fireShield)
 		{
 			// the demon has no other rule for the hit
-			boolean spared = demonbaneWeapon(n, cls) || StyleCalc.MELEE.equals(cls) && abyssalWeapon(n);
+			boolean spared = demonbaneWeapon(l, cls) || StyleCalc.MELEE.equals(cls) && WeaponKinds.abyssal(l.weaponName);
 			return spared ? NO_SCALE : FIRE_SHIELD;
 		}
 		if (t.vampyre > 0)
 		{
 			// no vampyre has another rule for the hit
-			return vampyreScale(l, t, cls, n);
+			return vampyreScale(l, t, cls);
 		}
 		int divisor = StyleCalc.MELEE.equals(cls) ? t.meleeDivisor : StyleCalc.RANGED.equals(cls) ? t.rangedDivisor
 			: t.magicDivisor;
@@ -1103,7 +919,7 @@ final class SetCalc
 		{
 			boolean fire = StyleCalc.MAGIC.equals(cls) && staffBase(n, 99) == 0
 				&& "fire".equals(SetEffects.autocastElement(l.spell));
-			if (fire || demonbaneWeapon(n, cls))
+			if (fire || demonbaneWeapon(l, cls))
 			{
 				divisor = 1;
 			}
@@ -1129,145 +945,78 @@ final class SetCalc
 		{
 			return NO_SCALE;
 		}
-		return new Scale(multiplier, Math.max(1, divisor), divisor > 1 && t.divisionKeepsOne ? 1 : 0, false);
+		return new Scale(new int[]{multiplier, Math.max(1, divisor)}, divisor > 1 && t.divisionKeepsOne, false);
 	}
 
 	/**
-	 * What a vampyre's rules do to each hit (the calculator's getAttackerDist and applyNpcTransforms): the Hallowed flail
-	 * deals a quarter more and the Sunspear a half more on every tier, a silver weapon a tenth more on tier 1, and
-	 * Efaritay's aid a tenth more before each of those, every one rounded down before the raise to 1; on tier 2 a weapon
-	 * that is not vampyrebane deals half with Efaritay's aid, and otherwise a silver weapon (the flail is one) deals 10
-	 * at most (the calculator's limit). Which weapons reach a vampyre at all: {@link #vampyreImmune}.
+	 * What a vampyre's rules do to each hit ({@link Vampyres}): the weapon's own bonus and Efaritay's aid's, then the half a
+	 * weapon that is not silver deals with the aid on tier 2. The OSRS Wiki does not say whether the two bonuses are added up
+	 * or multiplied: here each multiplies the hit, rounded down. A spell has nothing of the weapon's own bonus (OSRS Wiki,
+	 * Ivandis flail and Blisterwood flail).
 	 */
-	static Scale vampyreScale(Loadout l, Target t, String cls, String lowerName)
+	static Scale vampyreScale(Loadout l, Target t, String cls)
 	{
-		boolean melee = StyleCalc.MELEE.equals(cls);
-		boolean silver = silverWeapon(l, lowerName, cls);
-		int[] own = melee && lowerName.equals("hallowed flail") ? new int[]{125, 100}
-			: melee && lowerName.equals("sunspear") ? new int[]{150, 100}
-			: silver && t.vampyre == 1 ? new int[]{11, 10} : new int[0];
-		int[] before = own.length > 0 && l.efaritay ? new int[]{11, 10, own[0], own[1]} : own;
-		if (t.vampyre == 2 && !vampyrebane(t, cls, lowerName) && l.efaritay)
-		{
-			return new Scale(1, 2, 0, false, before, 0);
-		}
-		// tier 2: a silver weapon that is not vampyrebane at most 10 each hit; a vampyrebane one (the Hallowed flail) deals
-		// all of it (the calculator's getAttackerDist since 74958b1, 2026-11-12)
-		int most = t.vampyre == 2 && silver && !vampyrebane(t, cls, lowerName) ? 10 : 0;
-		return before.length == 0 && most == 0 ? NO_SCALE : new Scale(1, 1, 0, false, before, most);
+		int own = StyleCalc.MAGIC.equals(cls) ? 0 : Vampyres.damageBonus(t.vampyre, l.weaponName, l.ammo);
+		int aid = l.efaritay ? Vampyres.aidDamageBonus(t.vampyre, l.weaponName, l.ammo) : 0;
+		Scale scale = Vampyres.halved(t.vampyre, l.weaponName, l.ammo, l.efaritay) ? HALF : NO_SCALE;
+		scale = own > 0 ? scale.first(100 + own, 100) : scale;
+		return aid > 0 ? scale.first(100 + aid, 100) : scale;
 	}
 
+	/** What {@link #vampyreAccuracy} is over: whole numbers, so that 15% more of 11,000 is 12,650 and not a point less. */
+	private static final int VAMPYRE_WHOLE = 10_000;
+
 	/**
-	 * What a vampyre's rules add to the accuracy of a melee attack (the calculator's getPlayerMaxMeleeAttackRoll): a
-	 * quarter for the Hallowed flail and the Sunspear, and 15% for a silver weapon with Efaritay's aid. 1 elsewhere.
+	 * What a vampyre's rules multiply the accuracy of an attack that is not a spell by, for the weapon and Efaritay's aid, in
+	 * ten-thousandths: all of them ({@link #VAMPYRE_WHOLE}) for any other monster.
 	 */
-	static double vampyreAccuracy(Loadout l, Target t, String lowerName)
+	static int vampyreAccuracy(Loadout l, Target t)
 	{
 		if (t.vampyre == 0)
 		{
-			return 1;
+			return VAMPYRE_WHOLE;
 		}
-		double a = lowerName.equals("hallowed flail") || lowerName.equals("sunspear") ? 1.25 : 1;
-		return l.efaritay && silverWeapon(l, lowerName, StyleCalc.MELEE) ? a * 23 / 20 : a;
-	}
-
-	/** The Corporeal Beast's half of every hit, taken after a hit of 0 that landed is raised to 1, as the calculator does. */
-	static final Scale CORP_HALF = new Scale(1, 2, 0, false);
-
-	/**
-	 * The Corporeal Beast takes half of each hit from anything but magic and a corpbane weapon on stab (Osmumten's
-	 * fang, a halberd or a spear), ranged included (the calculator's {@code isWearingCorpbaneWeapon}).
-	 */
-	static boolean corpHalves(Target t, String cls, boolean corpbaneStab)
-	{
-		return "Corporeal Beast".equals(t.name) && !StyleCalc.MAGIC.equals(cls) && !corpbaneStab;
+		int aid = l.efaritay ? Vampyres.aidAccuracyBonus(l.weaponName, l.ammo) : 0;
+		return (100 + Vampyres.accuracyBonus(l.weaponName)) * (100 + aid);
 	}
 
 	/**
-	 * The mean of what a hit of {@code damage} deals once it is limited to a random 0 to {@code limit} (Verzik's first
-	 * phase, the Hueycoatl's tail: the calculator's linearMinTransformer); with {@code zeroToOne} a hit left at nothing
-	 * deals 1 (the tail's rule for crush). A {@code limit} of 0 leaves the hit as it is.
+	 * Whether the monster is the Corporeal Beast and takes half of the attack's hits ({@link
+	 * MonsterRules#corporealBeastHalves}): taken after a hit of 0 that landed is raised to 1, each rounded down on its own.
 	 */
-	static double limitedMean(long damage, int limit, boolean zeroToOne)
+	static boolean corpHalves(Target t, String type, boolean corpbane)
 	{
-		if (limit <= 0)
-		{
-			return damage;
-		}
-		long d = Math.max(0, damage);
-		if (zeroToOne && d == 0)
-		{
-			return 1;
-		}
-		// the sum of min(d, i) for i from 0 to the limit
-		double sum = d >= limit ? limit * (limit + 1) / 2.0 : d * (d + 1) / 2.0 + d * (double) (limit - d);
-		// the draw of 0 leaves nothing, which becomes 1
-		return (sum + (zeroToOne ? 1 : 0)) / (limit + 1);
+		return MonsterRules.corporealBeast(t.name) && MonsterRules.corporealBeastHalves(type, corpbane);
 	}
 
 	/**
-	 * The limit of each hit for the class, 0 for none (the calculator's linearMinTransformer): on Verzik's first phase 10
-	 * for melee and 3 otherwise (the Dawnbringer is not limited: {@link #magic}); on the Hueycoatl's tail 4, or 9 for crush
-	 * while crush is the highest attack bonus worn, or for an earth spell.
+	 * What the monster does to a hit over a limit, as {over, least, most} ({@link MonsterRules#afterRollingAgain}): Zulrah,
+	 * the Fragment of Seren and Verzik's first phase roll it again; on the Hueycoatl's tail it deals the cap. Null for the
+	 * others.
 	 */
-	static int hitLimit(Target t, String cls, boolean crushRule, boolean earthSpell)
+	static int[] hitLimit(Loadout l, Target t, String cls)
 	{
-		if (t.verzikP1)
+		if (t.hueycoatlTail)
 		{
-			return StyleCalc.MELEE.equals(cls) ? 10 : 3;
+			int most = MonsterRules.hueycoatlTail(StyleCalc.CRUSH.equals(highestBonus(l)));
+			return new int[]{most, most, most};
 		}
-		return !t.hueycoatlTail ? 0 : crushRule || earthSpell ? 9 : 4;
+		return t.verzikP1 ? MonsterRules.verzikFirstPhase(cls) : MonsterRules.rollsAgain(t.name);
 	}
 
-	/**
-	 * What a pickaxe adds to the damage on the Guardians: the Mining level it needs to be wielded, and 61 for
-	 * the dragon pickaxe and every pickaxe above it (the calculator's table).
-	 */
-	static int pickaxeBonus(String lowerName)
+	/** What each hit that misses deals: nothing, but on the Hueycoatl's tail ({@link MonsterRules#hueycoatlTailMissed}). */
+	private static int missed(Loadout l, Target t)
 	{
-		switch (lowerName)
-		{
-			case "bronze pickaxe":
-			case "iron pickaxe":
-				return 1;
-			case "steel pickaxe":
-				return 6;
-			case "black pickaxe":
-				return 11;
-			case "mithril pickaxe":
-				return 21;
-			case "adamant pickaxe":
-				return 31;
-			case "rune pickaxe":
-			case "gilded pickaxe":
-				return 41;
-			default:
-				return 61;
-		}
+		return t.hueycoatlTail ? MonsterRules.hueycoatlTailMissed(StyleCalc.CRUSH.equals(highestBonus(l))) : 0;
 	}
 
-	/** A demonbane weapon of the class, as the calculator counts one (the demonbane spells are not modelled here). */
-	static boolean demonbaneWeapon(String lowerName, String cls)
+	/** A demonbane weapon of the class (the demonbane spells are not modelled here). */
+	static boolean demonbaneWeapon(Loadout l, String cls)
 	{
-		if (StyleCalc.RANGED.equals(cls))
-		{
-			return lowerName.contains("scorching bow");
-		}
-		if (!StyleCalc.MELEE.equals(cls))
-		{
-			return false;
-		}
-		for (String s : new String[]{"silverlight", "darklight", "arclight", "emberlight", "bone claws", "burning claws"})
-		{
-			if (lowerName.contains(s))
-			{
-				return true;
-			}
-		}
-		return false;
+		return !StyleCalc.MAGIC.equals(cls) && WeaponKinds.demonbane(l.weaponName) > 0;
 	}
 
-	/** Mean damage of a hit rolled evenly from min to max that landed, after the monster's flat armour and cap. */
+	/** Mean damage of a hit rolled evenly from min to max that landed, after the monster's flat armour. */
 	static double landed(long min, long max, Target t)
 	{
 		return landed(min, max, t, NO_SCALE);
@@ -1276,17 +1025,14 @@ final class SetCalc
 	/** The same, with each hit first scaled as {@link #hitScale} says. */
 	static double landed(long min, long max, Target t, Scale scale)
 	{
-		return landed(min, max, t, scale, 0, false);
+		return landed(min, max, t, scale, null);
 	}
 
-	/**
-	 * The same, each hit then limited as on Verzik's first phase or the Hueycoatl's tail ({@link #limitedMean}); a
-	 * {@code limit} of 0 for none.
-	 */
-	static double landed(long min, long max, Target t, Scale scale, int limit, boolean zeroToOne)
+	/** The same, with what the monster does to a hit over its {@code limit} ({@link #hitLimit}), null for none. */
+	static double landed(long min, long max, Target t, Scale scale, int[] limit)
 	{
 		boolean plain = scale.plain();
-		if (plain && limit <= 0 && !hasHitRules(t))
+		if (plain && limit == null && t.flatArmour == 0)
 		{
 			return StyleCalc.averageBetween(min, max);
 		}
@@ -1299,16 +1045,16 @@ final class SetCalc
 		{
 			// the calculator raises a hit of 0 that landed to 1: after the player's own scaling, before the monster's
 			long h = plain ? Math.max(1, rolled) : scale.landed(rolled);
-			sum += takes(h, t, limit, zeroToOne);
+			sum += takes(h, t, limit);
 		}
 		return sum / (max - min + 1);
 	}
 
 	/**
 	 * Mean damage of a hit rolled evenly from min to max that landed and was tripled, as the keris's hit in 51, after
-	 * the monster's flat armour and cap: the calculator triples the hit (raised to 1 and scaled) before them.
+	 * the monster's own rules: the calculator triples the hit (raised to 1 and scaled) before them.
 	 */
-	static double tripled(long min, long max, Target t, Scale scale)
+	static double tripled(long min, long max, Target t, Scale scale, int[] limit)
 	{
 		if (max < min)
 		{
@@ -1318,37 +1064,19 @@ final class SetCalc
 		for (long rolled = min; rolled <= max; rolled++)
 		{
 			long h = scale.plain() ? Math.max(1, rolled) : scale.landed(rolled);
-			sum += takes(3 * h, t, 0, false);
+			sum += takes(3 * h, t, limit);
 		}
 		return sum / (max - min + 1);
 	}
 
-	/** True when the monster's own rules change a hit once it is scaled: its flat armour, Zulrah's or Seren's cap. */
-	private static boolean hasHitRules(Target t)
-	{
-		return t.flatArmour != 0 || t.cap > 0 || t.damageCap > 0;
-	}
-
 	/**
-	 * What a hit deals once the monster's own rules have taken it, in the calculator's order (applyNpcTransforms):
-	 * Zulrah's cap, the Fragment of Seren's, the limit of Verzik's first phase or of the Hueycoatl's tail
-	 * ({@code limit}, 0 for none; neither fight has a cap or flat armour), and the flat armour last, which takes a hit
-	 * down to 0 and no further (a negative one adds to it). No monster has two of the caps. The hit has been scaled
-	 * already (its raise to 1 included, for a hit the player made).
+	 * What a hit deals once the monster's own rules have taken it: the {@code limit} ({@link #hitLimit}, null for none), and
+	 * the flat armour last, which takes a hit down to 0 and no further (a negative one adds to it). No monster has both. The
+	 * hit has been scaled already (its raise to 1 included, for a hit the player made).
 	 */
-	static double takes(long hit, Target t, int limit, boolean zeroToOne)
+	static double takes(long hit, Target t, int[] limit)
 	{
-		if (limit > 0)
-		{
-			return limitedMean(hit, limit, zeroToOne);
-		}
-		double d = t.cap > 0 && hit > t.cap ? (t.cap - 5 + t.cap) / 2.0 : hit;
-		if (t.damageCap > 0 && hit > t.damageCap)
-		{
-			// a random cap, cap + 1 or cap + 2, never more than the hit
-			d = (t.damageCap + Math.min(hit, t.damageCap + 1) + Math.min(hit, t.damageCap + 2)) / 3.0;
-		}
-		return Math.max(0, d - t.flatArmour);
+		return Math.max(0, MonsterRules.afterRollingAgain(hit, limit) - t.flatArmour);
 	}
 
 	/**
@@ -1409,7 +1137,7 @@ final class SetCalc
 		in.defenceStab = t.stab;
 		in.defenceSlash = t.slash;
 		in.defenceCrush = t.crush;
-		in.alwaysHit = t.wardenP2 || t.everyAttackLands || t.meleeLands;
+		in.alwaysHit = t.everyAttackLands || t.meleeLands;
 		in.defencelessShare = t.defencelessShare;
 		in.toa = t.toa;
 		in.defenceRollInvocation = t.toaInvocation;
@@ -1423,7 +1151,8 @@ final class SetCalc
 		in.accuracyDenominator = 5;
 		double[] cm = StyleCalc.chanceAndMax(in, StyleCalc.CRUSH, "Accurate");
 		long max = (long) cm[1];
-		return new double[]{cm[0] * landed(0, max, t), takes(Math.max(1, max), t, 0, false)};
+		int[] limit = MonsterRules.rollsAgain(t.name);
+		return new double[]{cm[0] * landed(0, max, t, NO_SCALE, limit), takes(Math.max(1, max), t, limit)};
 	}
 
 	/** Shield Bash hits up to this many monsters in a multicombat area, within 5 tiles of the player (11 by 11). */
@@ -1453,13 +1182,12 @@ final class SetCalc
 		}
 		in.inquisitor = l.inquisitor;
 		in.fang = Weapons.isFang(l.weaponName);
-		in.corpbane = Weapons.isCorpbane(l.weaponName);
+		boolean corpbane = WeaponKinds.corpbane(l.weaponName);
 		in.defenceLevel = t.defenceLevel;
 		in.defenceStab = t.stab;
 		in.defenceSlash = t.slash;
 		in.defenceCrush = t.crush;
-		in.corporealBeast = "Corporeal Beast".equals(t.name);
-		in.alwaysHit = t.wardenP2 || t.everyAttackLands || t.meleeLands;
+		in.alwaysHit = t.everyAttackLands || t.meleeLands;
 		// the Tormented Demon: a share of the attacks meets it without defence and lands
 		in.defencelessShare = t.defencelessShare;
 		int[] bonus = headOrNeck(l, t, StyleCalc.MELEE);
@@ -1468,19 +1196,10 @@ final class SetCalc
 		String n = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
 		// weapons with a rule of their own (OSRS Wiki): what they add depends on what the monster is
 		double keris = 1;
-		if (n.contains("emberlight") || n.contains("arclight") && !n.contains("(inactive)"))
+		if (t.demon && WeaponKinds.demonbane(l.weaponName) > 0)
 		{
-			in.demonbanePercent = demonbane(t, 70);
-		}
-		else if (n.contains("silverlight") || n.contains("darklight") || n.contains("arclight"))
-		{
-			// the Arclight without charges "functions identically to Darklight" (OSRS Wiki, Arclight; the calculator
-			// keeps its 70%; the wiki decides)
-			in.demonbanePercent = demonbane(t, 60);
-		}
-		else if (n.contains("burning claws") || n.contains("bone claws"))
-		{
-			in.demonbanePercent = demonbane(t, 5);
+			in.demonbane = WeaponKinds.demonbane(l.weaponName);
+			in.demonbaneVulnerability = t.demonbane;
 		}
 		else if (n.contains("dragon hunter lance") && t.dragon)
 		{
@@ -1512,8 +1231,8 @@ final class SetCalc
 			// only with revenant ether in it (the calculator's isRevWeaponBuffApplicable: version Charged)
 			in.weaponAccuracy = in.weaponDamage = 1.5;
 		}
-		// a vampyre: the Hallowed flail and the Sunspear a quarter more accurate, a silver weapon 15% with Efaritay's aid
-		in.weaponAccuracy *= vampyreAccuracy(l, t, n);
+		in.accuracyNumerator *= vampyreAccuracy(l, t);
+		in.accuracyDenominator *= VAMPYRE_WHOLE;
 		if (n.contains("keris partisan of the sun") && sunKerisRule(t))
 		{
 			// in the Tombs of Amascut, below a quarter of the monster's hitpoints: a quarter more accuracy, after the
@@ -1525,9 +1244,9 @@ final class SetCalc
 			// the set raises the effective Attack and Strength levels by a tenth
 			in.voidMelee = true;
 		}
-		// a TzHaar weapon: the obsidian armour adds a tenth of the accuracy and max hit, the Berserker necklace a fifth
-		// to each hit (the calculator's)
-		boolean tzhaar = Weapons.isTzhaarWeapon(l.weaponName);
+		// an obsidian weapon: the obsidian armour adds a tenth of the accuracy and max hit, the Berserker necklace a fifth
+		// (OSRS Wiki, Obsidian armour and Berserker necklace), to each hit as the calculator does
+		boolean tzhaar = WeaponKinds.obsidian(l.weaponName);
 		in.obsidian = tzhaar && l.obsidianSet;
 		boolean berserker = tzhaar && l.berserkerNecklace;
 		// the Tombs of Amascut: the raid level's defence roll and the fang's double roll the raid's way
@@ -1535,13 +1254,14 @@ final class SetCalc
 		in.defenceRollInvocation = t.toaInvocation;
 		// the Scythe of vitur hits a large monster up to three times: full, half and a quarter, each rolled on its own
 		int hits = !n.contains("scythe of vitur") ? 1 : t.size >= 3 ? 3 : t.size == 2 ? 2 : 1;
-		// the Hueycoatl's tail: crush is limited to 9 only while crush is the highest attack bonus worn
-		boolean crushHighest = l.crush > l.slash && l.crush > l.stab;
-		boolean twoHits = twoHitWeapon(n);
-		// the Dual macuahuitl: two hits, up to half the max each; the second only when the first lands (the calculator's)
+		int[] limit = hitLimit(l, t, StyleCalc.MELEE);
+		int missed = missed(l, t);
+		// two hits, up to half the max each, rolled on their own
+		boolean twoHits = WeaponKinds.twoHits(l.weaponName);
+		// the Dual macuahuitl: two hits, up to half the max each; the second only when the first lands (OSRS Wiki, Dual
+		// macuahuitl and Multi-hit weapons)
 		boolean dualMacuahuitl = n.startsWith("dual macuahuitl");
-		// Araxxor's araxytes: the Noxious halberd, and a crush style while crush is the highest attack bonus worn
-		String highest = highestBonus(l.stab, l.slash, l.crush, l.ranged, l.magic);
+		String highest = highestBonus(l);
 		// the Scythe on Xarpus and Verzik's second phase: one attack every 16/3 ticks, as the fight is played
 		double weaponSpeed = t.scytheSpeed > 0 && n.contains("scythe of vitur") ? t.scytheSpeed : l.speed;
 		// the Obligator: its Thrust rolls the damage more than once, larger monsters take more of it; its Smash is faster
@@ -1561,28 +1281,22 @@ final class SetCalc
 			// Osmumten's fang deals 15% to 85% of its max hit with every style (its double roll is for stab only)
 			long min = in.fang ? max * 3 / 20 : 0;
 			long top = max - min;
-			// the Respiratory systems: half the max hit added to the least hit of every hit (the calculator's order)
-			long least = t.leastHalfMax ? min + top / 2 : min;
-			// the Corporeal Beast's half: every hit but a corpbane weapon's stab, each rounded down on its own
-			Scale scale = corpHalves(t, StyleCalc.MELEE, in.corpbane && StyleCalc.STAB.equals(s.type)) ? CORP_HALF : perHit;
-			boolean crushRule = StyleCalc.CRUSH.equals(s.type) && crushHighest;
-			int limit = hitLimit(t, StyleCalc.MELEE, crushRule, false);
-			// on the tail a crush hit left at nothing deals 1
-			boolean tailCrush = t.hueycoatlTail && crushRule;
+			long least = leastHit(t, min, top);
+			Scale scale = corpHalves(t, s.type, corpbane) ? HALF : perHit;
 			if (t.oneHit)
 			{
 				// a hit kills it: every attack that can deal anything deals its hitpoints, then the monster's own rules take
 				// it (the calculator returns before every other rule of the weapon)
-				best = better(best, (top > 0 ? monsterSide(t.hitpoints, t, scale, 0) : 0) / speed, null, speed);
+				best = better(best, (top > 0 ? monsterSide(t.hitpoints, t, scale, null) : 0) / speed, null, speed);
 				continue;
 			}
-			if (t.demonbaneKills && demonbaneWeapon(n, StyleCalc.MELEE))
+			if (t.demonbaneKills && demonbaneWeapon(l, StyleCalc.MELEE))
 			{
 				// a demonbane weapon's hit that lands kills it
-				best = better(best, cm[0] * monsterSide(t.hitpoints, t, scale, 0) / speed, null, speed);
+				best = better(best, cm[0] * monsterSide(t.hitpoints, t, scale, null) / speed, null, speed);
 				continue;
 			}
-			if (t.araxyteMax && araxyteMaxMelee(n, s.type, highest))
+			if (t.araxyteMax && MonsterRules.araxyteTakesMaxHit(l.weaponName, s.type, false, highest))
 			{
 				// every attack lands at the max hit, a single hit whatever the weapon (the calculator returns before the
 				// Scythe's other hits, the two-hit weapons' split and Dharok's set)
@@ -1594,7 +1308,7 @@ final class SetCalc
 				// each hit a fifth more, rounded down, before a hit of 0 becomes 1
 				scale = scale.first(6, 5);
 			}
-			if (t.alwaysMaxMelee)
+			if (t.alwaysMaxMelee || MonsterRules.dousedTakesMaxHit(t.npcId, s.type, false))
 			{
 				// every attack lands at the max hit of all its hits together, then the monster's own rules take it
 				long all = top;
@@ -1615,21 +1329,23 @@ final class SetCalc
 				// the best of its damage rolls, each the larger monster's share more, after one roll of accuracy
 				int rolls = ArchiveItems.obligatorRolls(t.stab, t.slash, t.crush);
 				Scale sized = obligatorSized(scale, t);
-				double value = cm[0] * bestOfRolls(top, rolls, t, sized, limit, tailCrush) + (tailCrush ? 1 - cm[0] : 0);
-				double[] damage = value / speed > best && listening() && !tailCrush && limit <= 0
-					? withChanceOf(cm[0], bestOfRollsDamage(top, rolls, t, sized)) : null;
+				double value = cm[0] * bestOfRolls(top, rolls, t, sized, limit) + (1 - cm[0]) * missed;
+				double[] damage = value / speed > best && listening() && limit == null
+					? KillTime.withChance(cm[0], bestOfRollsDamage(top, rolls, t, sized)) : null;
 				best = better(best, value / speed, damage, speed);
 				continue;
 			}
-			double average = dualMacuahuitl
-				? landed(least, Math.max(least, max / 2), t, scale, limit, tailCrush)
-					+ cm[0] * landed(least, Math.max(least, max - max / 2), t, scale, limit, tailCrush)
-				: twoHits
-				// Torag's hammers, the Sulphur blades, the Glacial temotli, the Earthbound tecpatl: two hits, up to half
-				// the max each, rolled on their own
-				? landed(least, Math.max(least, max / 2), t, scale, limit, tailCrush)
-					+ landed(least, Math.max(least, max - max / 2), t, scale, limit, tailCrush)
-				: landed(least, top, t, scale, limit, tailCrush);
+			double average;
+			if (dualMacuahuitl || twoHits)
+			{
+				long half = max / 2;
+				average = landed(leastHit(t, 0, half), half, t, scale, limit) + (dualMacuahuitl ? cm[0] : 1)
+					* landed(leastHit(t, 0, max - half), max - half, t, scale, limit);
+			}
+			else
+			{
+				average = landed(least, top, t, scale, limit);
+			}
 			if (l.dharokSet)
 			{
 				// Dharok's set: 1% more for each hitpoint lost, scaled by the Hitpoints level over 100. Each hit
@@ -1639,27 +1355,33 @@ final class SetCalc
 				for (long h = least; h <= top; h++)
 				{
 					long scaled = h * dharok / 10000;
-					sum += landed(scaled, scaled, t, scale, limit, tailCrush);
+					sum += landed(scaled, scaled, t, scale, limit);
 				}
 				average = sum / (top - least + 1);
 			}
 			for (int h = 1; h < hits; h++)
 			{
-				average += landed(least, Math.max(least, max >> h), t, scale, limit, tailCrush);
+				average += landed(leastHit(t, 0, max >> h), max >> h, t, scale, limit);
 			}
-			// on the tail with the crush rule a miss is a hit of nothing, which deals 1, for each of the hits
-			double misses = tailCrush ? (twoHits ? 2 : hits) * (1 - cm[0]) : 0;
+			// the hits rolled: the Dual macuahuitl's second only when the first lands
+			double misses = (dualMacuahuitl ? 1 + cm[0] : twoHits ? 2 : hits) * (1 - cm[0]) * missed;
 			// the keris's hit in 51 is tripled before the monster's own rules take it (the calculator's order): a flat
 			// armour comes off the tripled hit once, not three times (the Locust riders' -2 adds 2, not 6)
-			double value = keris > 1 && hasHitRules(t)
-				? cm[0] * (average * 50 / 51.0 + tripled(least, top, t, scale) / 51.0) + misses
+			double value = keris > 1 && (t.flatArmour != 0 || limit != null)
+				? cm[0] * (average * 50 / 51.0 + tripled(least, top, t, scale, limit) / 51.0) + misses
 				: cm[0] * average * keris + misses;
 			// the damage as chances, while ticksToKill listens: not with the rules that make a hit random beyond its roll
-			double[] damage = value / speed > best && listening() && keris == 1 && !tailCrush && limit <= 0 && !l.dharokSet
+			double[] damage = value / speed > best && listening() && keris == 1 && limit == null && !l.dharokSet
 				? meleeDamage(cm[0], least, top, max, hits, twoHits, dualMacuahuitl, t, scale) : null;
 			best = better(best, value / speed, damage, speed);
 		}
 		return best < 0 ? -1 : best;
+	}
+
+	/** The least a hit that lands deals, one rolled from {@code least} to {@code most}: half of it on the Respiratory systems. */
+	private static long leastHit(Target t, long least, long most)
+	{
+		return t.leastHalfMax ? Math.max(least, MonsterRules.halfOf(most)) : least;
 	}
 
 	/**
@@ -1688,23 +1410,19 @@ final class SetCalc
 	 * raised to 1, and then taken by the monster's own rules, its flat armour once (off the final hit, once). One roll
 	 * of accuracy for all the damage rolls: a premise the game's posts do not state.
 	 */
-	static double bestOfRolls(long max, int rolls, Target t, Scale scale, int limit, boolean zeroToOne)
+	static double bestOfRolls(long max, int rolls, Target t, Scale scale, int[] limit)
 	{
 		double sum = 0;
 		for (long k = 0; k <= max; k++)
 		{
-			sum += bestRollChance(k, max, rolls) * landed(k, k, t, scale, limit, zeroToOne);
+			sum += bestRollChance(k, max, rolls) * landed(k, k, t, scale, limit);
 		}
 		return sum;
 	}
 
-	/** {@link #bestOfRolls} as chances, the damage of a landed Thrust; null where Zulrah's or Seren's cap makes it random. */
+	/** {@link #bestOfRolls} as chances, the damage of a landed Thrust on a monster with no {@link #hitLimit}. */
 	static double[] bestOfRollsDamage(long max, int rolls, Target t, Scale scale)
 	{
-		if (t.cap > 0 || t.damageCap > 0)
-		{
-			return null;
-		}
 		int top = 0;
 		for (long k = 0; k <= max; k++)
 		{
@@ -1716,26 +1434,6 @@ final class SetCalc
 			p[dealt(k, t, scale)] += bestRollChance(k, max, rolls);
 		}
 		return p;
-	}
-
-	/**
-	 * The melee weapons that hit twice, each hit up to half the max and rolled on its own (the calculator's
-	 * isWearingTwoHitWeapon): Torag's hammers, the Sulphur blades, the Glacial temotli and the Earthbound tecpatl.
-	 */
-	static boolean twoHitWeapon(String lowerName)
-	{
-		return lowerName.contains("torag's hammers") || lowerName.contains("sulphur blades")
-			|| lowerName.contains("glacial temotli") || lowerName.contains("earthbound tecpatl");
-	}
-
-	/**
-	 * The staves that add a tenth to the accuracy and to the damage of the standard spellbook's spells (the
-	 * calculator's isWearingSmokeStaff): the Smoke battlestaff, the Mystic smoke staff and the Twinflame staff.
-	 */
-	static boolean smokeStaff(String lowerName)
-	{
-		return lowerName.contains("smoke battlestaff") || lowerName.contains("mystic smoke staff")
-			|| lowerName.contains("twinflame staff");
 	}
 
 	/** A spell of the standard spellbook by its autocast number: the strikes, bolts, blasts, waves and surges. */
@@ -1750,25 +1448,19 @@ final class SetCalc
 		return t.toa && t.hitpointsNow > 0 && t.hitpointsNow < t.hitpoints / 4;
 	}
 
-	/**
-	 * Dizana's quiver charged worn and the weapon shooting arrows or bolts: the quiver's bonus counts. Only what the
-	 * quiver can hold (OSRS Wiki, Dizana's quiver: "As the ammunition must be storable in the quiver, Dizana's Sunfire will
-	 * not apply to other types of ammunition"; javelins cannot be stored). The calculator gives it to the Heavy ballista's
-	 * javelins too (its ammunition list); here the wiki is followed.
-	 */
+	/** Dizana's quiver charged worn and the weapon shooting what it holds ({@link WornBonuses#quiverCounts}). */
 	static boolean quiverApplies(Loadout l)
 	{
-		return l.dizanaQuiver && l.ammo != null && !Weapons.has(l.ammo, "bolt rack")
-			&& (Weapons.has(l.ammo, "arrow") || Weapons.has(l.ammo, "bolts"));
+		return l.dizanaQuiver && WornBonuses.quiverCounts(l.ammo);
 	}
 
 	/** The least a hit of Seeking arrows deals when it lands. */
 	static final int SEEKING_LEAST = 3;
 
 	/**
-	 * True when the weapon shoots Seeking arrows (Sailing's arrows, "Seeking bronze arrow" to "Seeking dragon arrow" and
-	 * Seeking broad arrows): each hit that lands deals at least 3 (the OSRS Wiki DPS calculator's getAttackerDist: "Math.max(h.damage, 3)"
-	 * on the accurate hits, with the arrows the weapon fires). The loadout's ammunition is only ever what the weapon shoots.
+	 * True when the weapon shoots Seeking arrows ("Seeking bronze arrow" to "Seeking dragon arrow" and Seeking broad arrows):
+	 * a hit that lands and would deal less than 3 deals 3 (OSRS Wiki, Arrows). The loadout's ammunition is only ever what the
+	 * weapon shoots.
 	 */
 	static boolean seekingArrows(Loadout l)
 	{
@@ -1785,10 +1477,9 @@ final class SetCalc
 		int tbowMagic = Math.min(t.xerician ? 350 : 250, t.tbowMagic);
 		int[] bonus = headOrNeck(l, t, StyleCalc.RANGED);
 		String n = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
-		// the Crystal bow and the Bow of Faerdhinen, not the Gauntlet's bow
-		boolean crystalBow = SetEffects.isCrystalBow(l.weaponName);
+		boolean crystalBow = WornSets.crystalBow(l.weaponName);
 		boolean hunter = n.contains("dragon hunter crossbow") && t.dragon;
-		boolean scorching = n.contains("scorching bow") && t.demon;
+		int demonbane = t.demon ? WeaponKinds.demonbane(l.weaponName) : 0;
 		boolean revenant = (n.contains("craw's bow") || n.contains("webweaver")) && t.inWilderness && !Weapons.uncharged(l.weaponName);
 		boolean tonalztics = n.contains("tonalztics");
 		// two hits, each rolled on its own: the charged Tonalztics of Ralos (uncharged it hits once) and the Dark bow's two
@@ -1796,9 +1487,11 @@ final class SetCalc
 		int shots = tonalztics && !Weapons.uncharged(l.weaponName) || n.startsWith("dark bow") ? 2 : 1;
 		// the ogre bows: their max hit is the ranged level and 10 with the ammunition's strength alone, nothing else
 		boolean ogreBow = n.equals("ogre bow") || n.equals("comp ogre bow");
-		// with an imbued Slayer helmet on a task these weapons add to its bonus instead of multiplying after it
-		boolean withHelmet = bonus[0] == 23;
-		int helmet = withHelmet ? 23 + (hunter ? 5 : 0) + (scorching ? 6 : 0) + (revenant ? 10 : 0) : 0;
+		// with an imbued Slayer helmet on a task (the only 115%: the amulets give 7/6 and 120%) the damage of these weapons
+		// adds to its bonus instead of multiplying after it, in ten-thousandths, and so does the accuracy of the Dragon
+		// hunter crossbow (OSRS Wiki, Dragon hunter crossbow and Scorching bow; on the revenant bows its pages disagree)
+		boolean withHelmet = bonus[0] == 115;
+		long helmet = 11500 + (hunter ? 2500 : 0) + demonbane * t.demonbane + (revenant ? 5000 : 0);
 		// Dizana's quiver on the arrows and bolts shot (the calculator adds it to the gear's bonuses)
 		boolean quiver = quiverApplies(l);
 		int rangedAttack = l.ranged + (quiver ? QUIVER_ACCURACY : 0);
@@ -1821,18 +1514,15 @@ final class SetCalc
 				roll = roll * (20 + l.crystal) / 20;
 				max = max * (40 + l.crystal) / 40;
 			}
-			roll = roll * bonus[0] / bonus[1];
-			max = withHelmet ? max * helmet / 20 : max * bonus[0] / bonus[1];
-			if (hunter)
+			roll = roll * (bonus[0] + (withHelmet && hunter ? 30 : 0)) / bonus[1];
+			max = withHelmet ? max * helmet / 10000 : max * bonus[0] / bonus[1];
+			if (hunter && !withHelmet)
 			{
 				roll = roll * 13 / 10;
-				max = withHelmet ? max : max * 5 / 4;
+				max = max * 5 / 4;
 			}
-			if (scorching)
-			{
-				roll = withDemonbane(roll, t, 30);
-				max = withHelmet ? max : withDemonbane(max, t, 30);
-			}
+			roll = WeaponKinds.withDemonbane(roll, demonbane, t.demonbane);
+			max = withHelmet ? max : WeaponKinds.withDemonbane(max, demonbane, t.demonbane);
 			if (revenant)
 			{
 				roll = roll * 3 / 2;
@@ -1848,13 +1538,8 @@ final class SetCalc
 			{
 				roll = tbowScale(roll, tbowMagic, true);
 				max = tbowScale(max, tbowMagic, false);
-				if (t.wardenP2)
-				{
-					// the calculator applies the bow's accuracy twice on the Wardens of the second phase (game update of
-					// 2023-06-21)
-					roll = tbowScale(roll, tbowMagic, true);
-				}
 			}
+			roll = roll * vampyreAccuracy(l, t) / VAMPYRE_WHOLE;
 			if (ogreBow)
 			{
 				// the calculator's: the boosted level and 10, no prayer, no stance, no helmet, the ammunition's strength alone
@@ -1868,19 +1553,19 @@ final class SetCalc
 			if (t.oneHit)
 			{
 				// a hit kills it: every shot deals its hitpoints, no bolt's effect or second hit counted (the calculator's)
-				best = better(best, (max > 0 ? monsterSide(t.hitpoints, t, perHit, 0) : 0) / speed, null, speed);
+				best = better(best, (max > 0 ? monsterSide(t.hitpoints, t, perHit, null) : 0) / speed, null, speed);
 				continue;
 			}
-			if (t.araxyteMax && "Crossbow".equals(c) && "ranged".equals(highestBonus(l.stab, l.slash, l.crush, rangedAttack, l.magic)))
+			if (t.araxyteMax && MonsterRules.araxyteTakesMaxHit(l.weaponName, StyleCalc.RANGED, "Crossbow".equals(c),
+				WornBonuses.highestAttackBonus(l.stab, l.slash, l.crush, rangedAttack, l.magic)))
 			{
-				// Araxxor's araxytes: a crossbow, while ranged is the highest attack bonus worn, lands every shot at its max
-				// hit, with no bolt's effect (the calculator returns before them)
-				best = better(best, atMax(max, t, perHit) / speed, null, speed);
+				// every shot lands at its max hit, with no bolt's effect (the calculator returns before them)
+				best = better(best, (atMax(max, t, perHit) + secondHit(l, max, max, t, perHit, null)) / speed, null, speed);
 				continue;
 			}
 			boolean bolts = l.bolt != 0 && "Crossbow".equals(c);
 			boolean zaryte = n.contains("zaryte crossbow");
-			if (t.alwaysMaxRanged)
+			if (t.alwaysMaxRanged || MonsterRules.dousedTakesMaxHit(t.npcId, StyleCalc.RANGED, "Thrown".equals(c)))
 			{
 				// every attack lands at the highest hit it can deal, a bolt's effect included
 				long top = shots * max;
@@ -1896,59 +1581,70 @@ final class SetCalc
 				{
 					top = Math.max(top, max * (zaryte ? 132 : 120) / 100);
 				}
-				best = better(best, atMax(top, t, perHit) / speed, null, speed);
+				best = better(best, (atMax(top, t, perHit) + secondHit(l, top, top, t, perHit, null)) / speed, null, speed);
 				continue;
 			}
-			// the Corporeal Beast halves the shot and a diamond bolt's effect, not a ruby bolt's (the calculator's order)
-			Scale scale = corpHalves(t, StyleCalc.RANGED, false) ? CORP_HALF : perHit;
+			// the Corporeal Beast halves the shot and a diamond bolt's effect here, a ruby bolt's before its cap (rubyHit)
+			Scale scale = corpHalves(t, StyleCalc.RANGED, false) ? HALF : perHit;
 			if (seekingArrows(l))
 			{
 				scale = scale.raisedTo(SEEKING_LEAST);
 			}
-			int limit = hitLimit(t, StyleCalc.RANGED, false, false);
-			// the Wardens of the second phase: every shot lands, between a part of the max and that part plus a fifth
-			// the Respiratory systems: every hit at least half the max
-			long[] range = t.wardenP2 ? wardenP2Range(max, roll, defenceRoll) : new long[]{t.leastHalfMax ? max / 2 : 0, max};
-			double chance = t.wardenP2 || t.everyAttackLands ? 1 : withDefenceless(t, StyleCalc.chance(roll, defenceRoll));
-			if (t.demonbaneKills && demonbaneWeapon(n, StyleCalc.RANGED))
+			int[] limit = hitLimit(l, t, StyleCalc.RANGED);
+			double chance = t.everyAttackLands ? 1 : withDefenceless(t, HitChance.standard(roll, defenceRoll));
+			if (t.demonbaneKills && demonbaneWeapon(l, StyleCalc.RANGED))
 			{
 				// a demonbane weapon's shot that lands kills it, no bolt's effect or second hit counted (the calculator's)
-				best = better(best, chance * monsterSide(t.hitpoints, t, scale, 0) / speed, null, speed);
+				best = better(best, chance * monsterSide(t.hitpoints, t, scale, null) / speed, null, speed);
 				continue;
 			}
-			double shot = chance * landed(range[0], range[1], t, scale, limit, false) * shots;
+			long least = leastHit(t, 0, max);
+			double shot = (chance * landed(least, max, t, scale, limit) + (1 - chance) * missed(l, t)) * shots
+				+ chance * secondHit(l, least, max, t, scale, limit);
 			if (bolts)
 			{
-				shot = withBolt(l.bolt, zaryte, ArchiveItems.ascensionCrossbows(l.weaponName), p, t, range[1], shot, scale,
+				shot = withBolt(l.bolt, zaryte, ArchiveItems.ascensionCrossbows(l.weaponName), p, t, max, shot, scale,
 					perHit, limit, chance);
 			}
-			// the damage as chances, while ticksToKill listens: each shot rolled on its own; not with a bolt's effect
-			double[] damage = shot / speed > best && listening() && !bolts && limit <= 0
-				? shots(chance, landedDamage(range[0], range[1], t, scale), shots) : null;
+			// the damage as chances, while ticksToKill listens: each shot rolled on its own; not with a bolt's effect or
+			// Karil's second hit
+			double[] damage = shot / speed > best && listening() && !bolts && limit == null && !l.karilsSet
+				? shots(chance, landedDamage(least, max, t, scale), shots) : null;
 			best = better(best, shot / speed, damage, speed);
 		}
 		return best;
 	}
 
 	/**
-	 * The damage range on the Wardens of the second phase (the calculator's applyP2WardensDamageModifier): what is left of
-	 * the attack roll over a third of the defence roll, from 0 to 42,000, takes the modifier from 15 to 40 (rounded down
-	 * and kept there); a hit deals from modifier% to modifier + 20% of the max hit, each rounded down.
+	 * What Karil's set, if it is worn, adds to a hit rolled evenly from min to max that landed: its second hit goes by what
+	 * the first one dealt ({@link WornSets#karilsSecondHit}).
 	 */
-	static long[] wardenP2Range(long max, long attackRoll, long defenceRoll)
+	private static double secondHit(Loadout l, long min, long max, Target t, Scale scale, int[] limit)
 	{
-		long left = Math.max(attackRoll - defenceRoll / 3, 0);
-		long modifier = Math.max(Math.min(15 + 25 * left / 42000, 40), 15);
-		return new long[]{max * modifier / 100, max * (modifier + 20) / 100};
+		if (!l.karilsSet || max < min)
+		{
+			return 0;
+		}
+		double sum = 0;
+		for (long rolled = min; rolled <= max; rolled++)
+		{
+			sum += WornSets.karilsSecondHit(Math.round(landed(rolled, rolled, t, scale, limit)));
+		}
+		return sum / (max - min + 1);
 	}
 
-	/** A ruby bolt's effect: 20% of the monster's health now (22% with a Zaryte crossbow), at most 100 (110). */
+	/**
+	 * A ruby bolt's effect: 20% of the monster's health now (22% with a Zaryte crossbow), at most 100 (110), or 60 (66) on
+	 * the Gemstone Crab, whose health never runs out. The Corporeal Beast takes half of it "before the cap of 100 damage is
+	 * calculated" (OSRS Wiki, Corporeal Beast/Strategies).
+	 */
 	static long rubyHit(boolean zaryte, Target t)
 	{
 		int health = t.hitpointsNow > 0 ? t.hitpointsNow : t.hitpoints;
 		boolean crab = "Gemstone Crab".equalsIgnoreCase(t.name);
 		long cap = crab ? (zaryte ? 66 : 60) : (zaryte ? 110 : 100);
-		return Math.min(cap, (long) Math.max(0, health) * (zaryte ? 22 : 20) / 100);
+		long effect = (long) Math.max(0, health) * (zaryte ? 22 : 20) / 100;
+		return Math.min(cap, corpHalves(t, StyleCalc.RANGED, false) ? effect / 2 : effect);
 	}
 
 	private static double magic(Loadout l, Player p, Target t, boolean lenient, Scale perHit)
@@ -1976,9 +1672,14 @@ final class SetCalc
 		}
 		if (element != null && ("all".equals(l.elementalAmulet) || element.equals(l.elementalAmulet)))
 		{
-			// the Elemental amulet, or the amulet of the spell's element: 2 more on the spell's base, before the weakness
-			// takes its share of it (the calculator's, 2026-10-26)
+			// the Elemental amulet, or the amulet of the spell's element: 2 more on the spell's base, before the magic
+			// damage and the weakness (OSRS Wiki, Elemental amulet and Maximum magic hit)
 			base += 2;
+		}
+		if (l.chaosGauntlets && !powered && boltSpell(l.spell))
+		{
+			// added to the amulet's and the fragment's (OSRS Wiki, Maximum magic hit)
+			base += WornBonuses.CHAOS_GAUNTLETS;
 		}
 		if (element != null && p.fragments.contains(element))
 		{
@@ -2004,13 +1705,15 @@ final class SetCalc
 		long effective = (long) p.magic * p.prayerMagic / 100 + 9 + (powered ? 2 : 0); // a powered staff on Accurate
 		if (l.voidMagic > 0)
 		{
-			// the Void mage set: the effective Magic level 45% higher, rounded down (the calculator's)
+			// the Void mage set: the effective Magic level 45% higher, rounded down, the 9 included. That is the calculator's
+			// order, and the wiki's page of the Fremennik warband berserker fits it; its Damage per second/Magic and the
+			// table of the Nylocas Matomenos have the 45% before the 9
 			effective = effective * 29 / 20;
 		}
 		int[] headOrNeck = headOrNeck(l, t, StyleCalc.MAGIC);
 		// a smoke staff (the Twinflame staff among them) adds a tenth to the accuracy and the damage of the standard
 		// spellbook's spells, as the Salve amulet adds its own
-		int smoke = !powered && smokeStaff(n) && standardSpell(l.spell) ? 10 : 0;
+		int smoke = !powered && WeaponKinds.smokeStaff(l.weaponName) && standardSpell(l.spell) ? 10 : 0;
 		// the Dragon hunter wand against a dragon: 75% more accuracy, before the Slayer helmet, and 40% more damage, after
 		// it (the calculator's order)
 		boolean dragonHunterWand = n.startsWith("dragon hunter wand") && t.dragon;
@@ -2058,14 +1761,12 @@ final class SetCalc
 		// the Twinflame staff's bolts, blasts and waves hit twice: the second hit is four tenths of the first
 		boolean twinflame = twinflameStaff && l.spell >= 5 && l.spell <= 16;
 		boolean sanguinesti = n.contains("sanguinesti staff");
-		// flat armour does not apply to magic; Zulrah's and Seren's caps do, and a magic resistance as flat armour does
+		// flat armour does not apply to magic; a magic resistance does, as flat armour
 		Target noArmour = new Target();
-		noArmour.cap = t.cap;
-		noArmour.damageCap = t.damageCap;
 		noArmour.flatArmour = t.magicResistance;
 		// Verzik's first phase limits every weapon but the Dawnbringer, which never misses there (OSRS Wiki, Theatre of
 		// Blood/Strategies: "the lone exception, which also ignores accuracy rolls")
-		int limit = dawnbringer ? 0 : hitLimit(t, StyleCalc.MAGIC, false, "earth".equals(element));
+		int[] limit = dawnbringer ? null : hitLimit(l, t, StyleCalc.MAGIC);
 		// Ahrim's set with the Amulet of the damned: a quarter of the spells deal 30% more, rounded down, before a hit of 0
 		// becomes 1 (the calculator's)
 		boolean ahrims = l.ahrimsSet && n.startsWith("ahrim's staff");
@@ -2073,20 +1774,23 @@ final class SetCalc
 		if (t.oneHit)
 		{
 			// a hit kills it: every cast deals its hitpoints
-			return better(-1, (max > 0 ? monsterSide(t.hitpoints, noArmour, perHit, 0) : 0) / speed, null, speed);
+			return better(-1, (max > 0 ? monsterSide(t.hitpoints, noArmour, perHit, null) : 0) / speed, null, speed);
 		}
+		// a spell that holds the monster: known from the roll it is guaranteed from, no figure below it. An ice spell gets a
+		// tenth more accuracy from the Ice ancient sceptre, on what is not frozen yet
+		boolean ice = !powered && iceSpell(l.spell);
+		boolean freezes = t.freezeThreshold > 0 && (ice || t.waterFreezes && "water".equals(element));
+		double freeze = !freezes ? Double.NaN : HitChance.freeze(
+			ice ? roll * (100 + WeaponKinds.iceSpellAccuracy(l.weaponName)) / 100 : roll,
+			p.magicUnboosted > 0 ? p.magicUnboosted : p.magic, t.freezeThreshold);
 		if (t.alwaysMaxMagic)
 		{
-			// every cast that lands is at its highest hit: the second hit of the Twinflame staff
-			// included. On the Royal Titans' elementals a cast lands with the magic attack bonus / 100 + 0.3 (the
-			// calculator's accuracy for them; its damage figure takes every cast as landing, which the bonus reaches at 70)
+			// every cast that lands is at its highest hit: the second hit of the Twinflame staff included
 			long top = twinflame ? Math.max(1, max) + Math.max(1, max) * 4 / 10 : max;
-			double lands = 1;
-			if (t.titanElemental)
-			{
-				lands = Math.min(1.0, Math.max(0, bonus) / 100.0 + 0.3);
-				lands = l.voidMagic > 0 ? Math.min(1.0, lands * 1.45) : lands;
-			}
+			// every spell lands but Ice Barrage on the warband's berserker, which has to freeze him (OSRS Wiki, Fremennik
+			// warband berserker), and those on the titans' elementals
+			double lands = freezes && l.spell == ICE_BARRAGE ? freeze : !t.titanElemental ? 1
+				: MonsterRules.titanElementalChance(bonus, l.voidMagic > 0, !powered && l.spell == WIND_STRIKE);
 			// the Sanguinesti staff: its 8 more on one cast in five, the others at the max (the calculator's since d20a3d9,
 			// 2026-10-24; before, every cast at the max and 8 more)
 			double atTop = ahrims ? 0.75 * atMax(top, noArmour, perHit) + 0.25 * atMax(top, noArmour, ahrimsHit)
@@ -2094,72 +1798,53 @@ final class SetCalc
 				: atMax(top, noArmour, perHit);
 			return better(-1, lands * atTop / speed, null, speed);
 		}
-		// the Wardens of the second phase: every cast lands, between a part of the max and that part plus a fifth
-		// the Respiratory systems: every hit at least half the max
-		long[] range = t.wardenP2 ? wardenP2Range(max, roll, defenceRoll) : new long[]{least + (t.leastHalfMax ? max / 2 : 0), max};
-		long low = range[0];
-		long high = range[1];
-		double average = landed(low, high, noArmour, perHit, limit, false);
+		// the water spell that douses a corpse of Xarth's fight, the fire spell that sets it alight again: a least hit
+		long low = Math.max(leastHit(t, least, max), MonsterRules.leastSpellHit(t.npcId, element, max));
+		double average = landed(low, max, noArmour, perHit, limit);
 		if (ahrims)
 		{
-			average = 0.75 * average + 0.25 * landed(low, high, noArmour, ahrimsHit, limit, false);
+			average = 0.75 * average + 0.25 * landed(low, max, noArmour, ahrimsHit, limit);
 		}
 		if (sanguinesti)
 		{
 			// the calculator's rule for the staff: one hit in five deals 8 more, added before a hit of 0 becomes 1
 			// and before Zulrah's cap
 			double sum = 0;
-			for (long h = low; h <= high; h++)
+			for (long h = low; h <= max; h++)
 			{
-				sum += 0.8 * landed(h, h, noArmour, perHit, limit, false) + 0.2 * landed(h + 8, h + 8, noArmour, perHit, limit, false);
+				sum += 0.8 * landed(h, h, noArmour, perHit, limit) + 0.2 * landed(h + 8, h + 8, noArmour, perHit, limit);
 			}
-			average = high < low ? 0 : sum / (high - low + 1);
+			average = max < low ? 0 : sum / (max - low + 1);
 		}
 		else if (twinflame)
 		{
 			// the second hit is made from the first once a hit of 0 has become 1, and is not raised itself
 			double sum = 0;
-			for (long h = low; h <= high; h++)
+			for (long h = low; h <= max; h++)
 			{
 				long first = Math.max(1, h);
-				sum += landed(first, first, noArmour, perHit, limit, false) + monsterSide(first * 4 / 10, noArmour, perHit, limit);
+				sum += landed(first, first, noArmour, perHit, limit) + monsterSide(first * 4 / 10, noArmour, perHit, limit);
 			}
-			average = high < low ? 0 : sum / (high - low + 1);
+			average = max < low ? 0 : sum / (max - low + 1);
 		}
-		double chance = t.wardenP2 || t.everyAttackLands || dawnbringer && t.verzikP1 ? 1
+		double chance = freezes ? freeze : t.everyAttackLands || dawnbringer && t.verzikP1 ? 1
 			: withDefenceless(t, magicChance(l, roll, defenceRoll));
-		if (t.freezeThreshold > 0 && (iceSpell(l.spell) || t.waterFreezes && "water".equals(element)))
-		{
-			chance = freezeChance(roll, p.magicUnboosted > 0 ? p.magicUnboosted : p.magic, t.freezeThreshold);
-		}
 		// the damage as chances, while ticksToKill listens: the Sanguinesti staff's 8 more in one hit of five included
-		double[] chances = !listening() || ahrims || twinflame || limit > 0 ? null
-			: sanguinesti ? withChanceOf(chance, sanguinestiDamage(low, high, noArmour, perHit))
-			: withChanceOf(chance, landedDamage(low, high, noArmour, perHit));
-		return better(-1, chance * average / speed, chances, speed);
+		double[] chances = !listening() || ahrims || twinflame || limit != null ? null
+			: sanguinesti ? KillTime.withChance(chance, sanguinestiDamage(low, max, noArmour, perHit))
+			: KillTime.withChance(chance, landedDamage(low, max, noArmour, perHit));
+		return better(-1, (chance * average + (1 - chance) * missed(l, t)) / speed, chances, speed);
 	}
 
-	/**
-	 * The magic attack bonus at which a freeze always lands on this monster, 0 for the others (the calculator's
-	 * FREEZE_THRESHOLD_NPCS, 69eb3b4 of 2026-11-23): 140 on the Nylocas Matomenos of the Maiden, in Entry, normal and Hard
-	 * Mode, and on the Fremennik warband; 75 on the Corpse of Xarth.
-	 */
-	static int freezeThreshold(int npcId)
+	/** Wind Strike by its number in the game's autocast setting (OSRS Wiki, Varbit 276). */
+	private static final int WIND_STRIKE = 1;
+	/** Ice Barrage by the same number. */
+	private static final int ICE_BARRAGE = 46;
+
+	/** Wind, Water, Earth and Fire Bolt by their autocast number. */
+	static boolean boltSpell(int spell)
 	{
-		switch (npcId)
-		{
-			case 10820:
-			case 8366:
-			case 10828:
-			case 12814:
-			case 12815:
-			case 12816:
-				return 140;
-			case XARTH_CORPSE:
-				return 75;
-			default:
-				return 0;
-		}
+		return spell >= 5 && spell <= 8;
 	}
 
 	/** Ice Rush, Burst, Blitz and Barrage by their autocast number: the last of each four of the Ancient Magicks. */
@@ -2168,31 +1853,14 @@ final class SetCalc
 		return spell >= 31 && spell <= 46 && (spell - 31) % 4 == 3;
 	}
 
-	/** The Corpse of Xarth, dry: the row the calculator's rule is for (doused it is another id, held already). */
-	static final int XARTH_CORPSE = 16687;
-
 	/**
-	 * The chance an ice spell (or a water spell on the Corpse of Xarth) lands on a monster with a threshold: its defence does
-	 * not count, only the attack roll, from none at (Magic + 9) x 64 to always at (Magic + 9) x (threshold + 64), with the
-	 * Magic level without a boost (the calculator's getHitChance; OSRS Wiki, Nylocas Matomenos and Corpse (Xarth): "a magic
-	 * accuracy roll of (Base Magic level + 9) x (75 + 64) or higher").
-	 */
-	static double freezeChance(long roll, int magicUnboosted, int threshold)
-	{
-		long least = (magicUnboosted + 9) * 64L;
-		long most = (magicUnboosted + 9) * (threshold + 64L);
-		return Math.max(0, Math.min(1, (roll - least + 1) / (double) (most - least)));
-	}
-
-	/**
-	 * The chance a cast lands: with the Confliction gauntlets and a weapon of one hand (the Eye of Ayak, the Sanguinesti
-	 * staff, the Kodai wand; not Tumeken's shadow), the calculator's roll for them (PlayerVsNPCCalc.getHitChance:
-	 * "wearing('Confliction gauntlets') && style.type === 'magic' && !weapon.isTwoHanded"), the standard one otherwise.
+	 * The chance a cast lands: {@link HitChance#confliction} with the Confliction gauntlets and a weapon of one hand (the Eye
+	 * of Ayak, the Sanguinesti staff, the Kodai wand; not Tumeken's shadow), the standard one otherwise.
 	 */
 	static double magicChance(Loadout l, long roll, long defenceRoll)
 	{
-		return l.conflictionGauntlets && !l.twoHanded ? StyleCalc.conflictionChance(roll, defenceRoll)
-			: StyleCalc.chance(roll, defenceRoll);
+		return l.conflictionGauntlets && !l.twoHanded ? HitChance.confliction(roll, defenceRoll)
+			: HitChance.standard(roll, defenceRoll);
 	}
 
 	/**
@@ -2227,7 +1895,8 @@ final class SetCalc
 
 	/**
 	 * The larger of the best figure so far and {@code value}; while {@link #attack} listens, the damage of the attack the
-	 * larger one counts ({@code damage}, null for an attack whose damage is not put as chances here).
+	 * larger one counts ({@code damage}, null for an attack whose damage is not put as chances here). A value that is not
+	 * known (NaN) is never the larger.
 	 */
 	private static double better(double best, double value, double[] damage, double speed)
 	{
@@ -2246,9 +1915,8 @@ final class SetCalc
 
 	/**
 	 * The damage of one attack of the figure {@link #perTick} gives, as chances, or null when it is not put as chances:
-	 * a bolt's effect, Dharok's set, the keris on a kalphite, the limits of Verzik's first phase and of the Hueycoatl's
-	 * tail, Zulrah's and Seren's caps, the Twinflame staff, Ahrim's set, the monsters a hit kills or every attack lands at
-	 * the max on. The chances must give the figure itself (their mean over the ticks between attacks, to a thousandth):
+	 * a bolt's effect, Dharok's set, the keris on a kalphite, a monster with a {@link #hitLimit}, the Twinflame staff,
+	 * Ahrim's and Karil's sets, the monsters a hit kills or every attack lands at the max on. The chances must give the figure itself (their mean over the ticks between attacks, to a thousandth):
 	 * a rule this left out would not.
 	 */
 	static Attack attack(Loadout l, Player p, Target t)
@@ -2292,18 +1960,12 @@ final class SetCalc
 		return a == null ? Double.NaN : KillTime.hitsToKill(a.damage, t.hitpoints) * a.speed;
 	}
 
-	/** {@link KillTime#withChance}, or null for no damage put as chances. */
-	private static double[] withChanceOf(double chance, double[] landed)
-	{
-		return landed == null ? null : KillTime.withChance(chance, landed);
-	}
-
-	/** {@code shots} shots, each landing with {@code chance} on its own; null for no damage put as chances. */
+	/** {@code shots} shots, each landing with {@code chance} on its own. */
 	private static double[] shots(double chance, double[] landed, int shots)
 	{
-		double[] one = withChanceOf(chance, landed);
+		double[] one = KillTime.withChance(chance, landed);
 		double[] all = one;
-		for (int i = 1; one != null && i < shots; i++)
+		for (int i = 1; i < shots; i++)
 		{
 			all = KillTime.sum(all, one);
 		}
@@ -2317,23 +1979,19 @@ final class SetCalc
 	private static double[] meleeDamage(double chance, long least, long top, long max, int hits, boolean twoHits,
 		boolean dualMacuahuitl, Target t, Scale scale)
 	{
-		if (dualMacuahuitl)
+		if (dualMacuahuitl || twoHits)
 		{
-			double[] first = landedDamage(least, Math.max(least, max / 2), t, scale);
-			double[] second = withChanceOf(chance, landedDamage(least, Math.max(least, max - max / 2), t, scale));
-			return first == null || second == null ? null : KillTime.withChance(chance, KillTime.sum(first, second));
+			long half = max / 2;
+			double[] first = landedDamage(leastHit(t, 0, half), half, t, scale);
+			double[] second = KillTime.withChance(chance, landedDamage(leastHit(t, 0, max - half), max - half, t, scale));
+			return dualMacuahuitl ? KillTime.withChance(chance, KillTime.sum(first, second))
+				: KillTime.sum(KillTime.withChance(chance, first), second);
 		}
-		if (twoHits)
+		double[] damage = KillTime.withChance(chance, landedDamage(least, top, t, scale));
+		for (int h = 1; h < hits; h++)
 		{
-			double[] a = withChanceOf(chance, landedDamage(least, Math.max(least, max / 2), t, scale));
-			double[] b = withChanceOf(chance, landedDamage(least, Math.max(least, max - max / 2), t, scale));
-			return a == null || b == null ? null : KillTime.sum(a, b);
-		}
-		double[] damage = withChanceOf(chance, landedDamage(least, top, t, scale));
-		for (int h = 1; damage != null && h < hits; h++)
-		{
-			double[] next = withChanceOf(chance, landedDamage(least, Math.max(least, max >> h), t, scale));
-			damage = next == null ? null : KillTime.sum(damage, next);
+			damage = KillTime.sum(damage,
+				KillTime.withChance(chance, landedDamage(leastHit(t, 0, max >> h), max >> h, t, scale)));
 		}
 		return damage;
 	}
@@ -2347,14 +2005,10 @@ final class SetCalc
 
 	/**
 	 * The damage of a hit that lands, rolled evenly from {@code min} to {@code max}, as chances, as {@link #landed} takes
-	 * it; null where Zulrah's or Seren's cap makes it random beyond the roll.
+	 * it on a monster with no {@link #hitLimit}.
 	 */
 	static double[] landedDamage(long min, long max, Target t, Scale scale)
 	{
-		if (t.cap > 0 || t.damageCap > 0)
-		{
-			return null;
-		}
 		if (max < min)
 		{
 			return KillTime.certain(0);
@@ -2378,10 +2032,6 @@ final class SetCalc
 	/** The Sanguinesti staff's landed damage as chances: one hit in five 8 more, before it is raised and scaled. */
 	static double[] sanguinestiDamage(long min, long max, Target t, Scale scale)
 	{
-		if (t.cap > 0 || t.damageCap > 0)
-		{
-			return null;
-		}
 		if (max < min)
 		{
 			return KillTime.certain(0);
@@ -2402,12 +2052,11 @@ final class SetCalc
 	}
 
 	/** A hit as the monster's own rules take it, with no raise of a 0 to 1: its scaling, then {@link #takes}. */
-	static double monsterSide(long hit, Target t, Scale scale, int limit)
+	static double monsterSide(long hit, Target t, Scale scale, int[] limit)
 	{
-		return takes(scale.monsters(hit), t, limit, false);
+		return takes(scale.monsters(hit), t, limit);
 	}
 
-	/** The max hit of a staff with its own attack before magic damage, or 0 for a staff that casts spells. */
 	/**
 	 * The max hit of an elemental spell of the standard spellbook, by its autocast number and the boosted Magic
 	 * level: every spell of a tier hits as hard as the strongest one the level allows (OSRS Wiki). 0 for anything else.
@@ -2437,6 +2086,7 @@ final class SetCalc
 		return wind[tier] + steps * (tier == 0 ? 2 : 1);
 	}
 
+	/** The max hit of a staff with its own attack before magic damage, or 0 for a staff that casts spells. */
 	static long staffBase(String lowerName, int magicLevel)
 	{
 		if (lowerName.contains("tumeken's shadow"))

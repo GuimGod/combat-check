@@ -22,9 +22,9 @@ public class StatRestoreTest
 	private static final int GRAARDOR = 2215;
 	private static final int TEKTON = 7540;
 
-	private static DefenceDrains.Levels levels(int attack, int strength, int defence, int magic, int ranged, int mdef)
+	private static Levels levels(int attack, int strength, int defence, int magic, int ranged, int mdef)
 	{
-		DefenceDrains.Levels l = new DefenceDrains.Levels();
+		Levels l = new Levels();
 		l.attack = attack;
 		l.strength = strength;
 		l.defence = defence;
@@ -35,7 +35,7 @@ public class StatRestoreTest
 	}
 
 	/** General Graardor's levels (Attack 280, Strength 350, Defence 250, Magic 80, Ranged 350, magic defence 298). */
-	private static DefenceDrains.Levels graardor()
+	private static Levels graardor()
 	{
 		return levels(280, 350, 250, 80, 350, 298);
 	}
@@ -66,11 +66,11 @@ public class StatRestoreTest
 		// 250 Defence, 350 Strength, 280 Attack and 20 of Magic: Magic 80 -> 60
 		d.add(SpecialWeapon.BANDOS_GODSWORD, 900, false, 0);
 		d.add(SpecialWeapon.EYE_OF_AYAK, 50, false, 0);
-		DefenceDrains.Levels now = d.apply(graardor(), false, 0, GRAARDOR, 0);
+		Levels now = d.apply(graardor(), false, 0, GRAARDOR, 0);
 		assertEquals(0, now.defence);
 		assertEquals(60, now.magic);
 		assertEquals(248, now.magicDefence);
-		DefenceDrains.Levels later = d.apply(graardor(), false, 0, GRAARDOR, 300);
+		Levels later = d.apply(graardor(), false, 0, GRAARDOR, 300);
 		assertEquals(3, later.defence);
 		assertEquals(3, later.strength);
 		assertEquals(3, later.attack);
@@ -100,7 +100,7 @@ public class StatRestoreTest
 	{
 		DefenceDrains d = new DefenceDrains();
 		d.add(SpecialWeapon.DRAGON_WARHAMMER, 1, true, 0);
-		DefenceDrains.Levels full = levels(390, 390, 205, 205, 1, 0);
+		Levels full = levels(390, 390, 205, 205, 1, 0);
 		assertEquals(144, d.apply(full, false, 0, TEKTON, 0).defence);
 		assertEquals(154, d.apply(full, false, 0, TEKTON, 150).defence);
 		assertEquals(205, d.apply(full, false, 0, TEKTON, 915).defence);
@@ -145,7 +145,7 @@ public class StatRestoreTest
 		DefenceDrains d = new DefenceDrains();
 		d.add(SpecialWeapon.BANDOS_GODSWORD, 300, false, 0);
 		// Nex: 260, floor 250
-		DefenceDrains.Levels nex = levels(315, 200, 260, 230, 350, 300);
+		Levels nex = levels(315, 200, 260, 230, 350, 300);
 		assertEquals(250, d.apply(nex, false, DefenceDrains.floor(11278, 260), 11278, 0).defence);
 		assertEquals(255, d.apply(nex, false, DefenceDrains.floor(11278, 260), 11278, 500).defence);
 		assertEquals(260, d.apply(nex, false, DefenceDrains.floor(11278, 260), 11278, 5000).defence);
@@ -179,7 +179,7 @@ public class StatRestoreTest
 		d.add(SpecialWeapon.ELDER_MAUL, 20, false, 0);
 		d.add(SpecialWeapon.ELDER_MAUL, 25, false, 4);
 		d.add(SpecialWeapon.ELDER_MAUL, 30, false, 8);
-		DefenceDrains.Levels full = levels(320, 320, 310, 350, 150, 150);
+		Levels full = levels(320, 320, 310, 350, 150, 150);
 		int corp = DefenceDrains.CORPOREAL_BEAST;
 		assertEquals(86, d.apply(full, false, 0, corp, 0).defence);
 		assertEquals(116, d.apply(full, false, 0, corp, 592).defence);

@@ -5,9 +5,9 @@
 package com.combatcheck;
 
 /**
- * A monster's levels before the special attacks' drains, in the order of the OSRS Wiki DPS calculator's
- * {@code MonsterScaling.ts}: the Chambers of Xeric's scaling, then the Theatre of Blood's, then the Tombs of Amascut's,
- * then the phases ({@code lib/scaling/Phases.ts}: Araxxor's enrage). The drains come last ({@link DefenceDrains#apply}).
+ * A monster's levels before the special attacks' drains: as the raid scales them ({@link CoxScaling}, {@link TobScaling},
+ * {@link ToaScaling}), then as the phase it is in changes them ({@link FightPhases}). The drains come last ({@link
+ * DefenceDrains#apply}).
  */
 final class MonsterLevels
 {
@@ -19,11 +19,14 @@ final class MonsterLevels
 	 * The monster's levels scaled for the raid it is in. Each raid only touches the monsters of its own (the last two
 	 * change only the hitpoints); a null raid leaves them as the table has them.
 	 */
-	static DefenceDrains.Levels scaled(StyleData.Monster monster, CoxScaling.Raid cox, TobScaling.Raid tob, ToaScaling.Raid toa)
+	static Levels scaled(StyleData.Monster monster, CoxScaling.Raid cox, TobScaling.Raid tob, ToaScaling.Raid toa)
 	{
-		DefenceDrains.Levels l = CoxScaling.levels(monster, cox);
+		Levels l = CoxScaling.levels(monster, cox);
 		TobScaling.apply(monster, tob, l);
-		ToaScaling.apply(monster, toa, l);
+		if (toa != null && monster.toa)
+		{
+			l.hitpoints = ToaScaling.hitpoints(monster, toa);
+		}
 		return l;
 	}
 
@@ -34,50 +37,32 @@ final class MonsterLevels
 	 * scaled, so they are taken from it as they are; without the bar the plugin passes the OSRS Wiki's table for the team
 	 * ({@link ArchiveScaling}). With neither (0), and for any other monster, it is left as it is.
 	 */
-	static DefenceDrains.Levels fromBar(StyleData.Monster monster, DefenceDrains.Levels l, int barMax)
+	static Levels fromBar(StyleData.Monster monster, Levels l, int barMax)
 	{
 		if (!monster.fracturedArchive || barMax <= 0)
 		{
 			return l;
 		}
-		DefenceDrains.Levels b = l.copy();
+		Levels b = l.copy();
 		b.hitpoints = barMax;
 		return b;
 	}
 
-	/**
-	 * Araxxor from a quarter of his hitpoints on: enraged, with 35 more Defence, 28 more Magic and 31 more Ranged (the
-	 * calculator's phase "Enraged"; OSRS Wiki, Araxxor: "When Araxxor reaches 25% health, he enters an enrage phase").
-	 * His health must be known ({@code health} above 0). Any other monster is left as it is.
-	 */
-	static DefenceDrains.Levels enraged(StyleData.Monster monster, DefenceDrains.Levels l, int health)
+	/** Araxxor as his health has him, enraged or not ({@link FightPhases#araxxor}); any other monster is left as it is. */
+	static Levels enraged(StyleData.Monster monster, Levels l, int health)
 	{
-		if (!monster.araxxorEnrage || health <= 0 || (long) health * 4 > l.hitpoints)
-		{
-			return l;
-		}
-		DefenceDrains.Levels e = l.copy();
-		e.defence += 35;
-		e.magic += 28;
-		e.ranged += 31;
-		return e;
+		return monster.araxxorEnrage ? FightPhases.araxxor(l, health) : l;
 	}
 
-	/**
-	 * Vardorvis, whose Defence falls in a straight line with his health: from the row's at full health to the calculator's at
-	 * none (its lib/scaling/Vardorvis.ts, 69eb3b4): 215 to 145 after the quest, 180 to 130 during it, 268 to 181 awakened
-	 * (OSRS Wiki, Vardorvis: "his Strength increases and his Defence decreases as he loses health"). Rounded down, as there.
-	 * With his health not known (0), and for any other monster, it is left as it is.
-	 */
-	static DefenceDrains.Levels vardorvis(StyleData.Monster monster, DefenceDrains.Levels l, int health)
+	/** Vardorvis with the Defence his health leaves him ({@link FightPhases#vardorvisDefence}); any other monster as it is. */
+	static Levels vardorvis(StyleData.Monster monster, Levels l, int health)
 	{
-		if (!"Vardorvis".equals(monster.name) || health <= 0 || l.hitpoints <= 0 || health >= l.hitpoints)
+		if (!"Vardorvis".equals(monster.name))
 		{
 			return l;
 		}
-		int least = monster.level == 268 ? 181 : monster.level == 180 ? 130 : monster.level == 215 ? 145 : monster.level;
-		DefenceDrains.Levels e = l.copy();
-		e.defence = least + (int) ((long) (monster.level - least) * health / l.hitpoints);
+		Levels e = l.copy();
+		e.defence = FightPhases.vardorvisDefence(monster.level, health, l.hitpoints);
 		return e;
 	}
 
@@ -86,13 +71,13 @@ final class MonsterLevels
 	 * version; OSRS Wiki: below 5% of its hitpoints for the first time, the Warden heals 20% and its Defence is set to
 	 * 180, which the drains can take down to 120 again). Any other monster, or a Warden not enraged, is left as it is.
 	 */
-	static DefenceDrains.Levels wardenEnraged(StyleData.Monster monster, DefenceDrains.Levels l, boolean enraged)
+	static Levels wardenEnraged(StyleData.Monster monster, Levels l, boolean enraged)
 	{
 		if (!enraged || monster.enragedDefence <= 0)
 		{
 			return l;
 		}
-		DefenceDrains.Levels e = l.copy();
+		Levels e = l.copy();
 		e.defence = monster.enragedDefence;
 		return e;
 	}

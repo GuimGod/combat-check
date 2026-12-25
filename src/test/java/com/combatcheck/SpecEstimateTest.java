@@ -451,7 +451,7 @@ public class SpecEstimateTest
 		// the damage off Defence: 200 - 42
 		assertEquals(158, drains.of(5, npc).apply(200, 200, 0, false, 0).defence);
 		// what the Defence cannot take goes on to the other levels, as the godsword's rule in DefenceDrains has it
-		DefenceDrains.Levels full = new DefenceDrains.Levels();
+		Levels full = new Levels();
 		full.defence = 20;
 		full.strength = 100;
 		full.attack = 100;
@@ -459,7 +459,7 @@ public class SpecEstimateTest
 		full.ranged = 100;
 		DrainTracker low = new DrainTracker();
 		low.addEstimated(5, npc, l.weapon, l.hit, false, l.tick, 7);
-		DefenceDrains.Levels left = low.of(5, npc).apply(full, false, 0);
+		Levels left = low.of(5, npc).apply(full, false, 0);
 		assertEquals(0, left.defence);
 		assertEquals(78, left.strength);
 		// the ornament's animation with the ornamented godsword counts the same

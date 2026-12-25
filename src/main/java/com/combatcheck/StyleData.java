@@ -21,9 +21,9 @@ import java.util.Set;
 
 /**
  * The tables the plugin works from, read once: which category each weapon belongs to, the attack
- * styles of each category in Combat Options order, and the defence of each monster. All three come
- * from the OSRS Wiki (see tools/gen_data.py). They are bundled with the plugin; a newer copy of the
- * same three files may replace them at startup (see {@link RemoteData}).
+ * styles of each category in Combat Options order, and the defence of each monster. They come from
+ * the OSRS Wiki and the data of its DPS calculator (see tools/gen_data.py), and are bundled with the
+ * plugin; a newer copy of the same three files may replace them at startup (see {@link RemoteData}).
  */
 final class StyleData
 {
@@ -48,8 +48,8 @@ final class StyleData
 	}
 
 	/**
-	 * A monster's Defence and Magic levels, its defence bonuses, its size, what the Twisted bow scales with, and the rules
-	 * of the raids and fights the DPS calculator has for it.
+	 * A monster's Defence and Magic levels, its defence bonuses, its size, what the Twisted bow scales with, and which rules
+	 * of its own it has.
 	 */
 	static final class Monster
 	{
@@ -115,17 +115,8 @@ final class StyleData
 		final int ranged;
 		/** The magic attack bonus, -1 when the table does not have it. */
 		final int magicAttack;
-		/**
-		 * The Chambers of Xeric's scaling it takes ({@link CoxScaling}): 'm' the rooms', 's' the singles formula
-		 * (Scavenger beasts, Vespine soldiers), 'H', 'L', 'R' the Great Olm's head, melee hand and mage hand; 0 for none.
-		 */
+		/** Not 0 for a monster of the Chambers of Xeric that the raid scales; how it does is {@link CoxScaling}'s to tell. */
 		final char coxScaling;
-		/** Its Magic level scales with the defensive levels (Tekton, Vespula, the Olm's hands...), not the offensive ones. */
-		final boolean coxMagicDefensive;
-		final boolean coxTekton;
-		final boolean coxGlowingCrystal;
-		/** A Guardian: its hitpoints come from the party's Mining levels. */
-		final boolean coxGuardian;
 		/**
 		 * The Theatre of Blood's scaling it takes ({@link TobScaling}): 'b' normal or Hard Mode, 'e' Entry Mode; 0 for
 		 * none.
@@ -137,22 +128,11 @@ final class StyleData
 		 * hitpoints, and the raid level scales its defence roll and hitpoints ({@link ToaScaling}).
 		 */
 		final boolean toa;
-		/** The path it ends ('H' Het, 'A' Apmeken, 'S' Scabaras, 'C' Crondis): its level adds to the hitpoints; 0 for none. */
-		final char toaPath;
-		/** Its defence roll does not grow with the raid level (Kephri's scarab overlords). */
-		final boolean toaRollUnscaled;
-		/** The Wardens' ejected core: 4500 hitpoints, a tenth of the raid level's growth. */
-		final boolean toaCore;
 		/**
 		 * A boss of the Fractured Archive: the raid gives it more hitpoints with a bigger party (the formula is not
 		 * published), so its hitpoints are the most the game's boss health bar shows for it, once it shows them.
 		 */
 		final boolean fracturedArchive;
-		/**
-		 * One of the other monsters inside the Tombs (a room's, or one of a boss's fight: the baboons, Kephri's scarabs...):
-		 * inside the raid's rules for the weapons and its defence roll by the raid level, but its hitpoints not scaled.
-		 */
-		final boolean toaRoom;
 		/** What each hit that lands is multiplied by, for melee, ranged and magic (the Nightmare's totems take magic twice). */
 		final int meleeMultiplier;
 		final int rangedMultiplier;
@@ -161,7 +141,7 @@ final class StyleData
 		final boolean alwaysMaxMelee;
 		final boolean alwaysMaxRanged;
 		final boolean alwaysMaxMagic;
-		/** The Hueycoatl's tail: each hit is limited to a random 0 to 4 (9 with crush or an earth spell). */
+		/** The Hueycoatl's tail: a hit deals no more than its cap, and a miss can deal 1 ({@link MonsterRules#hueycoatlTail}). */
 		final boolean hueycoatlTail;
 		/**
 		 * No ranged figure (the Royal Titans): their ranged accuracy is six times while they stand out of melee distance,
@@ -170,13 +150,13 @@ final class StyleData
 		final boolean noRangedFigure;
 		/** Araxxor: enraged from a quarter of his hitpoints, with more Defence, Magic and Ranged. */
 		final boolean araxxorEnrage;
-		/** Verzik's first phase: each hit is limited to a random 0 to 10 for melee, 0 to 3 for ranged and magic. */
+		/** Verzik's first phase: a hit over its limit is rolled again ({@link MonsterRules#verzikFirstPhase}). */
 		final boolean verzikP1;
-		/** The Royal Titans' elementals: magic lands with the magic attack bonus / 100 + 0.3, at the max hit. */
+		/** The Royal Titans' elementals: magic lands by the magic attack bonus alone ({@link MonsterRules#titanElementalChance}). */
 		final boolean titanElemental;
 		/**
-		 * The Wardens of the Tombs of Amascut's second phase: every attack lands, and ranged and magic deal 15% to 60% of
-		 * their max hit by what is left of the attack roll (the calculator's own rule for them).
+		 * The Wardens of the Tombs of Amascut's second phase: every attack lands and the accuracy goes to the damage, by a
+		 * formula the OSRS Wiki does not give. No figure ({@link SetCalc#perTick}).
 		 */
 		final boolean wardenP2;
 		/** Its Defence level once enraged (the Wardens of the third phase: 180); 0 for none. */
@@ -236,7 +216,7 @@ final class StyleData
 			rangedDivisor = number(divisors, 1, 1);
 			magicDivisor = number(divisors, 2, 1);
 			String rules = c.length > 22 ? c[22] : "";
-			magicDefenceFromDefence = rules.contains("D");
+			magicDefenceFromDefence = rules.contains("D") || MonsterRules.magicDefenceFromDefence(name);
 			divisionSparesFire = rules.contains("F");
 			divisionKeepsOne = rules.contains("1");
 			divisionSparesPickaxe = rules.contains("P");
@@ -248,19 +228,11 @@ final class StyleData
 			ranged = number(c, 25, UNKNOWN_LEVEL);
 			magicAttack = number(c, 26, -1);
 			coxScaling = c.length > 27 && !c[27].isEmpty() ? c[27].charAt(0) : 0;
-			String cox = c.length > 28 ? c[28] : "";
-			coxMagicDefensive = cox.contains("d");
-			coxTekton = cox.contains("t");
-			coxGlowingCrystal = cox.contains("c");
-			coxGuardian = cox.contains("g");
-			// the Theatre of Blood's and the Tombs of Amascut's columns, and the other rules; an older table has none
+			// only the versions up to 1.3.1 read column 28
+			// the other raids' column, and the other rules; an older table has none
 			String raid = c.length > 29 ? c[29] : "";
 			tobScaling = raid.contains("b") ? 'b' : raid.contains("e") ? 'e' : 0;
 			toa = raid.contains("t");
-			toaPath = raid.contains("H") ? 'H' : raid.contains("A") ? 'A' : raid.contains("S") ? 'S' : raid.contains("C") ? 'C' : 0;
-			toaRollUnscaled = toa && raid.contains("o");
-			toaCore = toa && raid.contains("w");
-			toaRoom = toa && raid.contains("R");
 			fracturedArchive = raid.contains("F");
 			String[] multipliers = c.length > 30 && !c[30].isEmpty() ? c[30].split(";", -1) : new String[0];
 			meleeMultiplier = number(multipliers, 0, 1);
@@ -283,10 +255,10 @@ final class StyleData
 		}
 
 		/**
-		 * The monster's levels as the fight has them: {@code levels} from {@link CoxScaling#levels} and
+		 * The monster's levels as the fight has them: {@code levels} from {@link MonsterLevels} and
 		 * {@link DefenceDrains#apply}, or null for the table's own.
 		 */
-		SetCalc.Target target(DefenceDrains.Levels levels)
+		SetCalc.Target target(Levels levels)
 		{
 			SetCalc.Target t = target();
 			if (levels == null)
@@ -313,6 +285,7 @@ final class StyleData
 		{
 			SetCalc.Target t = new SetCalc.Target();
 			t.name = name;
+			t.npcId = id;
 			t.defenceLevel = level;
 			t.stab = stab;
 			t.slash = slash;
@@ -326,22 +299,17 @@ final class StyleData
 			t.tbowMagic = tbowMagic;
 			t.flatArmour = flatArmour;
 			t.immune = immune;
-			t.cap = "Zulrah".equals(name) ? 50 : 0;
-			// the Fragment of Seren: a hit above 22 is a random 22 to 24 (the calculator's rule by the name)
-			t.damageCap = "Fragment of Seren".equals(name) ? 22 : 0;
 			// the Tormented Demon's fire shield, and the share of the attacks that meet it without defence
-			t.fireShield = Weapons.fireShield(name);
+			t.fireShield = MonsterRules.fireShield(name);
 			t.defencelessShare = Weapons.defencelessShare(name);
-			// Araxxor's araxytes that take the max hit from crush, crossbows and the Noxious halberd (by the name)
-			t.araxyteMax = Weapons.araxyteMax(name);
+			t.araxyteMax = MonsterRules.araxyte(name);
 			// Xarpus and Verzik's second phase: the Scythe of vitur attacks once every 16/3 ticks (by the row's id)
 			t.scytheSpeed = Weapons.scytheSpeed(id);
-			// the Respiratory systems: at least half the max hit, and a demonbane hit kills one (by the name)
-			t.leastHalfMax = "Respiratory system".equals(name);
-			t.demonbaneKills = t.leastHalfMax;
+			t.leastHalfMax = MonsterRules.halfAtLeast(name);
+			t.demonbaneKills = MonsterRules.diesToDemonbane(name);
 			t.undead = undead;
-			t.freezeThreshold = SetCalc.freezeThreshold(id);
-			t.waterFreezes = id == SetCalc.XARTH_CORPSE;
+			t.freezeThreshold = MonsterRules.guaranteedFreezeBonus(id);
+			t.waterFreezes = MonsterRules.waterHolds(id);
 			t.demon = demon;
 			t.dragon = dragon;
 			t.kalphite = kalphite;

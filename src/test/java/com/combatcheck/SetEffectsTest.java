@@ -99,8 +99,8 @@ public class SetEffectsTest
 		assertEquals(2 * SetEffects.CRYSTAL_UNIT, SetEffects.scoreBonus("Crystal legs", bowfa), 0);
 		assertEquals(3 * SetEffects.CRYSTAL_UNIT, SetEffects.scoreBonus("Crystal body", bowfa), 0);
 		assertEquals(0, SetEffects.scoreBonus("Crystal shield", bowfa), 0);
-		assertTrue(SetEffects.isCrystalBow("Crystal bow"));
-		assertFalse(SetEffects.isCrystalBow("Magic shortbow"));
+		assertTrue(WornSets.crystalBow("Crystal bow"));
+		assertFalse(WornSets.crystalBow("Magic shortbow"));
 	}
 
 	@Test

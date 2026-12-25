@@ -5,7 +5,6 @@
 package com.combatcheck;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -40,12 +39,11 @@ public class ToaRoomsTest
 		for (int id : new int[]{11697, 11705, 11709, 11713, 11715, 11723, 11727, 11729})
 		{
 			StyleData.Monster m = data.monster(id);
-			assertTrue(id + " inside", m.toa && m.toaRoom);
-			assertEquals(id + " no path", 0, m.toaPath);
+			assertTrue(id + " inside", m.toa);
+			// of no path: their hitpoints are the same at every path level
+			assertEquals(id + " no path", ToaScaling.hitpoints(m, new ToaScaling.Raid(300, 1, 0, 0, 0, 0)),
+				ToaScaling.hitpoints(m, new ToaScaling.Raid(300, 1, 6, 6, 6, 6)));
 		}
-		// the bosses are not rooms
-		assertFalse(data.monster(11789).toaRoom);
-		assertFalse(data.monster(11719).toaRoom);
 	}
 
 	@Test
@@ -80,17 +78,17 @@ public class ToaRoomsTest
 		assertTrue(at300 < none);
 	}
 
+	/** The baboons' hitpoints "are now static"; the others' grow with the raid level alone, a boss's with everything. */
 	@Test
-	public void theirHitpointsAreNotScaled() throws IOException
+	public void theBaboonsHitpointsAreNotScaled() throws IOException
 	{
 		StyleData data = new StyleData();
 		ToaScaling.Raid raid = new ToaScaling.Raid(500, 3, 4, 4, 4, 4);
 		StyleData.Monster brawler = data.monster(11712);
-		assertEquals(brawler.hitpoints, ToaScaling.hitpoints(brawler, brawler.hitpoints, raid));
-		StyleData.Monster swarm = data.monster(11723);
-		assertEquals(swarm.hitpoints, ToaScaling.hitpoints(swarm, swarm.hitpoints, raid));
-		// a boss is scaled
+		assertEquals(brawler.hitpoints, ToaScaling.hitpoints(brawler, raid));
+		StyleData.Monster crocodile = data.monster(11705);
+		assertEquals(3 * crocodile.hitpoints, ToaScaling.hitpoints(crocodile, raid));
 		StyleData.Monster akkha = data.monster(11789);
-		assertTrue(ToaScaling.hitpoints(akkha, akkha.hitpoints, raid) > akkha.hitpoints);
+		assertTrue(ToaScaling.hitpoints(akkha, raid) > 3 * akkha.hitpoints);
 	}
 }

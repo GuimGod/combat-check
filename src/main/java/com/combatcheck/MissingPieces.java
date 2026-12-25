@@ -93,13 +93,14 @@ final class MissingPieces
 		}
 
 		/**
-		 * A Slayer helmet on the task, a Salve amulet against the undead and the Elemental amulet are ranked above any other
-		 * piece of their slots ({@link SetEffects#TASK_PIECE}), and the pieces of a whole set above those ({@link
-		 * SetEffects#VOID_PIECE}). But the helmet adds nothing to the Salve amulet, the two amulets take the same slot, a set
-		 * may be worth less than a helmet it leaves no room for, and accuracy can be worth more than the 2 the Elemental amulet
-		 * adds to a spell. So the switch is finished with each way to rank some of them by their effect and the others like any
-		 * piece, and the one that deals the most stands. Each way is gone through twice: once with all the pieces worn for an
-		 * effect left out together, and once with only one piece at a time, as a single one of them may be worth putting on.
+		 * A Slayer helmet on the task, a Salve amulet against the undead, the Elemental amulet and the Chaos gauntlets are
+		 * ranked above any other piece of their slots ({@link SetEffects#TASK_PIECE}), and the pieces of a whole set above
+		 * those ({@link SetEffects#VOID_PIECE}). But the helmet adds nothing to the Salve amulet, the two amulets take the same
+		 * slot, a set may be worth less than a helmet it leaves no room for, and accuracy can be worth more than the 2 or 3 the
+		 * last two add to a spell. So the switch is finished with each way to rank some of them by their effect and the others
+		 * like any piece, and the one that deals the most stands. Each way is gone through twice: once with all the pieces worn
+		 * for an effect left out together, and once with only one piece at a time, as a single one of them may be worth putting
+		 * on.
 		 */
 		private MissingPieces find(List<SwitchSet.Piece> carried)
 		{

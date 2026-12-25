@@ -70,7 +70,7 @@ public class MonsterTableTest
 		assertEquals("plugin: " + set + " on " + k.npc, 0, k.got, 0);
 	}
 
-	/** Every case within 0.1% of the calculator, but the water spell on Fareed (his weakness is the wiki's, not in it). */
+	/** Every case against the calculator, but the water spell on Fareed (his weakness is the wiki's, not in it). */
 	@Test
 	public void figuresAreTheCalculators() throws IOException
 	{
@@ -113,29 +113,32 @@ public class MonsterTableTest
 	}
 
 	/**
-	 * The Fragment of Seren takes a hit above 22 as a random 22, 23 or 24, never more than the hit (the calculator's
-	 * linearMinTransformer(2, 22); OSRS Wiki: "capped at 24 ... reduced to 22-24 damage"), on every id: the Scythe,
-	 * whose hits are smaller, over Tumeken's shadow, which the plugin asked for before.
+	 * The Fragment of Seren takes a hit above 24 as a random 22, 23 or 24 (OSRS Wiki, Maximum damage cap: "Any hitsplats
+	 * done to the boss above 24 damage will be re-rolled to 22-24 damage"), on every id: the Scythe, whose hits are
+	 * smaller, over Tumeken's shadow.
 	 */
 	@Test
-	public void theFragmentOfSerenTakesAHitAbove22As22To24() throws IOException
+	public void theFragmentOfSerenTakesAHitAbove24As22To24() throws IOException
 	{
 		for (int id : new int[]{8917, 8918, 8919, 8920})
 		{
 			Map<String, SetCalcTest.Case> seren = on(id);
 			for (SetCalcTest.Case k : seren.values())
 			{
-				assertEquals(k.set + " on " + id, k.expected, k.got, 0.001 * k.expected);
+				assertEquals(k.set + " on " + id, k.expected, k.got, SetCalcTest.near(k));
 			}
 			first(seren, "scythe", "shadow");
 			first(seren, "scythe", "sang");
 		}
 		SetCalc.Target t = new StyleData().monster(8917).target();
-		assertEquals(22, t.damageCap);
-		assertEquals(22, SetCalc.landed(22, 22, t), 1e-9);
-		assertEquals((22 + 23 + 23) / 3.0, SetCalc.landed(23, 23, t), 1e-9);
-		assertEquals(23, SetCalc.landed(60, 60, t), 1e-9);
-		assertEquals(0, new StyleData().monster(415).target().damageCap);
+		int[] limit = MonsterRules.rollsAgain(t.name);
+		for (int hit = 22; hit <= 24; hit++)
+		{
+			assertEquals(hit, SetCalc.landed(hit, hit, t, SetCalc.NO_SCALE, limit), 1e-9);
+		}
+		assertEquals(23, SetCalc.landed(25, 25, t, SetCalc.NO_SCALE, limit), 1e-9);
+		assertEquals(23, SetCalc.landed(60, 60, t, SetCalc.NO_SCALE, limit), 1e-9);
+		assertNull(MonsterRules.rollsAgain(new StyleData().monster(415).name));
 	}
 
 	/** The Kraken and the Cave kraken take a seventh of each ranged hit (at least 1): magic over the blowpipe. */
@@ -241,8 +244,8 @@ public class MonsterTableTest
 
 	/**
 	 * No ordinary weapon hurts a vampyre of tier 3 (only the Ivandis and Blisterwood flails, the Blisterwood sickle
-	 * and stake, the Hallowed flail and the Sunspear do) nor of tier 2 (silver weapons and Efaritay's aid do); tier 1
-	 * takes everything.
+	 * and stake, the Hallowed flail and the Sunspear do) nor of tier 2 (silver weapons, the Emberlight among them, and
+	 * Efaritay's aid do); tier 1 takes everything.
 	 */
 	@Test
 	public void ordinaryWeaponsDoNotHurtTheVampyresOfTiers2And3() throws IOException
@@ -250,10 +253,11 @@ public class MonsterTableTest
 		for (int id : new int[]{9756, 3709, 9561, 15765, 3694})
 		{
 			Map<String, SetCalcTest.Case> vampyre = on(id);
-			for (String set : new String[]{"scythe", "rapier", "emberlight", "tbow", "blowpipe", "shadow", "sang"})
+			for (String set : new String[]{"scythe", "rapier", "tbow", "blowpipe", "shadow", "sang"})
 			{
 				nothing(vampyre, set);
 			}
+			assertEquals("the Emberlight on " + id, id == 3694, vampyre.get("emberlight").got > 0);
 		}
 		first(on(3237), "rapier", "emberlight");
 		StyleData data = new StyleData();
@@ -307,12 +311,11 @@ public class MonsterTableTest
 	}
 
 	/**
-	 * The weapons that hurt a vampyre, as the calculator counts them on every tier (getAttackerDist, applyNpcTransforms):
-	 * the Hallowed flail a quarter more accurate and a quarter more each hit, the Sunspear a quarter more accurate and a
-	 * half more each hit (both vampyrebane); a silver weapon a tenth more each hit on tier 1 and at most 10 each hit on
-	 * tier 2 (the calculator's limit); Efaritay's aid a tenth more each hit of those first, 15% more accuracy with a silver
-	 * weapon, and on tier 2 half of each hit of any weapon that is not vampyrebane. The Sunspear over the Hallowed flail,
-	 * which the plugin had a fifth ahead of it.
+	 * The weapons that hurt a vampyre, on every tier (OSRS Wiki, Vampyre (attribute) and Silver weaponry): the Hallowed
+	 * flail a quarter more accurate and a quarter more each hit, the Sunspear a quarter more accurate and a half more each
+	 * hit (both vampyrebane); a silver weapon a tenth more each hit on tier 1; Efaritay's aid a tenth more each hit, 15%
+	 * more accuracy with a silver weapon, and on tier 2 half of each hit of any weapon that is not silver. The Sunspear over
+	 * the Hallowed flail.
 	 */
 	@Test
 	public void theVampyresOwnRulesForTheWeaponsThatHurtThem() throws IOException
@@ -321,42 +324,35 @@ public class MonsterTableTest
 		{
 			for (SetCalcTest.Case k : on(id).values())
 			{
-				assertEquals(k.set + " on " + id, k.expected, k.got, 0.001 * k.expected);
+				assertEquals(k.set + " on " + id, k.expected, k.got, SetCalcTest.near(k));
 			}
 		}
 		first(on(9756), "sunspear", "hallowed-flail");
 		first(on(15765), "sunspear-efaritay", "hallowed-flail-efaritay");
-		// tier 2: the flail, silver, at most 10 a hit; the Sunspear is not silver
 		first(on(3694), "sunspear", "hallowed-flail");
 		first(on(3694), "arclight", "silverlight");
-		// Efaritay's aid on tier 2: half of each hit of the rapier, the Scythe, the Shadow
-		first(on(3694), "rapier-efaritay", "silverlight-efaritay");
+		// Efaritay's aid on tier 2: half of each hit of the rapier, the Scythe, the Shadow; a silver weapon's hits are whole
+		assertTrue(on(3694).get("silverlight-efaritay").got > on(3694).get("rapier-efaritay").got);
 		first(on(5635), "shadow-efaritay", "tbow-efaritay");
 		// tier 1: a tenth more with silver, and a tenth more again with Efaritay's aid
 		first(on(3692), "sunspear-efaritay", "sunspear");
 		first(on(3237), "sunspear", "hallowed-flail");
-		// silver bolts are silver (the calculator's list has them, though its code never matches the names it gives them,
-		// so they have no case): at most 10 each hit on tier 2, a tenth more each hit on tier 1, half with Efaritay's aid
-		// on tier 2
+		// silver bolts are silver weaponry (OSRS Wiki, Silver weaponry): nothing more on tier 2, a tenth more each hit on
+		// tier 1, and Efaritay's aid a tenth more on both
 		StyleData data = new StyleData();
 		SetCalc.Loadout bolts = new SetCalc.Loadout();
 		bolts.weaponName = "Rune crossbow";
 		bolts.category = "Crossbow";
 		bolts.ammo = "Silver bolts";
 		SetCalc.Player p = ranged();
-		SetCalc.Scale juvinate = SetCalc.hitScale(bolts, p, data.monster(3694).target(), StyleCalc.RANGED);
-		assertEquals(10, juvinate.most);
-		assertEquals(0, juvinate.before.length);
-		SetCalc.Scale juvenile = SetCalc.hitScale(bolts, p, data.monster(3692).target(), StyleCalc.RANGED);
-		assertEquals(0, juvenile.most);
-		assertArrayEquals(new int[]{11, 10}, juvenile.before);
+		SetCalc.Target juvinate = data.monster(3694).target();
+		SetCalc.Target juvenile = data.monster(3692).target();
+		assertTrue(SetCalc.hitScale(bolts, p, juvinate, StyleCalc.RANGED).plain());
+		assertArrayEquals(new int[]{110, 100}, SetCalc.hitScale(bolts, p, juvenile, StyleCalc.RANGED).before);
 		bolts.efaritay = true;
-		assertArrayEquals(new int[]{11, 10, 11, 10}, SetCalc.hitScale(bolts, p, data.monster(3692).target(), StyleCalc.RANGED).before);
-		assertEquals(2, SetCalc.hitScale(bolts, p, data.monster(3694).target(), StyleCalc.RANGED).divisor);
-		// a hit of 14 with the cap of 10 deals 10; 1 halved deals 0 (the calculator's division, no floor)
-		assertEquals(10, SetCalc.landed(14, 14, data.monster(3694).target(), juvinate), 1e-9);
-		assertEquals(0, SetCalc.landed(1, 1, data.monster(3694).target(),
-			SetCalc.hitScale(bolts, p, data.monster(3694).target(), StyleCalc.RANGED)), 1e-9);
+		assertArrayEquals(new int[]{110, 100, 110, 100}, SetCalc.hitScale(bolts, p, juvenile, StyleCalc.RANGED).before);
+		assertArrayEquals(new int[]{110, 100}, SetCalc.hitScale(bolts, p, juvinate, StyleCalc.RANGED).before);
+		assertEquals(1, SetCalc.hitScale(bolts, p, juvinate, StyleCalc.RANGED).divisor);
 	}
 
 	/**

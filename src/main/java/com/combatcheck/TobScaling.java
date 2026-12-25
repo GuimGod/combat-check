@@ -70,7 +70,7 @@ final class TobScaling
 	}
 
 	/** Scales the hitpoints of {@code l} (the monster's levels so far) for the party. */
-	static void apply(StyleData.Monster m, Raid raid, DefenceDrains.Levels l)
+	static void apply(StyleData.Monster m, Raid raid, Levels l)
 	{
 		l.hitpoints = hitpoints(m, l.hitpoints, raid);
 	}

@@ -77,33 +77,6 @@ final class DefenceDrains
 	/** The special attacks that lowered something, in the order they landed. */
 	private final List<Drain> landed = new ArrayList<>();
 
-	/** A monster's levels: what the damage formulas read, and what a Bandos godsword's damage goes on to. */
-	static final class Levels
-	{
-		int attack;
-		int strength;
-		int defence;
-		int magic;
-		int ranged;
-		/** The magic defence bonus (the Eye of Ayak lowers it). */
-		int magicDefence;
-		/** Its hitpoints when full (the raid's scaling changes them; no drain does). */
-		int hitpoints;
-
-		Levels copy()
-		{
-			Levels l = new Levels();
-			l.attack = attack;
-			l.strength = strength;
-			l.defence = defence;
-			l.magic = magic;
-			l.ranged = ranged;
-			l.magicDefence = magicDefence;
-			l.hitpoints = hitpoints;
-			return l;
-		}
-	}
-
 	/**
 	 * Counts one special attack as the Special Attack Counter reports it, after the ones counted before: {@code hit} is
 	 * the damage of the hit, 1 or 0 for an Elder maul (whether it dealt damage), and the number of hits that landed for

@@ -19,10 +19,6 @@ public class WeaponsTest
 		assertEquals(1, Weapons.inquisitorWeight("Inquisitor's great helm"));
 		assertEquals(2, Weapons.inquisitorWeight("Inquisitor's hauberk"));
 		assertEquals(0, Weapons.inquisitorWeight("Inquisitor's mace"));
-		assertTrue(Weapons.isCorpbane("Zamorakian spear"));
-		assertTrue(Weapons.isCorpbane("Osmumten's fang (or)"));
-		assertFalse(Weapons.isCorpbane("Blue moon spear"));
-		assertFalse(Weapons.isCorpbane("Scythe of vitur"));
 	}
 
 	@Test

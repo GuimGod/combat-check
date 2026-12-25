@@ -53,10 +53,10 @@ public class DefenceLineTest
 	public void theLevelOfTheWeaponInHand()
 	{
 		CombatCheckConfig.Language en = CombatCheckConfig.Language.ENGLISH;
-		DefenceDrains.Levels full = new DefenceDrains.Levels();
+		Levels full = new Levels();
 		full.defence = 250;
 		full.magic = 220;
-		DefenceDrains.Levels mauled = full.copy();
+		Levels mauled = full.copy();
 		mauled.defence = 163;
 		// Xarpus after a maul: the Defence for melee and ranged; nothing for a staff, his Magic is whole
 		assertEquals("Def 250 -> 163",
@@ -68,7 +68,7 @@ public class DefenceLineTest
 		assertEquals("Def 250 -> 163",
 			CombatCheckPlugin.defenceTextFor(en, StyleCalc.MAGIC, true, full, mauled, 1, false));
 		// a godsword whose damage went past the Defence down to Magic: the Magic level for a staff
-		DefenceDrains.Levels godsword = mauled.copy();
+		Levels godsword = mauled.copy();
 		godsword.defence = 0;
 		godsword.magic = 200;
 		assertEquals("Magic 220 -> ~200",

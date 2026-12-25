@@ -59,8 +59,10 @@ public class StyleCalcTest
 				in.strength = Integer.parseInt(c[12]);
 				in.inquisitor = Integer.parseInt(c[13]);
 				in.fang = Weapons.isFang(weapon);
-				in.corpbane = Weapons.isCorpbane(weapon);
-				in.corporealBeast = "Corporeal Beast".equals(c[4]);
+				in.weaponName = weapon;
+				in.npcId = Integer.parseInt(c[3]);
+				in.corpbane = WeaponKinds.corpbane(weapon);
+				in.corporealBeast = MonsterRules.corporealBeast(c[4]);
 				// the Tormented Demon: half of the attacks without defence, every one of them landing, as the plugin
 				// counts it until it reads the demon's state; its cases are the mean of the calculator's phases
 				// "Shielded" and "Shielded (Defenceless)" (tools/gen_data.py, PHASE_MEAN)

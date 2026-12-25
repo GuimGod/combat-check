@@ -28,8 +28,7 @@ import net.runelite.client.game.ItemEquipmentStats;
  * ({@link #ascensionCrossbows}).</li>
  * <li>Zorya's tome: a powered staff of 3 ticks and two hands, held for its special attack. Its max hit before magic damage
  * is a third of the Magic level, rounded down, less 10, at least 1 (OSRS Wiki, Zorya's tome, read 2026-12-06; the
- * calculator's getPlayerMaxMagicHit, 3da927f: "Math.max(1, Math.trunc(magicLevel / 3) - 10)"), 18 at its 85 Magic; its
- * +15% magic damage is in its bonuses ({@link SetCalc#staffBase}).</li>
+ * calculator has the same), 18 at its 85 Magic; its +15% magic damage is in its bonuses ({@link SetCalc#staffBase}).</li>
  * </ul>
  */
 final class ArchiveItems

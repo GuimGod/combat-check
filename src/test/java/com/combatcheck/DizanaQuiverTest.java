@@ -23,7 +23,7 @@ import org.junit.Test;
  */
 public class DizanaQuiverTest
 {
-	/** Each case of quiver_sets.tsv within 0.1% of the calculator. */
+	/** Each case of quiver_sets.tsv as near the calculator as {@link SetCalcTest#share} says. */
 	@Test
 	public void figuresAreTheCalculators() throws IOException
 	{
@@ -31,7 +31,7 @@ public class DizanaQuiverTest
 		assertEquals(100, cases.size());
 		for (SetCalcTest.Case k : cases)
 		{
-			assertEquals(k.set + " on " + k.npc, k.expected, k.got, k.expected * 0.001);
+			assertEquals(k.set + " on " + k.npc, k.expected, k.got, SetCalcTest.near(k));
 		}
 	}
 
@@ -103,7 +103,7 @@ public class DizanaQuiverTest
 			k.loadout.dizanaQuiver = false;
 			double before = SetCalc.perTick(k.loadout, k.player, k.target, false);
 			k.loadout.dizanaQuiver = true;
-			assertEquals(k.set + " on " + k.npc + " before", plain.expected, before, plain.expected * 0.001);
+			assertEquals(k.set + " on " + k.npc + " before", plain.expected, before, SetCalcTest.near(plain));
 			double gain = (k.got / before - 1) * 100;
 			assertTrue(k.set + " on " + k.npc + " gain " + gain, gain > 0.4 && gain < 4);
 			counted++;

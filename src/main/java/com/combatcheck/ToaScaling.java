@@ -4,60 +4,51 @@
  */
 package com.combatcheck;
 
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.ToIntFunction;
+
 /**
- * The Tombs of Amascut's scaling. The raid level does not change any level: it multiplies the monster's defence roll by
- * (250 + raid level) / 250, except for Kephri's scarab overlords (the calculator's {@code getNPCDefenceRoll}), and with
- * the path level and the party it raises the hitpoints. The hitpoints are a port of the OSRS Wiki DPS calculator's
- * {@code lib/scaling/TombsOfAmascut.ts}, with the same rounding: 0.4% for each raid level (0.1% for the Wardens' core,
- * which starts at 4500), then 8% plus 5% for each path level for the four paths' monsters, then 90% for the second
- * player, 90% more for the third and 60% for each one from the fourth, and last a round to 5 above 100 and to 10 above
- * 300.
- *
- * <p>Which monsters are the raid's, their path and the ones the calculator treats apart are a column of the monster
- * table (tools/gen_data.py). It comes after the Theatre of Blood's scaling and before the special attacks' drains, as in
- * the calculator ({@code MonsterScaling.ts}); the defence roll is scaled after the drains, when it is rolled.
+ * The defence rolls and the hitpoints of the monsters of the Tombs of Amascut in a raid. Written from the OSRS Wiki: the
+ * pages "Tombs of Amascut", "Tombs of Amascut/Strategies" and the monsters' own.
  */
 final class ToaScaling
 {
-	/** What the scaling reads from the game. */
+	/** The titles of the bosses' pages, each with the level of its path. The Wardens and their Obelisk are of no path. */
+	private static final Map<String, ToIntFunction<Raid>> BOSSES = Map.of(
+		"Zebak", r -> r.crondis,
+		"Kephri", r -> r.scabaras,
+		"Akkha", r -> r.het,
+		"Akkha's Shadow", r -> r.het,
+		"Ba-Ba", r -> r.apmeken,
+		"Tumeken's Warden", r -> 0,
+		"Elidinis' Warden", r -> 0,
+		"Obelisk (Tombs of Amascut)", r -> 0);
+	/** The Wardens' core. The last two ids are not on the pages. */
+	private static final Set<Integer> CORE = Set.of(11755, 11758, 11770, 11771);
+	/** "Tombs of Amascut/Strategies": the Agile Scarab's stats are not affected by the raid level. */
+	private static final int AGILE_SCARAB = 11727;
+
 	static final class Raid
 	{
-		/** The raid level (the invocations' sum), 0 or more. */
-		final int invocation;
-		/** The party, 1 to 8; 0 when it is not known (then the hitpoints are not scaled for a party). */
+		final int raidLevel;
+		/** 0 when it is not known: nothing is added for it. */
 		final int partySize;
-		/** The level of each path: Crondis (Zebak), Scabaras (Kephri), Het (Akkha), Apmeken (Ba-Ba). */
+		/** The level of each path, 0 to 6. */
 		final int crondis;
 		final int scabaras;
 		final int het;
 		final int apmeken;
 
-		Raid(int invocation, int partySize, int crondis, int scabaras, int het, int apmeken)
+		Raid(int raidLevel, int partySize, int crondis, int scabaras, int het, int apmeken)
 		{
-			this.invocation = Math.max(0, invocation);
-			this.partySize = Math.max(0, partySize);
+			this.raidLevel = raidLevel;
+			this.partySize = partySize;
 			this.crondis = crondis;
 			this.scabaras = scabaras;
 			this.het = het;
 			this.apmeken = apmeken;
-		}
-
-		/** The level of the path a monster ends; 0 for a monster of no path. */
-		int pathLevel(char path)
-		{
-			switch (path)
-			{
-				case 'C':
-					return crondis;
-				case 'S':
-					return scabaras;
-				case 'H':
-					return het;
-				case 'A':
-					return apmeken;
-				default:
-					return 0;
-			}
 		}
 
 		@Override
@@ -68,82 +59,74 @@ final class ToaScaling
 				return false;
 			}
 			Raid r = (Raid) o;
-			return invocation == r.invocation && partySize == r.partySize && crondis == r.crondis
-				&& scabaras == r.scabaras && het == r.het && apmeken == r.apmeken;
+			return raidLevel == r.raidLevel && partySize == r.partySize && crondis == r.crondis && scabaras == r.scabaras
+				&& het == r.het && apmeken == r.apmeken;
 		}
 
 		@Override
 		public int hashCode()
 		{
-			return ((((invocation * 31 + partySize) * 31 + crondis) * 31 + scabaras) * 31 + het) * 31 + apmeken;
+			return Objects.hash(raidLevel, partySize, crondis, scabaras, het, apmeken);
 		}
 
 		@Override
 		public String toString()
 		{
-			return "raid level " + invocation + ", " + partySize + " players, paths " + crondis + "/" + scabaras + "/" + het
-				+ "/" + apmeken;
+			return "raid level " + raidLevel + ", party of " + partySize + ", Crondis " + crondis + ", Scabaras " + scabaras
+				+ ", Het " + het + ", Apmeken " + apmeken;
 		}
 	}
 
-	/** The Wardens' core starts at this many hitpoints, whatever the table says. */
-	static final int CORE_HITPOINTS = 4500;
-
-	private ToaScaling()
-	{
-	}
-
-	/** The raid level the monster's defence roll is scaled with: 0 outside the raid, with no raid and for the overlords. */
+	/** The raid level that the monster's defence roll grows with: 0 for Kephri's scarabs, which no longer scale. */
 	static int invocation(StyleData.Monster m, Raid raid)
 	{
-		return raid == null || !m.toa || m.toaRollUnscaled ? 0 : raid.invocation;
+		boolean kephrisScarab = m.id >= 11723 && m.id <= 11727;
+		return raid == null || !m.toa || kephrisScarab ? 0 : raid.raidLevel;
 	}
 
-	/** A defence roll scaled for the raid level: (250 + raid level) / 250 of it, rounded down. */
+	/** The raid level raises the roll, not the Defence level: 2% for every 5. */
 	static long defenceRoll(long roll, int invocation)
 	{
-		return invocation <= 0 ? roll : roll * (250 + invocation) / 250;
+		return roll * (250 + invocation) / 250;
+	}
+
+	/** The baboons of the Path of Apmeken and the ones Ba-Ba calls: their hitpoints are the same in every raid. */
+	private static boolean baboon(int npcId)
+	{
+		return npcId >= 11709 && npcId <= 11718 || npcId == 11781;
 	}
 
 	/**
-	 * The monster's hitpoints in this raid: its own when it is not a monster of the raid, when there is no raid, and for the
-	 * other monsters inside it ({@link StyleData.Monster#toaRoom}: the baboons' "are now static", the others' not given).
+	 * Whether the pages give what {@link #hitpoints} needs: they do for the bosses, the Wardens, the Obelisk and the baboons.
+	 * Which of the raid level, a path and the party raise the hitpoints of the others (Kephri's scarabs and eggs, the
+	 * crocodiles) no page says.
 	 */
-	static int hitpoints(StyleData.Monster m, int hitpoints, Raid raid)
+	static boolean hitpointsKnown(StyleData.Monster m)
 	{
-		if (raid == null || !m.toa || m.toaRoom)
-		{
-			return hitpoints;
-		}
-		int hp = m.toaCore ? CORE_HITPOINTS : hitpoints;
-		int invocationFactor = (m.toaCore ? 1 : 4) * raid.invocation / 10;
-		hp += hp * invocationFactor / 100;
-		int path = Math.min(6, Math.max(0, raid.pathLevel(m.toaPath)));
-		if (m.toaPath != 0 && path >= 1)
-		{
-			hp = hp * (100 + 3 + 5 * path) / 100;
-		}
-		int party = Math.min(8, raid.partySize);
-		if (party >= 2)
-		{
-			int partyFactor = 9 * (party >= 3 ? 2 : 1);
-			if (party >= 4)
-			{
-				partyFactor += 6 * (party - 3);
-			}
-			hp = hp * (10 + partyFactor) / 10;
-		}
-		if (hp > 100)
-		{
-			int roundTo = hp > 300 ? 10 : 5;
-			hp = (hp + roundTo / 2) / roundTo * roundTo;
-		}
-		return hp;
+		return !m.toa || baboon(m.id) || CORE.contains(m.id) || BOSSES.containsKey(m.name);
 	}
 
-	/** Scales the hitpoints of {@code l} (the monster's levels so far) for the raid. */
-	static void apply(StyleData.Monster m, Raid raid, DefenceDrains.Levels l)
+	/**
+	 * The monster's hitpoints in the raid. No page says how they are rounded: here down, at the end. The ones that are not
+	 * known ({@link #hitpointsKnown}) only grow with the raid level here.
+	 */
+	static int hitpoints(StyleData.Monster m, Raid raid)
 	{
-		l.hitpoints = hitpoints(m, l.hitpoints, raid);
+		if (raid == null || !m.toa || baboon(m.id) || m.id == AGILE_SCARAB)
+		{
+			return m.hitpoints;
+		}
+		boolean core = CORE.contains(m.id);
+		// in thousandths: the core gets a quarter of what the raid level gives the others
+		int level = 1000 + raid.raidLevel * (core ? 1 : 4);
+		int path = BOSSES.getOrDefault(m.name, r -> 0).applyAsInt(raid);
+		int pathPercent = path == 0 ? 100 : 103 + 5 * path;
+		int members = core || BOSSES.containsKey(m.name) ? raid.partySize : 1;
+		int partyPercent = 100;
+		for (int member = 2; member <= members; member++)
+		{
+			partyPercent += member <= 3 ? 90 : 60;
+		}
+		return (int) ((long) m.hitpoints * level * pathPercent * partyPercent / 10_000_000);
 	}
 }

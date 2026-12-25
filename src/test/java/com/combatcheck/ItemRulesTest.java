@@ -104,8 +104,8 @@ public class ItemRulesTest
 		assertTrue(l.obsidianSet && l.berserkerNecklace);
 		SetEffects.wornSets(l, set.subList(0, 3));
 		assertFalse(l.obsidianSet || l.berserkerNecklace);
-		assertTrue(Weapons.isTzhaarWeapon("Tzhaar-ket-om (t)"));
-		assertFalse(Weapons.isTzhaarWeapon("Abyssal whip"));
+		assertTrue(WeaponKinds.obsidian("Tzhaar-ket-om (t)"));
+		assertFalse(WeaponKinds.obsidian("Abyssal whip"));
 	}
 
 	/** The Tonalztics of Ralos hits twice only charged: uncharged it is under the Twisted bow on Graardor. */
@@ -210,10 +210,10 @@ public class ItemRulesTest
 		assertEquals(0, SetEffects.crystalWeight("Crystal body (perfected)"));
 		assertEquals(0, SetEffects.crystalWeight("Crystal helm (inactive)"));
 		assertEquals(3, SetEffects.crystalWeight("Crystal body"));
-		assertFalse(SetEffects.isCrystalBow("Crystal bow (perfected)"));
-		assertFalse(SetEffects.isCrystalBow("Corrupted bow (attuned)"));
-		assertTrue(SetEffects.isCrystalBow("Crystal bow"));
-		assertTrue(SetEffects.isCrystalBow("Bow of Faerdhinen (c)"));
+		assertFalse(WornSets.crystalBow("Crystal bow (perfected)"));
+		assertFalse(WornSets.crystalBow("Corrupted bow (attuned)"));
+		assertTrue(WornSets.crystalBow("Crystal bow"));
+		assertTrue(WornSets.crystalBow("Bow of Faerdhinen (c)"));
 		// without charges the pieces count nothing: the Bow of Faerdhinen is weaker than with the set active
 		Map<String, SetCalcTest.Case> graardor = on(2215);
 		first(graardor, "bowfa-crystal", "bowfa-crystal-inactive");
@@ -252,13 +252,18 @@ public class ItemRulesTest
 		return fires;
 	}
 
+	/** The opal and the jade bolts, plain and enchanted. */
+	private static final Set<Integer> UNIQUE_TIPS = Set.of(879, 9335, 9236, 9237);
+
 	/**
-	 * A weapon fires only the ammunition of the calculator's list for it (ammoApplicability), every
-	 * pair of its lists: no dragon arrows in a Magic shortbow (i), no dragon bolts in a Rune crossbow, brutal arrows in
-	 * the Comp ogre bow. A weapon or an ammunition the list does not have goes by the word in the name, as before.
+	 * A weapon fires what the OSRS Wiki's pages say ({@link Ammunition}): no dragon arrows in a Magic shortbow (i), no dragon
+	 * bolts in a Rune crossbow, brutal arrows in the Comp ogre bow. Every pair of the calculator's lists (ammoApplicability)
+	 * agrees with it but one: the Dorgeshuun crossbow, whose page says that "bolts containing unique tips and their (e)
+	 * variants are not able to be fired from it". A weapon or an ammunition the pages do not settle goes by the word in the
+	 * name: the Bullet, Field, Blunt and Barbed arrows (22227-22230) among them.
 	 */
 	@Test
-	public void aWeaponFiresTheCalculatorsAmmunition() throws IOException
+	public void aWeaponFiresItsOwnAmmunition() throws IOException
 	{
 		List<Integer> every = new ArrayList<>();
 		Map<Integer, Set<Integer>> fires = ammoLists(every);
@@ -267,16 +272,23 @@ public class ItemRulesTest
 		List<String> off = new ArrayList<>();
 		for (Map.Entry<Integer, Set<Integer>> w : fires.entrySet())
 		{
-			assertTrue(String.valueOf(w.getKey()), Weapons.listed(w.getKey()));
+			assertTrue(String.valueOf(w.getKey()), Ammunition.knownWeapon(Variants.base(w.getKey())));
 			for (int a : every)
 			{
-				if (Weapons.canFire(w.getKey(), "Bow", "", a, "") != w.getValue().contains(a))
+				if (a >= 22227 && a <= 22230)
+				{
+					continue;
+				}
+				boolean listed = w.getValue().contains(a) && !(w.getKey() == 8880 && UNIQUE_TIPS.contains(a));
+				if (Weapons.canFire(w.getKey(), "Bow", "", a, "") != listed)
 				{
 					off.add(w.getKey() + " " + a);
 				}
 			}
 		}
 		assertTrue(off.size() + " off: " + off, off.isEmpty());
+		assertTrue(fires.get(8880).containsAll(UNIQUE_TIPS));
+		assertTrue(Weapons.canFire(841, "Bow", "Shortbow", 22230, "Barbed arrow"));
 		assertFalse(Weapons.canFire(12788, "Bow", "Magic shortbow (i)", 11212, "Dragon arrow"));
 		assertTrue(Weapons.canFire(12788, "Bow", "Magic shortbow (i)", 21326, "Amethyst arrow"));
 		assertFalse(Weapons.canFire(9185, "Crossbow", "Rune crossbow", 21905, "Dragon bolts"));

@@ -40,9 +40,9 @@ public class ToaPartyLockTest
 		StyleData data = new StyleData();
 		StyleData.Monster akkha = data.monster(11789);
 		int kept = CombatCheckPlugin.lockedParty(CombatCheckPlugin.lockedParty(0, true, 3), true, 2);
-		int trio = ToaScaling.hitpoints(akkha, akkha.hitpoints, new ToaScaling.Raid(300, 3, 0, 0, 0, 0));
-		int duo = ToaScaling.hitpoints(akkha, akkha.hitpoints, new ToaScaling.Raid(300, 2, 0, 0, 0, 0));
-		assertEquals(trio, ToaScaling.hitpoints(akkha, akkha.hitpoints, new ToaScaling.Raid(300, kept, 0, 0, 0, 0)));
+		int trio = ToaScaling.hitpoints(akkha, new ToaScaling.Raid(300, 3, 0, 0, 0, 0));
+		int duo = ToaScaling.hitpoints(akkha, new ToaScaling.Raid(300, 2, 0, 0, 0, 0));
+		assertEquals(trio, ToaScaling.hitpoints(akkha, new ToaScaling.Raid(300, kept, 0, 0, 0, 0)));
 		assertEquals(true, trio > duo);
 	}
 

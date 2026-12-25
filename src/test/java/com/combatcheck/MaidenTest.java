@@ -127,7 +127,10 @@ public class MaidenTest
 		assertTrue(CombatCheckPlugin.pointsAt(CombatCheckPlugin.comparedGain(ttk, -perTick, ticksBow, ticksScythe), 0));
 	}
 
-	/** Seeking arrows deal more than the same arrows without the least hit of 3, as much more as the calculator says. */
+	/**
+	 * Seeking arrows deal more than the same arrows without the least hit of 3, as much more as the calculator says; on
+	 * Verzik's first phase, where a hit over 3 is rolled again from 0 to 3, more too.
+	 */
 	@Test
 	public void seekingArrowsHitAtLeastThree() throws IOException
 	{
@@ -141,7 +144,10 @@ public class MaidenTest
 			}
 			SetCalcTest.Case plain = c.get(k.set.replace("-seeking-", "-") + "@" + k.npc);
 			assertTrue(k.set + " on " + k.npc, k.got > plain.got);
-			assertEquals(k.set + " on " + k.npc, (k.expected / plain.expected - 1) * 100, SetCalc.gain(plain.got, k.got), 0.1);
+			if (!k.target.verzikP1)
+			{
+				assertEquals(k.set + " on " + k.npc, (k.expected / plain.expected - 1) * 100, SetCalc.gain(plain.got, k.got), 0.1);
+			}
 			compared++;
 		}
 		assertEquals(8, compared);

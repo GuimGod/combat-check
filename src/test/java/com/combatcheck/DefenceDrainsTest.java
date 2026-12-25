@@ -93,7 +93,7 @@ public class DefenceDrainsTest
 	}
 
 	/** The Defence the plugin leaves the monster of this id with (its one place for it, DefenceDrains.left). */
-	private static DefenceDrains.Levels leftOn(StyleData data, int npc, TobScaling.Raid tob, DefenceDrains d)
+	private static Levels leftOn(StyleData data, int npc, TobScaling.Raid tob, DefenceDrains d)
 	{
 		StyleData.Monster m = data.monster(npc);
 		return DefenceDrains.left(m, npc, MonsterLevels.scaled(m, null, tob, null), d, 0);
@@ -112,13 +112,13 @@ public class DefenceDrainsTest
 		int xarpus = 8340;
 		int sotetseg = 8387;
 		// 1. maul then BGS 50: 250 - 87 = 163, then 113
-		DefenceDrains.Levels mb = leftOn(data, xarpus, null, inOrder("maul", "bgs", 50));
+		Levels mb = leftOn(data, xarpus, null, inOrder("maul", "bgs", 50));
 		assertEquals(113, mb.defence);
 		// 2. BGS 50 then maul: 200, then 200 - 70 = 130
 		assertEquals(130, leftOn(data, xarpus, null, inOrder("bgs", 50, "maul")).defence);
 		// 3. the order [maul, BGS] is the calculator's counts {elderMaul: 1, bgs: 50}, in its fixed order (maul first):
 		// the same Defence, defence roll and figure
-		DefenceDrains.Levels counts = leftOn(data, xarpus, null, calculatorOrder(false, 1, 0, 0, 0, 0, 0, 50, 0));
+		Levels counts = leftOn(data, xarpus, null, calculatorOrder(false, 1, 0, 0, 0, 0, 0, 50, 0));
 		assertEquals(counts.defence, mb.defence);
 		int slash = data.monster(xarpus).slash;
 		assertEquals((counts.defence + 9) * (slash + 64), (mb.defence + 9) * (slash + 64));
@@ -142,7 +142,7 @@ public class DefenceDrainsTest
 		// 5. no drain: 250
 		assertEquals(250, leftOn(data, xarpus, null, null).defence);
 		// 6. the calculator on the web: Xarpus, a party of three, maul, maul, BGS 43: Defence 63, defence roll 4608
-		DefenceDrains.Levels web = leftOn(data, xarpus, new TobScaling.Raid(3), inOrder("maul", "maul", "bgs", 43));
+		Levels web = leftOn(data, xarpus, new TobScaling.Raid(3), inOrder("maul", "maul", "bgs", 43));
 		assertEquals(63, web.defence);
 		assertEquals(4608, (web.defence + 9) * (slash + 64));
 	}
@@ -195,13 +195,20 @@ public class DefenceDrainsTest
 				// the levels the drains start from: the table's, scaled for the raid as the calculator scaled them
 				StyleData.Monster monster = data.monster(npc);
 				int party = c.length > 19 ? Integer.parseInt(c[19]) : 0;
-				DefenceDrains.Levels full = CoxScaling.levels(monster,
-					party > 0 ? new CoxScaling.Raid(party, "1".equals(c[20])) : null);
+				CoxScaling.Raid raid = party > 0 ? new CoxScaling.Raid(party, "1".equals(c[20])) : null;
+				Levels full = CoxScaling.levels(monster, raid);
+				if (!CoxScalingTest.asTheCalculator(monster, raid))
+				{
+					// no page gives this monster's levels in this raid: the drains start from the calculator's
+					full.defence = defence;
+					full.magic = magic;
+					full.magicDefence = magicDefence;
+				}
 				assertEquals(c[0] + " full defence", defence, full.defence);
 				assertEquals(c[0] + " full magic", magic, full.magic);
 				assertEquals(c[0] + " magic defence", magicDefence, full.magicDefence);
 				assertEquals(c[0] + " demon", demon, monster.demon);
-				DefenceDrains.Levels l = d.apply(full, demon, DefenceDrains.floor(npc, defence));
+				Levels l = d.apply(full, demon, DefenceDrains.floor(npc, defence));
 				assertEquals(c[0] + " defence", Integer.parseInt(c[16]), l.defence);
 				if (!"-".equals(c[17]))
 				{
@@ -279,8 +286,8 @@ public class DefenceDrainsTest
 		{
 			DefenceDrains one = new DefenceDrains();
 			one.add((SpecialWeapon) c[0], (Integer) c[1], false);
-			DefenceDrains.Levels got = one.apply(levels(), true, 0);
-			DefenceDrains.Levels want = ((DefenceDrains) c[2]).apply(levels(), true, 0);
+			Levels got = one.apply(levels(), true, 0);
+			Levels want = ((DefenceDrains) c[2]).apply(levels(), true, 0);
 			assertEquals(c[0] + " defence", want.defence, got.defence);
 			assertEquals(c[0] + " magic", want.magic, got.magic);
 			assertEquals(c[0] + " magic defence", want.magicDefence, got.magicDefence);
@@ -299,9 +306,9 @@ public class DefenceDrainsTest
 	}
 
 	/** A monster's full levels for the cases above. */
-	private static DefenceDrains.Levels levels()
+	private static Levels levels()
 	{
-		DefenceDrains.Levels l = new DefenceDrains.Levels();
+		Levels l = new Levels();
 		l.attack = 250;
 		l.strength = 250;
 		l.defence = 250;
@@ -401,7 +408,7 @@ public class DefenceDrainsTest
 		}
 		DefenceDrains anchor = new DefenceDrains();
 		anchor.add(SpecialWeapon.BARRELCHEST_ANCHOR, 64, false);
-		DefenceDrains.Levels l = anchor.apply(300, 150, 100, false, 0);
+		Levels l = anchor.apply(300, 150, 100, false, 0);
 		assertEquals(300 - 6, l.defence);
 		assertEquals(150, l.magic);
 		anchor.add(SpecialWeapon.BARRELCHEST_ANCHOR, 64, false);
@@ -410,9 +417,9 @@ public class DefenceDrainsTest
 		DefenceDrains gone = new DefenceDrains();
 		gone.add(SpecialWeapon.BANDOS_GODSWORD, 300, false);
 		gone.add(SpecialWeapon.BARRELCHEST_ANCHOR, 50, false);
-		DefenceDrains.Levels full = levels();
+		Levels full = levels();
 		full.defence = 300;
-		DefenceDrains.Levels g = gone.apply(full, false, 0);
+		Levels g = gone.apply(full, false, 0);
 		assertEquals(0, g.defence);
 		assertEquals(full.attack - 5, g.attack);
 		assertEquals(full.magic, g.magic);
@@ -434,7 +441,7 @@ public class DefenceDrainsTest
 		DefenceDrains sceptreFirst = new DefenceDrains();
 		sceptreFirst.add(SpecialWeapon.ACCURSED_SCEPTRE, 30, false);
 		sceptreFirst.add(SpecialWeapon.ELDER_MAUL, 1, false);
-		DefenceDrains.Levels l = sceptreFirst.apply(300, 150, 100, false, 0);
+		Levels l = sceptreFirst.apply(300, 150, 100, false, 0);
 		assertEquals(calc.get("kq-accursed-elder-maul-1")[0], l.defence);
 		assertEquals(calc.get("kq-accursed-elder-maul-1")[1], l.magic);
 		// a maul, then the sceptre: Defence is already 35% down and stays at the maul's 195; Magic, full, goes to 85%
@@ -585,7 +592,7 @@ public class DefenceDrainsTest
 			StyleData.Monster awakened = data.monster(-id);
 			assertTrue(awakened.name, awakened.awakened);
 			assertTrue(awakened.name, DefenceDrains.immune(awakened));
-			DefenceDrains.Levels full = CoxScaling.levels(awakened, null);
+			Levels full = CoxScaling.levels(awakened, null);
 			assertSame(awakened.name + " awakened", full, DefenceDrains.left(awakened, id, full, d, 0));
 			StyleData.Monster afterQuest = data.monster(id);
 			assertFalse(afterQuest.name, afterQuest.awakened);
@@ -601,8 +608,8 @@ public class DefenceDrainsTest
 			StyleData.Monster m = data.monster(id);
 			assertTrue(m.name, DefenceDrains.immune(m));
 			assertTrue(m.name, DefenceDrains.immune(id));
-			DefenceDrains.Levels full = CoxScaling.levels(m, null);
-			DefenceDrains.Levels left = DefenceDrains.left(m, id, full, d, 0);
+			Levels full = CoxScaling.levels(m, null);
+			Levels left = DefenceDrains.left(m, id, full, d, 0);
 			assertEquals(m.name, full.defence, left.defence);
 			assertEquals(m.name, full.magic, left.magic);
 			assertEquals(m.name, full.magicDefence, left.magicDefence);
@@ -622,7 +629,7 @@ public class DefenceDrainsTest
 	{
 		StyleData data = new StyleData();
 		StyleData.Monster kq = data.monster(963);
-		DefenceDrains.Levels full = CoxScaling.levels(kq, null);
+		Levels full = CoxScaling.levels(kq, null);
 		assertSame(full, DefenceDrains.left(kq, 963, full, null, 0));
 		assertSame(full, DefenceDrains.left(kq, 963, full, new DefenceDrains(), 0));
 		// the Phantom Muspah: two Elder mauls stop at its floor of 125
@@ -635,7 +642,7 @@ public class DefenceDrainsTest
 		StyleData.Monster phosani = data.monster(9416);
 		DefenceDrains dwh = new DefenceDrains();
 		dwh.add(SpecialWeapon.DRAGON_WARHAMMER, 40, false);
-		DefenceDrains.Levels phosaniFull = CoxScaling.levels(phosani, null);
+		Levels phosaniFull = CoxScaling.levels(phosani, null);
 		assertEquals(120, DefenceDrains.left(phosani, 9416, phosaniFull, dwh, 0).defence);
 		assertEquals(130, DefenceDrains.left(phosani, 9416, phosaniFull, dwh, 50).defence);
 		assertEquals(150, DefenceDrains.left(phosani, 9416, phosaniFull, dwh, 1000).defence);
@@ -659,7 +666,7 @@ public class DefenceDrainsTest
 		assertEquals(10, DefenceDrains.recovered(415, 1000));
 		DefenceDrains d = new DefenceDrains();
 		d.add(SpecialWeapon.DRAGON_WARHAMMER, 40, false);
-		DefenceDrains.Levels drained = d.apply(150, 150, 40, false, DefenceDrains.floor(9416, 150));
+		Levels drained = d.apply(150, 150, 40, false, DefenceDrains.floor(9416, 150));
 		assertEquals(120, drained.defence);
 		assertEquals(130, Math.min(150, drained.defence + DefenceDrains.recovered(9416, 50)));
 	}

@@ -39,25 +39,25 @@ final class GuardianLevels
 	}
 
 	/** The levels before any special attack, with the Magic it has now. The Defence is {@link #lowered}'s. */
-	DefenceDrains.Levels full(Object npc, DefenceDrains.Levels full)
+	Levels full(Object npc, Levels full)
 	{
 		if (!left.containsKey(npc))
 		{
 			return full;
 		}
-		DefenceDrains.Levels l = full.copy();
+		Levels l = full.copy();
 		l.magic += lost(npc, 125);
 		return l;
 	}
 
 	/** The levels after the special attacks: the lower of the Defence they left and the one the damage gives. */
-	DefenceDrains.Levels lowered(Object npc, DefenceDrains.Levels after)
+	Levels lowered(Object npc, Levels after)
 	{
 		if (!left.containsKey(npc))
 		{
 			return after;
 		}
-		DefenceDrains.Levels l = after.copy();
+		Levels l = after.copy();
 		l.defence = Math.min(l.defence, 260 - lost(npc, 130));
 		return l;
 	}

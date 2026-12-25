@@ -5,96 +5,108 @@
 package com.combatcheck;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import org.junit.Test;
 
 /**
- * The Chambers of Xeric's scaling, compared with the OSRS Wiki calculator's own (tools/gen_cox.py), and what it
- * changes in the advice: the gear the calculator ranks first in a big Challenge Mode raid is not the one it ranks
- * first alone.
+ * The Chambers of Xeric's scaling, written from the OSRS Wiki's pages ({@link CoxScalingWikiTest}), beside the figures the
+ * OSRS Wiki DPS calculator gives for a maxed party of each size (cox.tsv, tools/gen_cox.py): the same levels, but for the
+ * ones named here. And what it changes in the advice: the gear the calculator ranks first in a big Challenge Mode raid is
+ * not the one it ranks first alone.
  */
 public class CoxScalingTest
 {
+	private static final String[] LEVELS = {"attack", "strength", "defence", "magic", "ranged", "hitpoints"};
+
+	/**
+	 * Alone in Challenge Mode the calculator is a point away from the monster's page, which is followed here. A Guardian's
+	 * hitpoints, which the damage does not depend on, are its page's too.
+	 */
+	private static final List<String> OFF = Arrays.asList(
+		"Great Olm (Right claw), party of 1, Challenge Mode: magic",
+		"Scavenger beast, party of 1, Challenge Mode: attack",
+		"Scavenger beast, party of 1, Challenge Mode: strength",
+		"Vespine soldier, party of 1, Challenge Mode: attack",
+		"Vespine soldier, party of 1, Challenge Mode: defence",
+		"Vespine soldier, party of 1, Challenge Mode: magic",
+		"Vespine soldier, party of 1, Challenge Mode: strength");
+
 	@Test
-	public void sameLevelsAsTheCalculator() throws IOException
+	public void theLevelsOfTheCalculator() throws IOException
 	{
 		StyleData data = new StyleData();
+		TreeSet<String> off = new TreeSet<>();
 		int rows = 0;
-		List<String> off = new ArrayList<>();
-		try (BufferedReader in = new BufferedReader(new InputStreamReader(
-			CoxScalingTest.class.getResourceAsStream("cox.tsv"), StandardCharsets.UTF_8)))
+		for (String line : StyleData.resource("cox.tsv").split("\r?\n"))
 		{
-			String line;
-			while ((line = in.readLine()) != null)
+			String[] c = line.split("\t", -1);
+			// the highest combat level and Hitpoints of the party: the pages have the stats for a maxed one
+			if (line.startsWith("#") || !"126".equals(c[5]) || !"99".equals(c[6]))
 			{
-				if (line.startsWith("#") || line.trim().isEmpty())
+				continue;
+			}
+			StyleData.Monster m = data.monster(Integer.parseInt(c[0]));
+			assertNotNull("the table has " + c[0], m);
+			CoxScaling.Raid raid = new CoxScaling.Raid(Integer.parseInt(c[3]), "1".equals(c[4]));
+			if (!CoxScaling.known(m, raid, false))
+			{
+				continue;
+			}
+			rows++;
+			Levels l = CoxScaling.levels(m, raid);
+			int[] got = {l.attack, l.strength, l.defence, l.magic, l.ranged, l.hitpoints};
+			for (int i = 0; i < got.length; i++)
+			{
+				boolean known = i != 3 || CoxScaling.known(m, raid, true);
+				int calculator = Integer.parseInt(c[8 + i]);
+				if (known && got[i] != calculator && !(i == 5 && m.name.startsWith("Guardian")))
 				{
-					continue;
+					assertEquals(m.name + ", " + raid + ": " + LEVELS[i], calculator, got[i], 1);
+					off.add(m.name + ", " + raid + ": " + LEVELS[i]);
 				}
-				String[] c = line.split("\t", -1);
-				StyleData.Monster m = data.monster(Integer.parseInt(c[0]));
-				assertNotNull("the table has " + c[0], m);
-				CoxScaling.Raid raid = new CoxScaling.Raid(Integer.parseInt(c[3]), "1".equals(c[4]), Integer.parseInt(c[5]),
-					Integer.parseInt(c[6]), Integer.parseInt(c[7]));
-				DefenceDrains.Levels l = CoxScaling.levels(m, raid);
-				int[] got = {l.attack, l.strength, l.defence, l.magic, l.ranged, l.hitpoints};
-				for (int i = 0; i < got.length; i++)
-				{
-					if (got[i] != Integer.parseInt(c[8 + i]))
-					{
-						off.add(c[0] + " " + c[2] + " " + raid + " skill " + i + ": " + got[i] + ", calculator " + c[8 + i]);
-					}
-				}
-				rows++;
 			}
 		}
-		assertTrue(off.size() + " off: " + off, off.isEmpty());
-		assertTrue("the file has its cases", rows > 2000);
+		assertEquals(OFF, new ArrayList<>(off));
+		assertTrue("the file has its cases: " + rows, rows > 1100);
+	}
+
+	/** Whether the damage worked out for this monster in this raid can be the calculator's. */
+	static boolean asTheCalculator(StyleData.Monster m, CoxScaling.Raid raid)
+	{
+		return raid == null || CoxScaling.known(m, raid, true) && OFF.stream().noneMatch(o -> o.startsWith(m.name + ", " + raid + ":"));
 	}
 
 	@Test
 	public void namedCases() throws IOException
 	{
 		StyleData data = new StyleData();
-		// Tekton in Challenge Mode: his Defence grows 20% below 4 players and 35% from 4 on, not 50%
-		DefenceDrains.Levels t3 = CoxScaling.levels(data.monster(7540), new CoxScaling.Raid(3, true));
-		assertEquals(250, t3.defence);
-		assertEquals(250, t3.magic);
-		assertEquals(637, t3.attack);
-		assertEquals(900, t3.hitpoints);
-		DefenceDrains.Levels t24 = CoxScaling.levels(data.monster(7545), new CoxScaling.Raid(24, true));
-		assertEquals(882, t24.attack);
-		assertEquals(332, t24.defence);
-		assertEquals(5850, t24.hitpoints);
-		// the Olm's mage hand: Magic scales with the defensive levels, then is halved
-		DefenceDrains.Levels hand = CoxScaling.levels(data.monster(7553), new CoxScaling.Raid(24, true));
-		assertEquals(315, hand.defence);
-		assertEquals(157, hand.magic);
-		assertEquals(4800, hand.hitpoints);
+		// Tekton with a party: his levels are known in a normal raid only
+		StyleData.Monster tekton = data.monster(7540);
+		assertTrue(CoxScaling.known(tekton, new CoxScaling.Raid(24, false), true));
+		assertTrue(CoxScaling.known(tekton, new CoxScaling.Raid(1, true), true));
+		assertFalse(CoxScaling.known(tekton, new CoxScaling.Raid(3, true), false));
+		// Vespula with a party: her Magic level is the only one not known
+		StyleData.Monster vespula = data.monster(7530);
+		assertTrue(CoxScaling.known(vespula, new CoxScaling.Raid(12, true), false));
+		assertFalse(CoxScaling.known(vespula, new CoxScaling.Raid(12, true), true));
 		// the Glowing crystal: no Challenge Mode growth of its Defence or hitpoints
-		DefenceDrains.Levels crystal = CoxScaling.levels(data.monster(7568), new CoxScaling.Raid(24, true));
-		DefenceDrains.Levels crystalNormal = CoxScaling.levels(data.monster(7568), new CoxScaling.Raid(24, false));
+		Levels crystal = CoxScaling.levels(data.monster(7568), new CoxScaling.Raid(24, true));
+		Levels crystalNormal = CoxScaling.levels(data.monster(7568), new CoxScaling.Raid(24, false));
 		assertEquals(crystalNormal.defence, crystal.defence);
 		assertEquals(crystalNormal.hitpoints, crystal.hitpoints);
-		assertTrue(crystal.magic > crystalNormal.magic);
-		// Vespula: Magic counts with Defence, not with the offensive levels
-		DefenceDrains.Levels vespula = CoxScaling.levels(data.monster(7530), new CoxScaling.Raid(12, true));
-		assertEquals(vespula.defence, vespula.magic);
-		assertTrue(vespula.attack > vespula.defence);
 		// outside a raid, and alone in a normal raid, the table's levels stay as they are
 		StyleData.Monster mystic = data.monster(7604);
-		DefenceDrains.Levels alone = CoxScaling.levels(mystic, new CoxScaling.Raid(1, false));
+		Levels alone = CoxScaling.levels(mystic, new CoxScaling.Raid(1, false));
 		assertEquals(mystic.level, alone.defence);
 		assertEquals(mystic.magicLevel, alone.magic);
 		assertEquals(mystic.hitpoints, alone.hitpoints);
@@ -141,10 +153,8 @@ public class CoxScalingTest
 	@Test
 	public void sameRaidIsEqual()
 	{
-		assertEquals(new CoxScaling.Raid(5, true), new CoxScaling.Raid(5, true, 126, 99, 495));
-		assertTrue(!new CoxScaling.Raid(5, true).equals(new CoxScaling.Raid(5, false)));
-		CoxScaling.Raid r = new CoxScaling.Raid(0, false);
-		assertEquals(1, r.partySize);
-		assertSame(r, r);
+		assertEquals(new CoxScaling.Raid(5, true), new CoxScaling.Raid(5, true));
+		assertFalse(new CoxScaling.Raid(5, true).equals(new CoxScaling.Raid(5, false)));
+		assertFalse(new CoxScaling.Raid(5, true).equals(new CoxScaling.Raid(4, true)));
 	}
 }

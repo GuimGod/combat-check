@@ -14,7 +14,8 @@ import java.util.Locale;
  * and a few items are worn for a reason that has nothing to do with their bonuses. This class
  * knows those, by item name, so the switch reminder neither overlooks a conditional piece nor
  * asks the player to take one off. With a weapon that gets nothing from the effect, or with a part of the
- * set missing, it is a piece like any other ({@link #used}).
+ * set missing, it is a piece like any other ({@link #used}). Which sets are worn, for the damage, is
+ * {@link WornSets}'s to tell, and what the Slayer helmets and the Salve amulets add is {@link WornBonuses}'s.
  */
 final class SetEffects
 {
@@ -49,13 +50,13 @@ final class SetEffects
 	}
 
 	/** Kinds of Slayer helmet and Black mask. */
-	static final int MASK = 1;
-	static final int MASK_IMBUED = 2;
+	static final int MASK = WornBonuses.MASK;
+	static final int MASK_IMBUED = WornBonuses.IMBUED_MASK;
 	/** Kinds of Salve amulet: plain, (e), (i), (ei). */
-	static final int SALVE = 1;
-	static final int SALVE_E = 2;
-	static final int SALVE_I = 3;
-	static final int SALVE_EI = 4;
+	static final int SALVE = WornBonuses.SALVE;
+	static final int SALVE_E = WornBonuses.SALVE_E;
+	static final int SALVE_I = WornBonuses.SALVE_I;
+	static final int SALVE_EI = WornBonuses.SALVE_EI;
 	/**
 	 * What the Slayer helmet on a task, or the Salve amulet against the undead, adds to its score: more
 	 * than any piece of its slot offers, and less than {@link #VOID_PIECE}, so it never breaks a set.
@@ -84,6 +85,8 @@ final class SetEffects
 
 	/** Worn with a whole Barrows set, for what it adds to it. */
 	private static final String DAMNED = "amulet of the damned";
+	/** Worn for the bolt spells ({@link WornBonuses#CHAOS_GAUNTLETS}). */
+	private static final String CHAOS_GAUNTLETS = "chaos gauntlets";
 	/** The Moons' sets (OSRS Wiki, Moons of Peril): how the names of the pieces begin, and the weapon each works with. */
 	private static final String[][] MOONS = {{"blood moon ", "dual macuahuitl"}, {"blue moon ", "blue moon spear"},
 		{"eclipse moon ", "eclipse atlatl"}};
@@ -95,7 +98,9 @@ final class SetEffects
 		"Void ", "Elite void ", "Obsidian helmet", "Obsidian platebody", "Obsidian platelegs", "Berserker necklace",
 		// a Barrows set is kept only with its own weapon in hand and all its pieces on the player: isBarrowsSetPiece
 		"Amulet of the Damned",
-		// the game's names since 2026-10 ("Blood Moon helm"; the calculator's 7e1dae8): matched with no regard to case
+		// with a bolt spell
+		"Chaos gauntlets",
+		// the game's names since 2026-10 (OSRS Wiki, Blood Moon armour): matched with no regard to case
 		"Blood Moon ", "Blue Moon ", "Eclipse Moon ",
 		// worn for the special attack energy it restores; it has no bonuses to compare
 		"Lightbearer",
@@ -158,7 +163,7 @@ final class SetEffects
 
 	/**
 	 * The Elemental amulet, or the amulet of the element on autocast, while a staff casts it: 2 more on the spell's base
-	 * (the calculator's hasMatchingElementalAmulet), more than the Occult necklace's 5% magic damage on any elemental
+	 * ({@link WornSets#amuletElement}), more than the Occult necklace's 5% magic damage on any elemental
 	 * spell, which the bonuses alone would rank first. So on an elemental spell, never the Occult.
 	 * Not for a surge on the undead with a Salve amulet(ei) owned: its 20% of accuracy and damage are more. On the smaller
 	 * base of the other spells the 2 can be the better, as can they over the 15% of the Salve amulet(i).
@@ -240,7 +245,7 @@ final class SetEffects
 		{
 			return 0;
 		}
-		if (StyleCalc.RANGED.equals(c.combatClass) && isCrystalBow(c.weaponName))
+		if (StyleCalc.RANGED.equals(c.combatClass) && WornSets.crystalBow(c.weaponName))
 		{
 			int weight = crystalWeight(itemName);
 			if (weight > 0)
@@ -277,6 +282,11 @@ final class SetEffects
 		if (n.startsWith("berserker necklace"))
 		{
 			return NECKLACE;
+		}
+		if (n.equals(CHAOS_GAUNTLETS))
+		{
+			// 3 more on the 9 to 12 of the bolt spells: more than the magic damage of any other gloves adds
+			return TASK_PIECE;
 		}
 		if (obsidian(n) || moon(n) != null)
 		{
@@ -317,14 +327,18 @@ final class SetEffects
 			// the helm of another style is no part of the set
 			return voidKind(c.ownedNames, c.combatClass) != 0 && isVoidOf(itemName, c);
 		}
-		boolean tzhaar = StyleCalc.MELEE.equals(c.combatClass) && Weapons.isTzhaarWeapon(c.weaponName);
+		boolean tzhaar = StyleCalc.MELEE.equals(c.combatClass) && WeaponKinds.obsidian(c.weaponName);
 		if (n.startsWith("berserker necklace"))
 		{
 			return tzhaar;
 		}
 		if (obsidian(n))
 		{
-			return tzhaar && obsidianSet(c.ownedNames);
+			return tzhaar && WornSets.obsidianArmour(c.ownedNames);
+		}
+		if (n.equals(CHAOS_GAUNTLETS))
+		{
+			return SetCalc.boltSpell(c.autocastSpell);
 		}
 		if (n.startsWith(DAMNED))
 		{
@@ -391,10 +405,7 @@ final class SetEffects
 		return p.setBonus >= VOID_PIECE && alone(brother(p.name));
 	}
 
-	/**
-	 * Whether a whole set is worn that adds damage the figures do not count: a Moons' set, Verac's, or Karil's with the Amulet
-	 * of the damned (its second hit).
-	 */
+	/** Whether a whole set is worn that adds damage the figures do not count: a Moons' set or Verac's. */
 	private static boolean uncountedSet(Collection<String> names)
 	{
 		if (names == null)
@@ -411,7 +422,7 @@ final class SetEffects
 				}
 			}
 		}
-		return wholeBarrowsSet(names, "verac's ") || wholeBarrowsSet(names, "karil's ") && hasStart(names, DAMNED);
+		return wholeBarrowsSet(names, "verac's ");
 	}
 
 	/** Its own weapon and its three pieces. One that broke while worn still counts (OSRS Wiki, Moon equipment). */
@@ -783,38 +794,10 @@ final class SetEffects
 		return false;
 	}
 
-	/**
-	 * The weight of a crystal armour piece of Prifddinas with a crystal bow: helm 1, legs 2, body 3; 0 for anything else.
-	 * The Gauntlet's armour ("(basic)", "(attuned)", "(perfected)") is another item, and a piece without charges
-	 * ("(inactive)") loses its set effect (OSRS Wiki, Crystal body; the calculator counts both by the name).
-	 */
+	/** The weight of a crystal armour piece with a crystal bow: helm 1, legs 2, body 3; 0 for anything else. */
 	static int crystalWeight(String itemName)
 	{
-		if (itemName == null || gauntletItem(itemName) || itemName.toLowerCase(java.util.Locale.ROOT).contains("(inactive)"))
-		{
-			return 0;
-		}
-		return itemName.startsWith("Crystal helm") ? 1 : itemName.startsWith("Crystal legs") ? 2
-			: itemName.startsWith("Crystal body") ? 3 : 0;
-	}
-
-	/** An item of the Gauntlet, by the tier in its name: "(basic)", "(attuned)" or "(perfected)". */
-	static boolean gauntletItem(String itemName)
-	{
-		String n = itemName == null ? "" : itemName.toLowerCase(java.util.Locale.ROOT);
-		return n.endsWith("(basic)") || n.endsWith("(attuned)") || n.endsWith("(perfected)");
-	}
-
-	/** The whole obsidian armour (the calculator's isWearingObsidian): helmet, platebody and platelegs. */
-	static boolean obsidianSet(Collection<String> names)
-	{
-		return hasStart(names, "Obsidian helmet") && hasStart(names, "Obsidian platebody") && hasStart(names, "Obsidian platelegs");
-	}
-
-	/** A Berserker necklace, plain or (or). */
-	static boolean berserkerNecklace(Collection<String> names)
-	{
-		return hasStart(names, "Berserker necklace");
+		return WornSets.crystalSteps(itemName);
 	}
 
 	/**
@@ -842,28 +825,9 @@ final class SetEffects
 	}
 
 	/**
-	 * Ahrim's whole set with the Amulet of the damned (the calculator's isWearingAhrims): the staff, the hood, the robetop
-	 * and the robeskirt, none broken.
-	 */
-	static boolean ahrimsSet(Collection<String> names)
-	{
-		if (!wholeBarrowsSet(names, "ahrim's ") || names == null)
-		{
-			return false;
-		}
-		for (String name : names)
-		{
-			if (name != null && name.toLowerCase(java.util.Locale.ROOT).startsWith("amulet of the damned"))
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/**
 	 * What the names of everything worn (the weapon among them) say about the sets that count in the damage: the crystal
-	 * armour's weight, the Void sets, Dharok's, Ahrim's with the damned, the obsidian armour and the Berserker necklace.
+	 * armour's weight, the Void sets, Dharok's, Ahrim's and Karil's with the damned, the obsidian armour, the Berserker
+	 * necklace and the rest that {@link WornSets} knows.
 	 */
 	static void wornSets(SetCalc.Loadout l, Collection<String> names)
 	{
@@ -879,13 +843,15 @@ final class SetEffects
 		l.voidRanged = voidKind(names, StyleCalc.RANGED);
 		l.voidMagic = voidKind(names, StyleCalc.MAGIC);
 		l.dharokSet = wholeBarrowsSet(names, "dharok's ");
-		l.ahrimsSet = ahrimsSet(names);
-		l.obsidianSet = obsidianSet(names);
-		l.berserkerNecklace = berserkerNecklace(names);
+		l.ahrimsSet = WornSets.ahrimsWithTheDamned(names);
+		l.karilsSet = WornSets.karilsWithTheDamned(names);
+		l.obsidianSet = WornSets.obsidianArmour(names);
+		l.berserkerNecklace = WornSets.berserkerNecklace(names);
 		l.dizanaQuiver = dizanaQuiver(names);
 		l.conflictionGauntlets = names != null && names.stream().anyMatch(n -> n != null && n.equalsIgnoreCase("Confliction gauntlets"));
 		l.elementalAmulet = elementalAmulet(names);
-		// the calculator's isWearingBloodMoonSet: the Dual macuahuitl with the helm, the chestplate and the tassets
+		l.chaosGauntlets = WornSets.chaosGauntlets(names);
+		// OSRS Wiki, Blood Moon armour: the Dual macuahuitl with the helm, the chestplate and the tassets
 		l.bloodMoonSet = hasStart(names, "Dual macuahuitl") && hasStart(names, "Blood Moon helm")
 			&& hasStart(names, "Blood Moon chestplate") && hasStart(names, "Blood Moon tassets");
 		l.uncountedSet = uncountedSet(names);
@@ -893,29 +859,11 @@ final class SetEffects
 
 	/**
 	 * The element of the amulet worn that adds 2 to a spell of its element: "all" for the Elemental amulet, "air",
-	 * "water", "earth" or "fire" for the Amulet of that element, null for none (the calculator's hasMatchingElementalAmulet).
+	 * "water", "earth" or "fire" for the Amulet of that element, null for none.
 	 */
 	static String elementalAmulet(Collection<String> names)
 	{
-		if (names == null)
-		{
-			return null;
-		}
-		for (String name : names)
-		{
-			if ("Elemental amulet".equalsIgnoreCase(name))
-			{
-				return "all";
-			}
-			for (String element : new String[]{"air", "water", "earth", "fire"})
-			{
-				if (("Amulet of " + element).equalsIgnoreCase(name))
-				{
-					return element;
-				}
-			}
-		}
-		return null;
+		return WornSets.amuletElement(names);
 	}
 
 	private static boolean hasStart(Collection<String> names, String prefix)
@@ -1050,17 +998,6 @@ final class SetEffects
 		List<String> all = new java.util.ArrayList<>(c.ownedNames);
 		all.add(c.weaponName);
 		return all;
-	}
-
-	/**
-	 * The bows the crystal armour of Prifddinas works with (the calculator's isWearingCrystalBow): the Crystal bow and the
-	 * Bow of Faerdhinen. The Gauntlet's Crystal bow ("(basic)", "(attuned)", "(perfected)") is another item.
-	 */
-	static boolean isCrystalBow(String weaponName)
-	{
-		// the game writes "Bow of Faerdhinen (c)": the comparison must not depend on capitals
-		String n = weaponName == null ? "" : weaponName.toLowerCase(java.util.Locale.ROOT);
-		return n.startsWith("bow of faerdhinen") || n.startsWith("crystal bow") && !gauntletItem(n);
 	}
 
 	/**

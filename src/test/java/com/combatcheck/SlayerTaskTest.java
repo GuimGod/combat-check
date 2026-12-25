@@ -200,11 +200,11 @@ public class SlayerTaskTest
 		SetCalc.Target t = new SetCalc.Target();
 		t.onTask = true;
 		t.undead = true;
-		assertEquals(6, SetCalc.headOrNeck(l, t, StyleCalc.MELEE)[0]);
+		assertEquals(120, SetCalc.headOrNeck(l, t, StyleCalc.MELEE)[0]);
 		assertEquals(20, SetCalc.headOrNeck(l, t, StyleCalc.MAGIC)[2]);
 		t.undead = false;
 		assertEquals(7, SetCalc.headOrNeck(l, t, StyleCalc.MELEE)[0]);
-		assertEquals(23, SetCalc.headOrNeck(l, t, StyleCalc.RANGED)[0]);
+		assertEquals(115, SetCalc.headOrNeck(l, t, StyleCalc.RANGED)[0]);
 		t.onTask = false;
 		assertEquals(1, SetCalc.headOrNeck(l, t, StyleCalc.MELEE)[0]);
 		// a helmet that is not imbued does nothing for a bow

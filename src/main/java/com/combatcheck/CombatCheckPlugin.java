@@ -1614,9 +1614,9 @@ public class CombatCheckPlugin extends Plugin
 	 * enrage; then, for the monster fought, lowered by the special attacks counted on it, in the order they landed
 	 * ({@link DefenceDrains#left}: none for a fight immune to drains, the floors, what the Nightmares win back).
 	 */
-	private DefenceDrains.Levels levels(StyleData.Monster monster)
+	private Levels levels(StyleData.Monster monster)
 	{
-		DefenceDrains.Levels full = fullLevels(monster);
+		Levels full = fullLevels(monster);
 		NPC npc = targetNpc;
 		if (npc == null || tableMonster(npc) != monster)
 		{
@@ -1628,7 +1628,7 @@ public class CombatCheckPlugin extends Plugin
 			// Defence never lowered, rather than drains from a Defence he no longer has
 			return full;
 		}
-		DefenceDrains.Levels left = DefenceDrains.left(monster, npc.getId(), full, drains.of(npc.getIndex(), npc),
+		Levels left = DefenceDrains.left(monster, npc.getId(), full, drains.of(npc.getIndex(), npc),
 			drains.ticksSince(npc.getIndex(), npc, client.getTickCount()));
 		// Bork stunned keeps his Defence level (BorkStun, as the calculator counts him); the Archive Guardian has the lower
 		// of the drained Defence and the one its damage on the ground gives
@@ -1639,9 +1639,9 @@ public class CombatCheckPlugin extends Plugin
 	 * The monster's levels in this fight before any special attack: the raid's scaling (the Fractured Archive's bosses with
 	 * the hitpoints of their health bar), Araxxor's and the Warden's enrage.
 	 */
-	private DefenceDrains.Levels fullLevels(StyleData.Monster monster)
+	private Levels fullLevels(StyleData.Monster monster)
 	{
-		DefenceDrains.Levels full = MonsterLevels.scaled(monster, raid, tobRaid, toaRaid);
+		Levels full = MonsterLevels.scaled(monster, raid, tobRaid, toaRaid);
 		full = MonsterLevels.fromBar(monster, full, archiveHitpoints(monster));
 		int health = healthNow(monster, full.hitpoints);
 		full = MonsterLevels.vardorvis(monster, MonsterLevels.enraged(monster, full, health), health);
@@ -1714,12 +1714,22 @@ public class CombatCheckPlugin extends Plugin
 	private SetCalc.Target otherTarget(StyleData.Monster monster)
 	{
 		SetCalc.Target t = monster.target(fullLevels(monster));
+		surroundings(t, monster);
+		return t;
+	}
+
+	/** What the place and the player add to any monster of the table: the task, the Wilderness and the raid. */
+	private void surroundings(SetCalc.Target t, StyleData.Monster monster)
+	{
 		t.onTask = Boolean.TRUE.equals(onTask(monster));
 		t.inWilderness = client.getVarbitValue(net.runelite.api.Varbits.IN_WILDERNESS) == 1;
 		t.undead = monster.undead;
+		// the Tombs of Amascut's raid level, which multiplies the defence roll (not for Kephri's scarabs)
 		t.toaInvocation = ToaScaling.invocation(monster, toaRaid);
+		// what the Chambers of Xeric make of it with this party, where that is published
+		t.levelsUnknown = !CoxScaling.known(monster, raid, false);
+		t.magicUnknown = !CoxScaling.known(monster, raid, true);
 		t.defencelessShare = defencelessShare(monster);
-		return t;
 	}
 
 	/**
@@ -1783,7 +1793,7 @@ public class CombatCheckPlugin extends Plugin
 	 * when none did: the drains do not help magic.
 	 */
 	static String defenceTextFor(CombatCheckConfig.Language language, String combatClass, boolean magicFromDefence,
-		DefenceDrains.Levels full, DefenceDrains.Levels left, int specs, boolean estimated)
+		Levels full, Levels left, int specs, boolean estimated)
 	{
 		if (StyleCalc.MAGIC.equals(combatClass) && !magicFromDefence)
 		{
@@ -1845,7 +1855,7 @@ public class CombatCheckPlugin extends Plugin
 		{
 			return unknownDefenceText(config.language(), specs);
 		}
-		DefenceDrains.Levels full = fullLevels(monster);
+		Levels full = fullLevels(monster);
 		boolean immune = DefenceDrains.immune(monster) || DefenceDrains.immune(npc.getId());
 		if (!showsDefence(immune, DefenceDrains.floor(npc.getId(), full.defence), full.defence, specs))
 		{
@@ -1901,14 +1911,14 @@ public class CombatCheckPlugin extends Plugin
 				continue;
 			}
 			boolean unknown = defenceUnknown(ezekiel.called(npc), specs);
-			DefenceDrains.Levels full = aboveFullLevels(npc, monster);
+			Levels full = aboveFullLevels(npc, monster);
 			boolean immune = DefenceDrains.immune(monster) || DefenceDrains.immune(npc.getId());
 			if (!showsAbove(npc.isDead(), unknown, immune, DefenceDrains.floor(npc.getId(), full.defence), full.defence,
 				specs))
 			{
 				continue;
 			}
-			DefenceDrains.Levels left = guardian.lowered(npc, DefenceDrains.left(monster, npc.getId(), full,
+			Levels left = guardian.lowered(npc, DefenceDrains.left(monster, npc.getId(), full,
 				drains.of(npc.getIndex(), npc), drains.ticksSince(npc.getIndex(), npc, client.getTickCount())));
 			int floor = Math.max(DefenceDrains.floor(monster.id, full.defence), DefenceDrains.floor(npc.getId(), full.defence));
 			List<DefenceLine.Row> rows = DefenceLine.rows(config.language(), drains.byWeapon(npc.getIndex(), npc),
@@ -1937,13 +1947,13 @@ public class CombatCheckPlugin extends Plugin
 	 * uses; another's are the raid's scaling, the Fractured Archive's table for the team, Araxxor's enrage by the health
 	 * bar above it and the Warden's enrage.
 	 */
-	private DefenceDrains.Levels aboveFullLevels(NPC npc, StyleData.Monster monster)
+	private Levels aboveFullLevels(NPC npc, StyleData.Monster monster)
 	{
 		if (npc == targetNpc)
 		{
 			return fullLevels(monster);
 		}
-		DefenceDrains.Levels full = MonsterLevels.scaled(monster, raid, tobRaid, toaRaid);
+		Levels full = MonsterLevels.scaled(monster, raid, tobRaid, toaRaid);
 		full = MonsterLevels.fromBar(monster, full,
 			monster.fracturedArchive ? raidHitpoints(0, monster.id, archivePartyLocked) : 0);
 		int health = npc.getHealthScale() > 0 && npc.getHealthRatio() > 0
@@ -1995,9 +2005,8 @@ public class CombatCheckPlugin extends Plugin
 
 	/**
 	 * The Chambers of Xeric's scaling while the player is inside the raid, read from the game: the party size the
-	 * raid was scaled for, Challenge Mode (its varbit, or the game's message at the raid's start: the varbit reads 0
-	 * for a member who is not the leader) and the party's highest combat level. The highest Hitpoints level has no
-	 * varbit: 99 is taken, and 99 Mining for each member (the Guardians' hitpoints). Null outside the raid.
+	 * raid was scaled for and Challenge Mode (its varbit, or the game's message at the raid's start: the varbit reads 0
+	 * for a member who is not the leader). Null outside the raid.
 	 */
 	private CoxScaling.Raid raidNow()
 	{
@@ -2010,10 +2019,8 @@ public class CombatCheckPlugin extends Plugin
 		{
 			size = client.getVarbitValue(VarbitID.RAIDS_CLIENT_PARTYSIZE);
 		}
-		size = Math.max(1, size);
-		int combat = client.getVarbitValue(VarbitID.RAIDS_CLIENT_HIGHESTCOMBAT);
 		boolean challenge = client.getVarbitValue(VarbitID.RAIDS_CHALLENGE_MODE) != 0 || challengeSeen();
-		CoxScaling.Raid now = new CoxScaling.Raid(size, challenge, combat > 0 ? combat : 126, 99, 99 * size);
+		CoxScaling.Raid now = new CoxScaling.Raid(size, challenge);
 		return now.equals(raid) ? raid : now;
 	}
 
@@ -3045,8 +3052,8 @@ public class CombatCheckPlugin extends Plugin
 		c.weaponName = weaponId > 0 ? itemManager.getItemComposition(weaponId).getName() : "";
 		c.castingStaff = StyleCalc.MAGIC.equals(combatClass) && ("Staff".equals(category) || "Bladed Staff".equals(category));
 		c.ancientSpellbook = client.getVarbitValue(VarbitID.SPELLBOOK) == ANCIENT_SPELLBOOK;
-		c.autocastSpell = c.castingStaff ? client.getVarbitValue(VarbitID.AUTOCAST_SPELL) : 0;
-		c.autocastElement = c.castingStaff ? SetEffects.autocastElement(client.getVarbitValue(VarbitID.AUTOCAST_SPELL)) : null;
+		c.autocastSpell = c.castingStaff ? spellCast(c.weaponName) : 0;
+		c.autocastElement = SetEffects.autocastElement(c.autocastSpell);
 		c.ownedNames = ownedNames(worn);
 		c.onTask = onTask(fought);
 		c.undead = fought == null ? null : (Boolean) fought.undead;
@@ -3054,8 +3061,18 @@ public class CombatCheckPlugin extends Plugin
 		String weapon = c.weaponName.toLowerCase(java.util.Locale.ROOT);
 		c.ammoFree = StyleCalc.MELEE.equals(combatClass) || StyleCalc.MAGIC.equals(combatClass)
 			|| "Thrown".equals(category) || "Chinchompas".equals(category) || weapon.contains("blowpipe")
-			|| SetEffects.isCrystalBow(c.weaponName);
+			|| WornSets.crystalBow(c.weaponName);
 		return c;
+	}
+
+	/**
+	 * The spell the staff in hand casts at the monster fought, by its number in the game's autocast setting: the one on
+	 * autocast, or the one the Twinflame staff casts in its place ({@link WeaponKinds#spellCast}).
+	 */
+	private int spellCast(String weaponName)
+	{
+		return WeaponKinds.spellCast(weaponName, client.getVarbitValue(VarbitID.AUTOCAST_SPELL),
+			fought == null ? null : fought.weakness, client.getBoostedSkillLevel(Skill.MAGIC));
 	}
 
 	/** The monster as the damage formulas need it, with whether the player is on a task of it. */
@@ -3071,7 +3088,7 @@ public class CombatCheckPlugin extends Plugin
 	private SetCalc.Target target(StyleData.Monster monster, boolean passing)
 	{
 		// its levels in this fight: the raid's scaling, then the special attacks counted on it
-		DefenceDrains.Levels levels = levels(monster);
+		Levels levels = levels(monster);
 		SetCalc.Target t = monster.target(levels);
 		circumstances(t, monster, levels, passing);
 		if (passing && targetNpc != null && targetNpc.getId() == monster.id && ocellusLast.open(targetNpc, client.getTickCount()))
@@ -3091,7 +3108,7 @@ public class CombatCheckPlugin extends Plugin
 		{
 			return Collections.singletonList(now);
 		}
-		DefenceDrains.Levels full = fullLevels(monster);
+		Levels full = fullLevels(monster);
 		return OcellusLastPhase.moments(monster, full, t -> circumstances(t, monster, full, true));
 	}
 
@@ -3099,15 +3116,10 @@ public class CombatCheckPlugin extends Plugin
 	 * What the fight adds to the monster of the table: the task, the raid, its health and, unless what is {@code passing} is
 	 * left out, what reaches it now.
 	 */
-	private void circumstances(SetCalc.Target t, StyleData.Monster monster, DefenceDrains.Levels levels, boolean passing)
+	private void circumstances(SetCalc.Target t, StyleData.Monster monster, Levels levels, boolean passing)
 	{
-		t.onTask = Boolean.TRUE.equals(onTask(monster));
-		t.inWilderness = client.getVarbitValue(net.runelite.api.Varbits.IN_WILDERNESS) == 1;
-		t.undead = monster.undead;
-		// the Tombs of Amascut's raid level, which multiplies the defence roll (not for Kephri's overlords)
-		t.toaInvocation = ToaScaling.invocation(monster, toaRaid);
+		surroundings(t, monster);
 		t.hitpointsNow = healthNow(monster, levels.hitpoints);
-		t.defencelessShare = defencelessShare(monster);
 		if (passing && (ocellusOutOfReach(monster) || moiaOutOfReach(monster) || xarthShielded(monster)))
 		{
 			// Ocellus flying from corner to corner, Moia outside the arena, Xarth before his first charge: melee lands
@@ -3702,6 +3714,11 @@ public class CombatCheckPlugin extends Plugin
 			// the raid's hitpoints are known from the boss health bar or the team's table: without either, no time to kill
 			return Double.NaN;
 		}
+		if (toaRaid != null && !ToaScaling.hitpointsKnown(monster))
+		{
+			// Kephri's scarabs, the crocodiles: how their hitpoints grow in the raid is not published
+			return Double.NaN;
+		}
 		int[] rows = NyloWaves.rows(monster.id);
 		if (rows == null)
 		{
@@ -4048,7 +4065,6 @@ public class CombatCheckPlugin extends Plugin
 			l.avarice |= p.name != null && p.name.startsWith("Amulet of avarice");
 			names.add(p.name);
 		}
-		// the crystal armour, the Void, Dharok's, Ahrim's and obsidian sets, the Berserker necklace
 		SetEffects.wornSets(l, names);
 		l.ammoRangedStrength = ammo == null ? 0 : ammo.rangedStrength;
 		SwitchSet.Piece weapon = pieces.length > SwitchSet.WEAPON ? pieces[SwitchSet.WEAPON] : null;
@@ -4081,7 +4097,7 @@ public class CombatCheckPlugin extends Plugin
 		ItemContainer wornNow = client.getItemContainer(InventoryID.WORN);
 		Item inHandNow = wornNow == null ? null : wornNow.getItem(EquipmentInventorySlot.WEAPON.getSlotIdx());
 		boolean held = inHandNow != null && inHandNow.getId() > 0 && itemOf(inHandNow.getId()) == weaponId;
-		l.spell = held ? client.getVarbitValue(VarbitID.AUTOCAST_SPELL) : 0;
+		l.spell = held ? spellCast(l.weaponName) : 0;
 		SwitchSet.Piece shield = pieces.length > SwitchSet.SHIELD ? pieces[SwitchSet.SHIELD] : null;
 		String element = shield == null ? null : SetEffects.tomeElement(shield.name, l.spell);
 		if (element != null)
@@ -4180,8 +4196,10 @@ public class CombatCheckPlugin extends Plugin
 		in.prayerStrength = zeal ? ArchiveItems.ZEAL_STRENGTH : 100 + prayer(Prayer.PIETY, 23, Prayer.CHIVALRY, 18,
 			Prayer.ULTIMATE_STRENGTH, 15, Prayer.SUPERHUMAN_STRENGTH, 10, Prayer.BURST_OF_STRENGTH, 5);
 		in.fang = Weapons.isFang(weaponName);
-		in.corpbane = Weapons.isCorpbane(weaponName);
-		in.twoHits = SetCalc.twoHitWeapon(weaponName.toLowerCase(java.util.Locale.ROOT));
+		in.weaponName = weaponName;
+		in.npcId = monster.id;
+		in.corpbane = WeaponKinds.corpbane(weaponName);
+		in.twoHits = WeaponKinds.twoHits(weaponName);
 		in.defenceLevel = levels(monster).defence;
 		in.defenceStab = monster.stab;
 		in.defenceSlash = monster.slash;
@@ -4199,13 +4217,12 @@ public class CombatCheckPlugin extends Plugin
 			in.defenceSlash = stunned.slash;
 			in.defenceCrush = stunned.crush;
 		}
-		in.corporealBeast = "Corporeal Beast".equals(monster.name);
+		in.corporealBeast = MonsterRules.corporealBeast(monster.name);
 		in.alwaysHit = monster.wardenP2 || monster.everyAttackLands || borkStunned;
 		in.defencelessShare = defencelessShare(monster);
 		in.alwaysMax = monster.alwaysMaxMelee;
 		in.oneHit = monster.oneHit;
-		in.araxyteMax = Weapons.araxyteMax(monster.name);
-		in.noxiousHalberd = weaponName.toLowerCase(java.util.Locale.ROOT).startsWith("noxious halberd");
+		in.araxyteMax = MonsterRules.araxyte(monster.name);
 		// the Tombs of Amascut: the fang's double roll the raid's way, and the raid level's defence roll
 		in.toa = monster.toa;
 		in.defenceRollInvocation = ToaScaling.invocation(monster, toaRaid);
@@ -4277,7 +4294,9 @@ public class CombatCheckPlugin extends Plugin
 		a.gain = selectedScore <= 0 ? 100 : (bestScore / selectedScore - 1) * 100;
 		// a gain of nothing is the selected style itself or a tie: never a mistake, even with the minimum at 0
 		a.selected = a.gain <= 0;
-		if (!a.selected && selectedScore > 0 && config.showGain())
+		// no percentage where the figures have none: the Wardens' second phase, a raid that changes the monster in a way that
+		// is not published (SetCalc#perTick)
+		if (!a.selected && selectedScore > 0 && config.showGain() && !monster.wardenP2 && CoxScaling.known(monster, raid, false))
 		{
 			a.text += " " + gainText(a.gain);
 		}

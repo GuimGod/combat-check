@@ -11,8 +11,9 @@ package com.combatcheck;
  * alike (Slayer helmet, Salve amulet, a weapon hitting several times) is left out, so the
  * result is a score to compare styles with, not a DPS figure.
  *
- * <p>The formulas follow the OSRS Wiki DPS calculator; the tests compare the best style with
- * the calculator's over a few thousand weapon and monster pairs.
+ * <p>The levels and the order of the bonuses follow the OSRS Wiki DPS calculator; the chance is {@link HitChance}'s, and the
+ * monsters' own rules are {@link MonsterRules}'s. The tests compare the best style with the calculator's over a few thousand
+ * weapon and monster pairs.
  */
 final class StyleCalc
 {
@@ -38,18 +39,18 @@ final class StyleCalc
 		int inquisitor;
 		/** Osmumten's fang: rolls accuracy twice on stab, and narrows its damage range with every style. */
 		boolean fang;
-		/** A weapon that hits twice, up to half the max each (Torag's hammers, the Glacial temotli...). */
+		/** A weapon that hits twice, up to half the max each ({@link WeaponKinds#twoHits}). */
 		boolean twoHits;
-		/** A weapon that deals full damage to the Corporeal Beast on stab (fang, halberd, spear). */
+		/** A weapon that deals full damage to the Corporeal Beast on stab ({@link WeaponKinds#corpbane}). */
 		boolean corpbane;
 
 		int defenceLevel;
 		int defenceStab;
 		int defenceSlash;
 		int defenceCrush;
-		/** The Corporeal Beast halves melee damage from anything but a corpbane weapon on stab. */
+		/** The Corporeal Beast, which takes half of most hits ({@link MonsterRules#corporealBeastHalves}). */
 		boolean corporealBeast;
-		/** A monster every attack lands on, whatever the style (the Wardens of the second phase, the Doom's shield and burrow). */
+		/** A monster every attack lands on, whatever the style (the Doom's shield and burrow). */
 		boolean alwaysHit;
 		/**
 		 * The share of the attacks that meet the monster without defence and land, the others rolling against it: the
@@ -59,15 +60,13 @@ final class StyleCalc
 		/** Slayer helmet on task or Salve amulet against the undead: multiplies the attack roll and the max hit. */
 		int bonusNumerator = 1;
 		int bonusDenominator = 1;
-		/** What a weapon with a rule of its own does to the attack roll and to the max hit (a demonbane weapon on a demon). */
+		/** What a weapon with a rule of its own does to the attack roll and to the max hit (the Dragon hunter lance on a dragon). */
 		double weaponAccuracy = 1;
 		double weaponDamage = 1;
-		/**
-		 * A demonbane weapon on a demon: the percent added to the attack roll and to the max hit, in whole numbers before
-		 * {@link #weaponAccuracy} (SetCalc#withDemonbane, the calculator's order).
-		 */
-		int demonbanePercent;
-		/** The same in whole numbers, each rounded down as the calculator does (the keris partisans: 115/100, 133/100). */
+		/** A demonbane weapon on a demon: its percent, and the demon's vulnerability to it ({@link WeaponKinds#withDemonbane}). */
+		int demonbane;
+		int demonbaneVulnerability = 100;
+		/** A weapon's own rule in whole numbers, each rounded down as the calculator does (the keris partisans: 115/100, 133/100). */
 		int accuracyNumerator = 1;
 		int accuracyDenominator = 1;
 		int damageNumerator = 1;
@@ -83,24 +82,21 @@ final class StyleCalc
 		/** The ranged and magic attack bonuses worn: with the three of melee, which one is the highest. */
 		int ranged;
 		int magic;
-		/**
-		 * Araxxor's araxytes ({@link Weapons#araxyteMax}): every attack of the Noxious halberd ({@link #noxiousHalberd}),
-		 * and of a crush style while crush is the highest attack bonus worn, lands at the max hit.
-		 */
+		/** One of Araxxor's araxytes, which some attacks deal their max hit to ({@link MonsterRules#araxyteTakesMaxHit}). */
 		boolean araxyteMax;
-		boolean noxiousHalberd;
+		/** The weapon in hand. */
+		String weaponName;
+		/** The monster's npc id, for a rule of one form of it alone ({@link MonsterRules#dousedTakesMaxHit}). */
+		int npcId;
 		/** A hit kills the monster (Scurrius's rats, the Flowers): every style deals the same, its hitpoints. */
 		boolean oneHit;
 		/** A monster of the Tombs of Amascut: Osmumten's fang rolls its accuracy twice the raid's way, 1 - (1 - p)^2. */
 		boolean toa;
 		/** The raid level the monster's defence roll is multiplied by, as (250 + it) / 250; 0 for none. */
 		int defenceRollInvocation;
-		/**
-		 * The Hueycoatl's tail: each hit that lands is limited to a random 0 to 4, or 0 to 9 with a crush style while crush
-		 * is the highest of the stab, slash and crush bonuses (then a hit left at nothing, a miss too, deals 1).
-		 */
+		/** The Hueycoatl's tail: a hit deals no more than its cap, and a miss can deal 1 ({@link MonsterRules#hueycoatlTail}). */
 		boolean hueycoatlTail;
-		/** Verzik's first phase: each melee hit that lands is limited to a random 0 to 10. */
+		/** Verzik's first phase: a hit over its limit is rolled again ({@link MonsterRules#verzikFirstPhase}). */
 		boolean verzikP1;
 	}
 
@@ -139,32 +135,31 @@ final class StyleCalc
 			// every style that can deal anything deals the monster's hitpoints: a tie
 			return max - min > 0 ? 1 : 0;
 		}
-		boolean araxyte = in.araxyteMax && (in.noxiousHalberd
-			|| CRUSH.equals(type) && "crush".equals(SetCalc.highestBonus(in.stab, in.slash, in.crush, in.ranged, in.magic)));
-		if (in.alwaysMax || araxyte)
+		String highest = WornBonuses.highestAttackBonus(in.stab, in.slash, in.crush, in.ranged, in.magic);
+		if (in.alwaysMax || in.araxyteMax && MonsterRules.araxyteTakesMaxHit(in.weaponName, type, false, highest)
+			|| MonsterRules.dousedTakesMaxHit(in.npcId, type, false))
 		{
 			return Math.max(1, max - min);
 		}
-		// each hit limited to a random 0 to 10 on Verzik's first phase; on the Hueycoatl's tail 0 to 4, or 0 to 9 for
-		// crush while crush is the highest bonus (a miss then deals 1)
-		boolean crushRule = in.hueycoatlTail && CRUSH.equals(type) && in.crush > in.slash && in.crush > in.stab;
-		int limit = in.verzikP1 ? 10 : in.hueycoatlTail ? (crushRule ? 9 : 4) : 0;
-		double average = in.twoHits ? between(0, max / 2, limit, crushRule) + between(0, max - max / 2, limit, crushRule)
-			: between(min, max - min, limit, crushRule);
-		if (in.corporealBeast && !(in.corpbane && STAB.equals(type)))
+		boolean crushHighest = CRUSH.equals(highest);
+		int tail = MonsterRules.hueycoatlTail(crushHighest);
+		int[] limit = in.verzikP1 ? MonsterRules.verzikFirstPhase(MELEE) : in.hueycoatlTail ? new int[]{tail, tail, tail} : null;
+		double average = in.twoHits ? between(0, max / 2, limit) + between(0, max - max / 2, limit) : between(min, max - min, limit);
+		if (in.corporealBeast && MonsterRules.corporealBeastHalves(type, in.corpbane))
 		{
 			average /= 2;
 		}
-		return cm[0] * average + (crushRule ? (in.twoHits ? 2 : 1) * (1 - cm[0]) : 0);
+		int missed = in.hueycoatlTail ? MonsterRules.hueycoatlTailMissed(crushHighest) : 0;
+		return cm[0] * average + (1 - cm[0]) * missed * (in.twoHits ? 2 : 1);
 	}
 
 	/**
-	 * Mean of a hit rolled evenly from min to max that landed, limited as on Verzik's first phase or the Hueycoatl's tail
-	 * when {@code limit} is set.
+	 * Mean of a hit rolled evenly from min to max that landed, with what the monster does to a hit over its {@code limit}
+	 * ({@link MonsterRules#afterRollingAgain}), null for none.
 	 */
-	private static double between(long min, long max, int limit, boolean zeroToOne)
+	private static double between(long min, long max, int[] limit)
 	{
-		if (limit <= 0)
+		if (limit == null)
 		{
 			return averageBetween(min, max);
 		}
@@ -175,7 +170,7 @@ final class StyleCalc
 		double sum = 0;
 		for (long h = min; h <= max; h++)
 		{
-			sum += SetCalc.limitedMean(Math.max(1, h), limit, zeroToOne);
+			sum += MonsterRules.afterRollingAgain(Math.max(1, h), limit);
 		}
 		return sum / (max - min + 1);
 	}
@@ -219,8 +214,8 @@ final class StyleCalc
 			attackRoll += baseRoll / 10;
 			max += baseMax / 10;
 		}
-		attackRoll += attackRoll * in.demonbanePercent / 100;
-		max += max * in.demonbanePercent / 100;
+		attackRoll = WeaponKinds.withDemonbane(attackRoll, in.demonbane, in.demonbaneVulnerability);
+		max = WeaponKinds.withDemonbane(max, in.demonbane, in.demonbaneVulnerability);
 		attackRoll = (long) (attackRoll * in.weaponAccuracy) * in.accuracyNumerator / in.accuracyDenominator;
 		max = (long) (max * in.weaponDamage) * in.damageNumerator / in.damageDenominator + in.maxAdd;
 		if (CRUSH.equals(type) && in.inquisitor > 0)
@@ -232,20 +227,13 @@ final class StyleCalc
 		long defenceRoll = ToaScaling.defenceRoll((long) (in.defenceLevel + 9) * (defenceBonus + 64), in.defenceRollInvocation);
 
 		boolean fangStab = in.fang && STAB.equals(type);
-		double chance = in.alwaysHit ? 1 : fangStab ? (in.toa ? fangChanceInTheTombs(attackRoll, defenceRoll)
-			: fangChance(attackRoll, defenceRoll)) : chance(attackRoll, defenceRoll);
+		double chance = in.alwaysHit ? 1 : fangStab ? (in.toa ? HitChance.fangInTheTombs(attackRoll, defenceRoll)
+			: HitChance.fang(attackRoll, defenceRoll)) : HitChance.standard(attackRoll, defenceRoll);
 		if (!in.alwaysHit && in.defencelessShare > 0)
 		{
 			chance = in.defencelessShare + (1 - in.defencelessShare) * chance;
 		}
 		return new double[]{chance, max};
-	}
-
-	/** Osmumten's fang inside the Tombs of Amascut: two rolls of the ordinary chance, 1 - (1 - p)^2 (the calculator's). */
-	static double fangChanceInTheTombs(long attack, long defence)
-	{
-		double p = chance(attack, defence);
-		return 1 - (1 - p) * (1 - p);
 	}
 
 	/** Mean of a hit rolled evenly from min to max, where a successful hit of 0 counts as 1. */
@@ -261,62 +249,5 @@ final class StyleCalc
 			sum += Math.max(1, h);
 		}
 		return sum / (max - min + 1);
-	}
-
-	static double chance(long attack, long defence)
-	{
-		if (attack < 0)
-		{
-			attack = Math.min(0, attack + 2);
-		}
-		if (defence < 0)
-		{
-			defence = Math.min(0, defence + 2);
-		}
-		if (attack >= 0 && defence >= 0)
-		{
-			return standard(attack, defence);
-		}
-		if (attack >= 0)
-		{
-			return 1 - 1.0 / (-defence + 1) / (attack + 1);
-		}
-		if (defence >= 0)
-		{
-			return 0;
-		}
-		return standard(-defence, -attack);
-	}
-
-	private static double standard(long attack, long defence)
-	{
-		return attack > defence
-			? 1 - (defence + 2) / (2.0 * (attack + 1))
-			: attack / (2.0 * (defence + 1));
-	}
-
-	/**
-	 * The Confliction gauntlets with a magic weapon of one hand: the calculator's roll for them
-	 * (BaseCalc.getConflictionGauntletsAccuracyRoll), the fang's double roll over one plus it less the single roll.
-	 */
-	static double conflictionChance(long attack, long defence)
-	{
-		double single = chance(attack, defence);
-		double twice = fangChance(attack, defence);
-		return twice / (1 + twice - single);
-	}
-
-	/** Osmumten's fang outside the Tombs of Amascut: the better of two accuracy rolls. */
-	static double fangChance(long attack, long defence)
-	{
-		if (attack < 0 || defence < 0)
-		{
-			return chance(attack, defence);
-		}
-		double a = attack;
-		double d = defence;
-		return attack > defence
-			? 1 - (d + 2) * (2 * d + 3) / (a + 1) / (a + 1) / 6
-			: a * (4 * a + 5) / 6 / (a + 1) / (d + 1);
 	}
 }

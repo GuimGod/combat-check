@@ -81,9 +81,9 @@ public class SpecCounterAuditTest
 		return d;
 	}
 
-	private static DefenceDrains.Levels levels(int attack, int strength, int defence, int magic, int ranged, int mdef)
+	private static Levels levels(int attack, int strength, int defence, int magic, int ranged, int mdef)
 	{
-		DefenceDrains.Levels l = new DefenceDrains.Levels();
+		Levels l = new Levels();
 		l.attack = attack;
 		l.strength = strength;
 		l.defence = defence;
@@ -121,14 +121,14 @@ public class SpecCounterAuditTest
 				String[] c = line.split("\t");
 				int npc = Integer.parseInt(c[0]);
 				boolean demon = "1".equals(c[2]);
-				DefenceDrains.Levels full = levels(Integer.parseInt(c[3]), Integer.parseInt(c[4]), Integer.parseInt(c[5]),
+				Levels full = levels(Integer.parseInt(c[3]), Integer.parseInt(c[4]), Integer.parseInt(c[5]),
 					Integer.parseInt(c[6]), Integer.parseInt(c[7]), Integer.parseInt(c[8]));
 				DefenceDrains d = new DefenceDrains();
 				for (String s : c[9].split(";"))
 				{
 					add(d, s, false);
 				}
-				DefenceDrains.Levels left = d.apply(full, demon, DefenceDrains.floor(npc, full.defence));
+				Levels left = d.apply(full, demon, DefenceDrains.floor(npc, full.defence));
 				String what = c[1] + " " + c[9];
 				assertEquals(what + ": Defence", Integer.parseInt(c[10]), left.defence);
 				assertEquals(what + ": Magic", Integer.parseInt(c[11]), left.magic);
@@ -151,7 +151,7 @@ public class SpecCounterAuditTest
 		assertEquals(49, defence(75, 1, "maul"));
 		assertEquals(32, defence(75, 1, "maul", "maul"));
 		// Accursed sceptre: "a target with level 80 Defence and Magic cannot have their stats drained lower than 68"
-		DefenceDrains.Levels a = drains("accursed", "accursed").apply(80, 80, 0, false, 0);
+		Levels a = drains("accursed", "accursed").apply(80, 80, 0, false, 0);
 		assertEquals(68, a.defence);
 		assertEquals(68, a.magic);
 		// and on a Defence lowered already below 68 it takes nothing more
@@ -176,14 +176,14 @@ public class SpecCounterAuditTest
 	@Test
 	public void theGodswordsOrderOfStats()
 	{
-		DefenceDrains.Levels l = drains("bgs:80").apply(levels(50, 0, 20, 30, 40, 0), false, 0);
+		Levels l = drains("bgs:80").apply(levels(50, 0, 20, 30, 40, 0), false, 0);
 		assertEquals(0, l.defence);
 		assertEquals(0, l.strength);
 		assertEquals(0, l.attack);
 		assertEquals(20, l.magic);
 		assertEquals(40, l.ranged);
 		// Akkha (floor 70): 500 of damage leaves Defence 70 and nothing else lowered
-		DefenceDrains.Levels akkha = drains("bgs:500").apply(levels(100, 140, 80, 100, 100, 10), false,
+		Levels akkha = drains("bgs:500").apply(levels(100, 140, 80, 100, 100, 10), false,
 			DefenceDrains.floor(11789, 80));
 		assertEquals(70, akkha.defence);
 		assertEquals(140, akkha.strength);
@@ -257,7 +257,7 @@ public class SpecCounterAuditTest
 		// an eighth, not a tenth: Xarpus's Magic 220 takes 27 a hit (a tenth would be 22)
 		assertEquals(250 - 27, defence(250, 220, "ralos1"));
 		// the Accursed sceptre first: Magic 350 -> 297, the Ralos then 37 a hit (Defence 200 -> 170 -> 96)
-		DefenceDrains.Levels a = drains("accursed", "ralos2").apply(200, 350, 0, false, 0);
+		Levels a = drains("accursed", "ralos2").apply(200, 350, 0, false, 0);
 		assertEquals(297, a.magic);
 		assertEquals(170 - 2 * (297 / 8), a.defence);
 		// the Seercull first (40 off Magic): 38 a hit
@@ -514,7 +514,7 @@ public class SpecCounterAuditTest
 		DrainTracker t = new DrainTracker();
 		t.add(INDEX, NPC, SpecialWeapon.DRAGON_WARHAMMER, 1, false, 300);
 		t.add(INDEX, NPC, SpecialWeapon.ELDER_MAUL, 1, false, 0);
-		DefenceDrains.Levels full = levels(280, 350, 250, 80, 350, 298);
+		Levels full = levels(280, 350, 250, 80, 350, 298);
 		assertEquals(117, t.of(INDEX, NPC).apply(full, false, 0, 2215, t.ticksSince(INDEX, NPC, 300)).defence);
 		assertEquals(118, t.of(INDEX, NPC).apply(full, false, 0, 2215, t.ticksSince(INDEX, NPC, 400)).defence);
 	}

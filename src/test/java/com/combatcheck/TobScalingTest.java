@@ -182,11 +182,12 @@ public class TobScalingTest
 	/**
 	 * Verzik's first phase, as it is played: two attacks of any 4 or 5-tick weapon between two of her magic attacks, 14
 	 * ticks apart (OSRS Wiki, Theatre of Blood/Strategies, Verzik Vitur - phase 1: "which allows for two hits by any 4 or
-	 * 5-tick weapon"), so weapons are compared by what one attack deals, each hit held at 10 by her shield. The Abyssal
-	 * tentacle (4 ticks) deals more per tick than the Noxious halberd (5 ticks) at their own speeds, and a little less per
-	 * attack (the calculator: 4.51 and 4.57): with the halberd in hand the tentacle is not
-	 * pointed at. The Scythe, 12.04 an attack. The Dawnbringer has no figure: never pointed at, nothing pointed at while
-	 * it is in hand. Ranged, magic and other speeds have no figure there.
+	 * 5-tick weapon"), so weapons are compared by what one attack deals, each hit over 10 rolled again from 0 to 10 (OSRS
+	 * Wiki, Maximum damage cap). The Abyssal tentacle (4 ticks) deals more per tick than the Noxious halberd (5 ticks) at
+	 * their own speeds, and the same per attack (4.86 and 4.87): neither is pointed at with the other in hand. The Scythe,
+	 * 14.68 an attack: its three hits, of up to 50, 25 and 12, deal 5.02, 5.04 and 5.08 when they land. The Dawnbringer has
+	 * no figure: never pointed at, nothing pointed at while it is in hand. Ranged, magic and other speeds have no figure
+	 * there.
 	 */
 	@Test
 	public void verziksFirstPhaseComparesWhatOneAttackDeals() throws IOException
@@ -206,15 +207,15 @@ public class TobScalingTest
 			double tentacleRate = CombatCheckPlugin.verzikP1Rate(tentacleTick, StyleCalc.MELEE, 4);
 			double halberdRate = CombatCheckPlugin.verzikP1Rate(halberdTick, StyleCalc.MELEE, 5);
 			assertTrue(id + ": " + halberdRate + " " + tentacleRate, SetCalc.gain(halberdRate, tentacleRate) < 1);
-			assertTrue(id + "", SetCalc.gain(tentacleRate, halberdRate) >= 1);
+			assertTrue(id + ": " + halberdRate + " " + tentacleRate, SetCalc.gain(tentacleRate, halberdRate) < 1);
 		}
 		SetCalc.Target normal = data.monster(8370).target();
-		assertEquals(4.51, SetCalc.perTick(tentacle, meleePlayer(), normal, false) * 4, 0.02);
-		assertEquals(4.57, SetCalc.perTick(halberd, meleePlayer(), normal, false) * 5, 0.02);
+		assertEquals(4.864, SetCalc.perTick(tentacle, meleePlayer(), normal, false) * 4, 0.001);
+		assertEquals(4.865, SetCalc.perTick(halberd, meleePlayer(), normal, false) * 5, 0.001);
 		double scytheTick = SetCalc.perTick(scythe, meleePlayer(), normal, false);
-		assertEquals(12.04, scytheTick * 5, 0.02);
+		assertEquals(14.682, scytheTick * 5, 0.001);
 		// two attacks in each 14 ticks
-		assertEquals(12.04 * 2 / 14, CombatCheckPlugin.verzikP1Rate(scytheTick, StyleCalc.MELEE, 5), 0.002);
+		assertEquals(14.682 * 2 / 14, CombatCheckPlugin.verzikP1Rate(scytheTick, StyleCalc.MELEE, 5), 0.001);
 		// no figure for what the wiki gives no rhythm for
 		assertEquals(-1, CombatCheckPlugin.verzikP1Rate(1, StyleCalc.RANGED, 4), 0);
 		assertEquals(-1, CombatCheckPlugin.verzikP1Rate(1, StyleCalc.MAGIC, 5), 0);
@@ -344,7 +345,7 @@ public class TobScalingTest
 		assertTrue(entry.get("tob-scythe").got > entry.get("tob-shadow").got);
 	}
 
-	/** Verzik's first phase limits each melee hit to a random 0 to 10 and every other one to 0 to 3. */
+	/** Verzik's first phase takes a melee hit over 10 as a random 0 to 10, and any other one over 3 as 0 to 3. */
 	@Test
 	public void verziksFirstPhaseLimitsEachHit() throws IOException
 	{
@@ -359,9 +360,11 @@ public class TobScalingTest
 		// the Scythe's three hits each up to 10 over the Elder maul's one
 		assertTrue(p1.get("tob-scythe").got > 2 * p1.get("tob-elder-maul").got);
 		assertTrue(p1.get("tob-tbow").got < 3.0 / 5);
-		assertEquals(1.5, SetCalc.limitedMean(3, 3, false), 1e-9);
-		assertEquals(5, SetCalc.limitedMean(100, 10, false), 1e-9);
-		assertEquals(0.5, SetCalc.limitedMean(1, 1, false), 1e-9);
+		SetCalc.Target t = new SetCalc.Target();
+		int[] melee = MonsterRules.verzikFirstPhase(StyleCalc.MELEE);
+		int[] ranged = MonsterRules.verzikFirstPhase(StyleCalc.RANGED);
+		assertEquals(5, SetCalc.takes(100, t, melee), 1e-9);
+		assertEquals(1.5, SetCalc.takes(50, t, ranged), 1e-9);
 	}
 
 	/** Only the hitpoints scale: a party of 3 or fewer gets 75%, 4 gets 87.5%; Entry Mode its own table. */
@@ -381,7 +384,7 @@ public class TobScalingTest
 		// a monster that is not of the Theatre is never scaled
 		assertEquals(255, TobScaling.hitpoints(data.monster(2215), 255, new TobScaling.Raid(1)));
 		// the levels themselves never change in the Theatre
-		DefenceDrains.Levels l = MonsterLevels.scaled(sotetseg, null, new TobScaling.Raid(2), null);
+		Levels l = MonsterLevels.scaled(sotetseg, null, new TobScaling.Raid(2), null);
 		assertEquals(200, l.defence);
 		assertEquals(3000, l.hitpoints);
 		assertEquals(new TobScaling.Raid(4), new TobScaling.Raid(4));

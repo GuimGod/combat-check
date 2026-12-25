@@ -217,11 +217,11 @@ public class FracturedArchiveTest
 		Object npc = new Object();
 		drains.add(7, npc, SpecialWeapon.TONALZTICS_OF_RALOS, 2, false, 100);
 		drains.add(7, npc, SpecialWeapon.TONALZTICS_OF_RALOS, 1, false, 106);
-		DefenceDrains.Levels inFlight = DefenceDrains.left(flying, 16659, MonsterLevels.scaled(flying, null, null, null),
+		Levels inFlight = DefenceDrains.left(flying, 16659, MonsterLevels.scaled(flying, null, null, null),
 			drains.of(7, npc), 0);
 		assertEquals(167, inFlight.defence);
 		// it lands: the same NPC, its drains kept
-		DefenceDrains.Levels onGround = DefenceDrains.left(ground, 16660, MonsterLevels.scaled(ground, null, null, null),
+		Levels onGround = DefenceDrains.left(ground, 16660, MonsterLevels.scaled(ground, null, null, null),
 			drains.of(7, npc), 0);
 		assertEquals(167, onGround.defence);
 		// a change into a form of another Defence still drops them (Ocellus aside)
@@ -401,12 +401,12 @@ public class FracturedArchiveTest
 	{
 		StyleData data = new StyleData();
 		StyleData.Monster bork = data.monster(16640);
-		DefenceDrains.Levels full = MonsterLevels.scaled(bork, null, null, null);
+		Levels full = MonsterLevels.scaled(bork, null, null, null);
 		assertEquals(1650, full.hitpoints);
 		assertEquals(2390, MonsterLevels.fromBar(bork, full, 2390).hitpoints);
 		assertEquals(1650, MonsterLevels.fromBar(bork, full, 0).hitpoints);
 		StyleData.Monster vorkath = data.monster(8061);
-		DefenceDrains.Levels v = MonsterLevels.scaled(vorkath, null, null, null);
+		Levels v = MonsterLevels.scaled(vorkath, null, null, null);
 		assertEquals(v.hitpoints, MonsterLevels.fromBar(vorkath, v, 9999).hitpoints);
 		// the levels are left as they are
 		assertEquals(300, MonsterLevels.fromBar(bork, full, 2390).defence);
@@ -939,7 +939,7 @@ public class FracturedArchiveTest
 		assertEquals(3550, CombatCheckPlugin.raidHitpoints(0, 16667, 4));
 		assertEquals(0, CombatCheckPlugin.raidHitpoints(0, 16643, 4));
 		StyleData.Monster bork = data.monster(16640);
-		DefenceDrains.Levels full = MonsterLevels.scaled(bork, null, null, null);
+		Levels full = MonsterLevels.scaled(bork, null, null, null);
 		assertEquals(3780, MonsterLevels.fromBar(bork, full, CombatCheckPlugin.raidHitpoints(0, 16640, 5)).hitpoints);
 		// the team is the most seen since the raid began: a player who dies or leaves does not lower it
 		int team = CombatCheckPlugin.lockedParty(0, true, 7);

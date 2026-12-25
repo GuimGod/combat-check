@@ -13,8 +13,7 @@ import org.junit.Test;
 
 /**
  * Challenge Mode read from the game's message at the raid's start (the varbit can read 0
- * there), and what it changes on the Deathly ranger in a raid of 23: the Twisted bow first
- * in Challenge Mode, Tumeken's shadow first in a normal raid.
+ * there), and the Deathly ranger of a big raid, whose Magic level the OSRS Wiki does not give.
  */
 public class CoxChallengeModeTest
 {
@@ -36,14 +35,12 @@ public class CoxChallengeModeTest
 	}
 
 	/**
-	 * The Deathly ranger in a raid of 23 at combat level 126, by the OSRS Wiki calculator (2026-10-16): the Twisted bow
-	 * with Seeking dragon arrows, Masori (f), Dizana's max cape, Necklace of rupture, Zaryte vambraces, Avernic treads
-	 * (max) and Lightbearer, Rigour and +13 Ranged, against Tumeken's shadow with Ancestral, the Imbued Zamorak max
-	 * cape, Occult necklace, Confliction gauntlets, the same treads and ring, Augury and +13 Magic. Challenge Mode:
-	 * Twisted bow 12.14 per second, Shadow 10.09. Normal: Twisted bow 10.26, Shadow 10.49.
+	 * The Deathly ranger's Magic level with a party: for one player it is his Defence, and no page of the OSRS Wiki says if it
+	 * grows as the Defence or as the other levels do ({@link CoxScaling#known}). Which of the Twisted bow and Tumeken's shadow
+	 * is first depends on it, so neither has a figure and neither is pointed at. Melee does not read it.
 	 */
 	@Test
-	public void deathlyRangerInARaidOf23() throws java.io.IOException
+	public void noFigureByAMagicLevelTheWikiDoesNotGive() throws java.io.IOException
 	{
 		StyleData data = new StyleData();
 		StyleData.Monster ranger = data.monster(7559);
@@ -84,22 +81,31 @@ public class CoxChallengeModeTest
 		shadow.rangedStrength = 3;
 		shadow.magicDamage = 25;
 
-		SetCalc.Target cm = ranger.target(CoxScaling.levels(ranger, new CoxScaling.Raid(23, true)));
-		SetCalc.Target normal = ranger.target(CoxScaling.levels(ranger, new CoxScaling.Raid(23, false)));
-		double cmBow = SetCalc.perTick(tbow, ranged, cm, false) / 0.6;
-		double cmShadow = SetCalc.perTick(shadow, magic, cm, false) / 0.6;
-		double bow = SetCalc.perTick(tbow, ranged, normal, false) / 0.6;
-		double staff = SetCalc.perTick(shadow, magic, normal, false) / 0.6;
-		assertEquals("Challenge Mode, Twisted bow", 12.14, cmBow, 0.12);
-		assertEquals("Challenge Mode, Shadow", 10.09, cmShadow, 0.1);
-		assertEquals("normal, Twisted bow", 10.26, bow, 0.1);
-		assertEquals("normal, Shadow", 10.49, staff, 0.1);
+		SetCalc.Loadout scythe = new SetCalc.Loadout();
+		scythe.weaponName = "Scythe of vitur";
+		scythe.category = "Scythe";
+		scythe.speed = 5;
+		scythe.styles = data.styles(22325);
+		scythe.slash = 210;
+		scythe.strength = 138;
 
-		// Challenge Mode: the bow is first and the Shadow is not pointed at with it in hand (the default minimum gain, 1%)
-		assertTrue(cmBow + " over " + cmShadow, SetCalc.gain(cmShadow, cmBow) >= 1);
-		assertTrue(SetCalc.gain(cmBow, cmShadow) < 1);
-		// normal: the other way round
-		assertTrue(staff + " over " + bow, SetCalc.gain(bow, staff) >= 1);
-		assertTrue(SetCalc.gain(staff, bow) < 1);
+		for (boolean challenge : new boolean[]{true, false})
+		{
+			CoxScaling.Raid raid = new CoxScaling.Raid(23, challenge);
+			SetCalc.Target t = ranger.target(CoxScaling.levels(ranger, raid));
+			t.levelsUnknown = !CoxScaling.known(ranger, raid, false);
+			t.magicUnknown = !CoxScaling.known(ranger, raid, true);
+			double bow = SetCalc.perTick(tbow, ranged, t, false);
+			double staff = SetCalc.perTick(shadow, magic, t, false);
+			assertEquals(-1, bow, 0);
+			assertEquals(-1, staff, 0);
+			assertTrue(Double.isNaN(SetCalc.gain(bow, staff)) && Double.isNaN(SetCalc.gain(staff, bow)));
+			assertTrue(SetCalc.perTick(scythe, new SetCalc.Player(), t, false) > 0);
+		}
+		// alone his levels are on his page
+		CoxScaling.Raid alone = new CoxScaling.Raid(1, true);
+		SetCalc.Target t = ranger.target(CoxScaling.levels(ranger, alone));
+		t.magicUnknown = !CoxScaling.known(ranger, alone, true);
+		assertTrue(SetCalc.perTick(tbow, ranged, t, false) > 0 && SetCalc.perTick(shadow, magic, t, false) > 0);
 	}
 }

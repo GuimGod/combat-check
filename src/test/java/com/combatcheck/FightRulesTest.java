@@ -15,8 +15,8 @@ import java.util.Map;
 import org.junit.Test;
 
 /**
- * The fights with a rule of their own in the OSRS Wiki calculator, against its own code (tools/gen_rules.py,
- * rules_sets.tsv): the Nightmare's totems, the Hueycoatl's tail, the monsters every attack of a class lands at the max
+ * The fights with a rule of their own, against the OSRS Wiki calculator's figures (tools/gen_rules.py, rules_sets.tsv; as
+ * near them as {@link SetCalcTest#share} says): the Nightmare's totems, the Hueycoatl's tail, the monsters every attack of a class lands at the max
  * hit on (the Royal Titans' elementals among them), the Corporeal Beast, Araxxor's enrage and the Twinflame staff; and
  * no ranged figure on the Royal Titans.
  */
@@ -71,9 +71,9 @@ public class FightRulesTest
 	}
 
 	/**
-	 * The Hueycoatl's tail limits each hit to a random 0 to 4 (9 for crush with crush the highest bonus, where a miss
-	 * deals 1): the Glacial temotli over the Dragon hunter lance, which the plugin asked for before; the broken tail
-	 * (14015) has no limit.
+	 * The Hueycoatl's tail limits each hit to 4, or to 9 with crush the highest attack bonus, when a miss deals 1 (OSRS
+	 * Wiki, The Hueycoatl/Strategies): the Glacial temotli over the Dragon hunter lance, which the plugin asked for before;
+	 * the broken tail (14015) has no limit.
 	 */
 	@Test
 	public void theHueycoatlsTailLimitsEachHit() throws IOException
@@ -84,12 +84,6 @@ public class FightRulesTest
 		Map<String, SetCalcTest.Case> broken = on(14015, 0);
 		first(broken, "lance", "temotli");
 		assertTrue(broken.get("scythe").got > 2 * tail.get("scythe").got);
-		// with crush the highest bonus a miss deals 1; the limits
-		assertEquals(1, SetCalc.limitedMean(0, 9, true), 1e-9);
-		assertEquals(1, SetCalc.limitedMean(1, 9, true), 1e-9);
-		assertEquals(0.9, SetCalc.limitedMean(1, 9, false), 1e-9);
-		assertEquals((1 + 1 + 2 + 2 + 2) / 5.0, SetCalc.limitedMean(2, 4, true), 1e-9);
-		assertEquals(2, SetCalc.limitedMean(50, 4, false), 1e-9);
 	}
 
 	/**
@@ -123,8 +117,8 @@ public class FightRulesTest
 	}
 
 	/**
-	 * The Corporeal Beast halves each hit of ranged too, and of melee but a corpbane weapon's stab; magic is whole. A ruby
-	 * bolt's effect is not halved, a diamond bolt's is (the calculator's order).
+	 * The Corporeal Beast halves each hit of ranged too, and of melee but a corpbane weapon's stab; magic is whole. The
+	 * effects of a diamond bolt and of a ruby bolt are halved, the second before its cap ({@link WikiRulesTest}).
 	 */
 	@Test
 	public void theCorporealBeastHalvesRangedToo() throws IOException
@@ -132,13 +126,14 @@ public class FightRulesTest
 		Map<String, SetCalcTest.Case> corp = on(319, 0);
 		first(corp, "fang", "scythe");
 		first(corp, "fang", "tbow");
-		// the Zamorakian hasta is a spear: its stab is whole, and over its own slash and crush
+		// the Zamorakian hasta is not one of the Corpbane weapons (OSRS Wiki): its stab is halved too
 		first(corp, "fang", "hasta");
 		SetCalc.Target t = new SetCalc.Target();
 		t.name = "Corporeal Beast";
 		assertTrue(SetCalc.corpHalves(t, StyleCalc.RANGED, false));
-		assertTrue(SetCalc.corpHalves(t, StyleCalc.MELEE, false));
-		assertFalse(SetCalc.corpHalves(t, StyleCalc.MELEE, true));
+		assertTrue(SetCalc.corpHalves(t, StyleCalc.STAB, false));
+		assertTrue(SetCalc.corpHalves(t, StyleCalc.SLASH, true));
+		assertFalse(SetCalc.corpHalves(t, StyleCalc.STAB, true));
 		assertFalse(SetCalc.corpHalves(t, StyleCalc.MAGIC, false));
 		t.name = "General Graardor";
 		assertFalse(SetCalc.corpHalves(t, StyleCalc.RANGED, false));
@@ -150,13 +145,13 @@ public class FightRulesTest
 	{
 		StyleData data = new StyleData();
 		StyleData.Monster araxxor = data.monster(13668);
-		DefenceDrains.Levels full = CoxScaling.unscaled(araxxor);
+		Levels full = CoxScaling.levels(araxxor, null);
 		assertEquals(full.defence, MonsterLevels.enraged(araxxor, full, 256).defence);
 		assertEquals(full.defence + 35, MonsterLevels.enraged(araxxor, full, 255).defence);
 		assertEquals(full.magic + 28, MonsterLevels.enraged(araxxor, full, 255).magic);
 		assertEquals(full.defence, MonsterLevels.enraged(araxxor, full, 0).defence);
 		StyleData.Monster graardor = data.monster(2215);
-		assertEquals(graardor.level, MonsterLevels.enraged(graardor, CoxScaling.unscaled(graardor), 1).defence);
+		assertEquals(graardor.level, MonsterLevels.enraged(graardor, CoxScaling.levels(graardor, null), 1).defence);
 		// enraged he takes less from melee, by the calculator and by the plugin
 		Map<String, SetCalcTest.Case> calm = on(13668, 256);
 		Map<String, SetCalcTest.Case> enraged = on(13668, 255);
@@ -209,7 +204,7 @@ public class FightRulesTest
 	}
 
 	/**
-	 * The Tormented Demon, every id: its fire shield takes a fifth off each hit (at least 1) of anything but a
+	 * The Tormented Demon, every id: its fire shield takes a fifth off each hit of anything but a
 	 * demonbane weapon or an abyssal weapon in melee, and half of the attacks are counted as meeting it without
 	 * defence, every one of them landing, in every class (the plugin does not read yet which it is). The calculator has
 	 * no such phase: each case is the mean, style by style, of its phases "Shielded" and "Shielded (Defenceless)"
@@ -225,7 +220,7 @@ public class FightRulesTest
 			assertEquals(17, demon.size());
 			for (SetCalcTest.Case k : demon.values())
 			{
-				assertEquals(k.set + " on " + id, k.expected, k.got, 0.001 * k.expected);
+				assertEquals(k.set + " on " + id, k.expected, k.got, SetCalcTest.near(k));
 			}
 			first(demon, "emberlight", "scythe");
 			first(demon, "scorching", "tbow");
@@ -254,19 +249,19 @@ public class FightRulesTest
 		whip.weaponName = "Abyssal whip";
 		whip.category = "Whip";
 		assertEquals(1, SetCalc.hitScale(whip, p, demon, StyleCalc.MELEE).divisor);
-		// a hit of 1 stays 1 under the shield, 3 becomes 2
-		assertEquals(1, SetCalc.landed(1, 1, demon, SetCalc.FIRE_SHIELD), 1e-12);
+		// a hit of 1 becomes 0 under the shield, 3 becomes 2 (OSRS Wiki, Tormented Demon: no least hit)
+		assertEquals(0, SetCalc.landed(1, 1, demon, SetCalc.FIRE_SHIELD), 1e-12);
 		assertEquals(2, SetCalc.landed(3, 3, demon, SetCalc.FIRE_SHIELD), 1e-12);
 	}
 
-	/** Every case of a monster within 0.1% of the calculator; the cases, by set. */
+	/** Every case of a monster as near the calculator as {@link SetCalcTest#share} says; the cases, by set. */
 	private static Map<String, SetCalcTest.Case> calculators(int npc) throws IOException
 	{
 		Map<String, SetCalcTest.Case> cases = on(npc, 0);
 		assertTrue("cases on " + npc, cases.size() >= 10);
 		for (SetCalcTest.Case k : cases.values())
 		{
-			assertEquals(k.set + " on " + npc, k.expected, k.got, 0.001 * k.expected);
+			assertEquals(k.set + " on " + npc, k.expected, k.got, SetCalcTest.near(k));
 		}
 		return cases;
 	}
@@ -290,11 +285,6 @@ public class FightRulesTest
 			first(araxyte, "zcb-runite", "tbow");
 			first(araxyte, "zcb-runite", "zcb-in-melee-armour");
 		}
-		assertEquals("crush", SetCalc.highestBonus(129, 72, 215, -48, -55));
-		assertEquals("ranged", SetCalc.highestBonus(-15, -16, -15, 273, -29));
-		// a tie is the earlier of slash, stab, crush, ranged, magic (the calculator's order)
-		assertEquals("slash", SetCalc.highestBonus(50, 50, 50, 50, 50));
-		assertEquals("slash", SetCalc.highestBonus(40, 77, 40, 65, -65));
 		// the attack style: with crush the highest bonus, every crush attack is a max hit, and Pound is the style
 		StyleData data = new StyleData();
 		StyleData.Monster acidic = data.monster(13675);
@@ -313,7 +303,8 @@ public class FightRulesTest
 		in.defenceStab = acidic.stab;
 		in.defenceSlash = acidic.slash;
 		in.defenceCrush = acidic.crush;
-		in.araxyteMax = Weapons.araxyteMax(acidic.name);
+		in.weaponName = "Inquisitor's mace";
+		in.araxyteMax = MonsterRules.araxyte(acidic.name);
 		double crush = StyleCalc.expectedHit(in, StyleCalc.CRUSH, "Aggressive");
 		assertEquals(StyleCalc.chanceAndMax(in, StyleCalc.CRUSH, "Aggressive")[1], crush, 0);
 		assertTrue(crush > StyleCalc.expectedHit(in, StyleCalc.STAB, "Aggressive"));
@@ -326,19 +317,19 @@ public class FightRulesTest
 	 * three pages ("Players will always max hit when attacking them with a crush or heavy Ranged weapon ... or the noxious
 	 * halberd"), while the calculator has the rule for the two others only (PlayerVsNPCCalc.ts, by the name). The wiki
 	 * decides the mechanics: with the Acidic's levels, bonuses and size, every one of the Acidic's cases
-	 * on the Ruptura is the calculator's figure for the Acidic, within 0.1%.
+	 * on the Ruptura is the calculator's figure for the Acidic, as near it as the Acidic's own.
 	 */
 	@Test
 	public void theRupturaAraxyteTakesTheMaxHitToo() throws IOException
 	{
-		assertTrue(Weapons.araxyteMax("Ruptura Araxyte"));
+		assertTrue(MonsterRules.araxyte("Ruptura Araxyte"));
 		assertTrue(new StyleData().monster(13673).target().araxyteMax);
 		int n = 0;
 		for (SetCalcTest.Case k : SetCalcTest.cases("rules_sets.tsv", npc -> npc == 13675 ? 13673 : npc))
 		{
 			if (k.npc == 13673)
 			{
-				assertEquals(k.set + " on the Ruptura", k.expected, k.got, 0.001 * k.expected);
+				assertEquals(k.set + " on the Ruptura", k.expected, k.got, SetCalcTest.near(k));
 				n++;
 			}
 		}

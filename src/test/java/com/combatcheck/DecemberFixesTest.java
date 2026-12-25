@@ -297,7 +297,7 @@ public class DecemberFixesTest
 		{
 			Object it = new Object();
 			g.health(it, 16660, k[0], k[1]);
-			DefenceDrains.Levels full = MonsterLevels.scaled(data.monster(16659), null, null, null);
+			Levels full = MonsterLevels.scaled(data.monster(16659), null, null, null);
 			assertEquals(k[2], g.lowered(it, full).defence);
 			assertEquals(k[3], g.full(it, full).magic);
 		}
@@ -320,16 +320,16 @@ public class DecemberFixesTest
 		assertEquals(182, target().defenceLevel);
 	}
 
-	/** Vardorvis's Defence falls with his health, as the calculator has it. */
+	/** Vardorvis's Defence falls with his health, to the nearest level (OSRS Wiki, Vardorvis): awakened, 224.5 at half of it. */
 	@Test
 	public void vardorvisDefenceFallsWithHisHealth()
 	{
 		int[][] cases = {{12223, 700, 215}, {12223, 350, 180}, {12223, 1, 145}, {12223, 0, 215}, {12224, 250, 155},
-			{-12223, 700, 224}, {12426, 350, 180}};
+			{-12223, 700, 225}, {12426, 350, 180}};
 		for (int[] k : cases)
 		{
 			StyleData.Monster m = data.monster(k[0]);
-			DefenceDrains.Levels full = MonsterLevels.scaled(m, null, null, null);
+			Levels full = MonsterLevels.scaled(m, null, null, null);
 			assertEquals(k[0] + " at " + k[1], k[2], MonsterLevels.vardorvis(m, full, k[1]).defence);
 		}
 		StyleData.Monster other = data.monster(16677);
@@ -385,7 +385,7 @@ public class DecemberFixesTest
 		assertTrue("more than half again", weak > 1.5 * SetCalc.perTick(staff(48), p, t, false));
 	}
 
-	/** Every case of december_sets.tsv within 0.1% of the official calculator (69eb3b4). */
+	/** Every case of december_sets.tsv against the official calculator (69eb3b4): {@link SetCalcTest#near}. */
 	@Test
 	public void figuresAreTheCalculators() throws IOException
 	{
@@ -395,7 +395,7 @@ public class DecemberFixesTest
 		{
 			String[] c = k.columns;
 			StyleData.Monster m = data.monster(k.npc);
-			DefenceDrains.Levels levels = MonsterLevels.vardorvis(m, MonsterLevels.scaled(m, null, null, null), k.health);
+			Levels levels = MonsterLevels.vardorvis(m, MonsterLevels.scaled(m, null, null, null), k.health);
 			OcellusLastPhase phase = new OcellusLastPhase();
 			if (c[36].startsWith("Phase 4"))
 			{
@@ -422,7 +422,7 @@ public class DecemberFixesTest
 			k.player.magicUnboosted = 99;
 			double got = SetCalc.perTick(k.loadout, k.player, t, false);
 			checked++;
-			if (Math.abs(got - k.expected) > 0.001 * k.expected)
+			if (Math.abs(got - k.expected) > SetCalcTest.near(k))
 			{
 				off.add(String.format("%s on %d at %d %s: %.5f, calculator %.5f", k.set, k.npc, k.health, c[36], got, k.expected));
 			}
@@ -444,17 +444,16 @@ public class DecemberFixesTest
 		assertTrue(weak > 1.15 * SetCalc.perTick(l, p, t, false));
 	}
 
-	/** A freeze on the Nylocas Matomenos and on the Corpse of Xarth goes by the attack roll alone. */
+	/** A freeze on the Nylocas Matomenos and on the Corpse of Xarth goes by the attack roll alone; no figure under the bonus. */
 	@Test
 	public void aFreezeGoesByTheMagicBonusOnTheMonstersWithAThreshold()
 	{
 		SetCalc.Player p = new SetCalc.Player();
 		p.magic = 112;
 		p.magicUnboosted = 99;
-		// (99 + 9) x 64 and x (75 + 64)
-		assertEquals(0, SetCalc.freezeChance(6911, 99, 75), 1e-12);
-		assertEquals(1, SetCalc.freezeChance(108 * 139, 99, 75), 1e-12);
-		assertEquals(0.5, SetCalc.freezeChance(6912 + 4050 - 1, 99, 75), 1e-9);
+		// always from (99 + 9) x (75 + 64) on; what a lower roll does is not published
+		assertEquals(1, HitChance.freeze(108 * 139, 99, 75), 0);
+		assertTrue(Double.isNaN(HitChance.freeze(108 * 139 - 1, 99, 75)));
 		SetCalc.Target corpse = data.monster(16687).target();
 		SetCalc.Target maiden = data.monster(8366).target();
 		// Ice Barrage, Ice Rush: always, with this much magic attack; a Blood Barrage rolls against the defence
@@ -462,9 +461,9 @@ public class DecemberFixesTest
 		assertTrue("a Blood Barrage misses", lands(staff(45), p, corpse) < 0.99);
 		SetCalc.Loadout weak = staff(46);
 		weak.magic = 30;
-		double low = SetCalc.perTick(weak, p, maiden, false);
+		assertEquals(-1, SetCalc.perTick(weak, p, maiden, false), 0);
 		maiden.freezeThreshold = 0;
-		assertTrue("a low bonus freezes less than the plain roll says", low < SetCalc.perTick(weak, p, maiden, false));
+		assertTrue("without the rule it rolls as any spell", SetCalc.perTick(weak, p, maiden, false) > 0);
 		for (int spell = 31; spell <= 46; spell++)
 		{
 			assertEquals("spell " + spell, spell == 34 || spell == 38 || spell == 42 || spell == 46, SetCalc.iceSpell(spell));
@@ -472,7 +471,7 @@ public class DecemberFixesTest
 		// a water spell on the dry Corpse too, an earth one not
 		SetCalc.Loadout water = staff(49);
 		water.magic = -60;
-		assertEquals("no chance at all", 0, SetCalc.perTick(water, p, corpse, false), 1e-12);
+		assertEquals(-1, SetCalc.perTick(water, p, corpse, false), 0);
 		SetCalc.Loadout earth = staff(50);
 		earth.magic = -60;
 		assertTrue(SetCalc.perTick(earth, p, corpse, false) > 0);
@@ -488,8 +487,8 @@ public class DecemberFixesTest
 		SetCalc.Target t = new SetCalc.Target();
 		t.name = "Revenant dragon";
 		t.onTask = true;
-		assertEquals("[6, 5, 0]", Arrays.toString(SetCalc.headOrNeck(l, t, StyleCalc.MELEE)));
-		assertEquals("[6, 5, 0]", Arrays.toString(SetCalc.headOrNeck(l, t, StyleCalc.RANGED)));
+		assertEquals("[120, 100, 0]", Arrays.toString(SetCalc.headOrNeck(l, t, StyleCalc.MELEE)));
+		assertEquals("[120, 100, 0]", Arrays.toString(SetCalc.headOrNeck(l, t, StyleCalc.RANGED)));
 		assertEquals("[1, 1, 20]", Arrays.toString(SetCalc.headOrNeck(l, t, StyleCalc.MAGIC)));
 		t.name = "Green dragon";
 		assertEquals("[7, 6, 0]", Arrays.toString(SetCalc.headOrNeck(l, t, StyleCalc.MELEE)));

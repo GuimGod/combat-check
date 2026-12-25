@@ -117,6 +117,12 @@ public class PiecesTest
 	static final int VORKATH = 8061;
 	static final int ABYSSAL_DEMON = 415;
 
+	/** Spells, by their number on autocast. */
+	private static final int FIRE_BOLT = 8;
+	private static final int FIRE_BLAST = 12;
+	private static final int WIND_WAVE = 13;
+	private static final int FIRE_WAVE = 16;
+
 	private interface Answer
 	{
 		Object to(String method, Object[] args);
@@ -517,6 +523,65 @@ public class PiecesTest
 			return this;
 		}
 
+		/** Inside a raid of the Chambers of Xeric scaled for so many players, as the game tells it. */
+		Game chambers(int party, boolean challengeMode)
+		{
+			varbits.put(VarbitID.RAIDS_CLIENT_INDUNGEON, 1);
+			varbits.put(VarbitID.RAIDS_CLIENT_PARTYSIZE_SCALED, party);
+			varbits.put(VarbitID.RAIDS_CHALLENGE_MODE, challengeMode ? 1 : 0);
+			try
+			{
+				Method now = CombatCheckPlugin.class.getDeclaredMethod("raidNow");
+				now.setAccessible(true);
+				set("raid", now.invoke(plugin));
+			}
+			catch (ReflectiveOperationException e)
+			{
+				throw new AssertionError(e);
+			}
+			return this;
+		}
+
+		/** Inside the Tombs of Amascut, or null for outside. */
+		Game tombs(ToaScaling.Raid raid)
+		{
+			try
+			{
+				set("toaRaid", raid);
+			}
+			catch (ReflectiveOperationException e)
+			{
+				throw new AssertionError(e);
+			}
+			return this;
+		}
+
+		/** The ticks the plugin gives a set to kill the monster attacked from its full hitpoints. */
+		double killTicks(SetCalc.Loadout l, SetCalc.Player p)
+		{
+			try
+			{
+				StyleData.Monster monster = DATA.monster(npcs.get(0).getId());
+				Method ticks = CombatCheckPlugin.class.getDeclaredMethod("killTicks", SetCalc.Loadout.class, SetCalc.Player.class,
+					SetCalc.Target.class, StyleData.Monster.class);
+				ticks.setAccessible(true);
+				return (Double) ticks.invoke(plugin, l, p, monster.target(), monster);
+			}
+			catch (ReflectiveOperationException e)
+			{
+				throw new AssertionError(e);
+			}
+		}
+
+		/** So many ticks with nothing changed. */
+		void pass(int ticks)
+		{
+			for (int i = 0; i < ticks; i++)
+			{
+				next();
+			}
+		}
+
 		/** What the notice lists on the next tick, in its order. */
 		List<String> left()
 		{
@@ -591,6 +656,206 @@ public class PiecesTest
 	{
 		assertEquals(list(pieces), g.left());
 		assertTrue(list(pieces) + ": " + g.gain(), Double.isNaN(g.gain()));
+	}
+
+	/**
+	 * The Chaos gauntlets add 3 to the max hit of a bolt spell (OSRS Wiki, Chaos gauntlets). With any other spell they are
+	 * gloves like any other.
+	 */
+	@Test
+	public void theChaosGauntletsWithABoltSpellAlone()
+	{
+		Game g = graardor().wear("Kodai wand").wear(MAGIC).carry("Chaos gauntlets");
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, FIRE_BOLT);
+		assertEquals(list("Chaos gauntlets"), g.left());
+		assertTrue("" + g.gain(), g.gain() > 0);
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, FIRE_BLAST);
+		assertEquals(NOTHING, g.left());
+
+		g = graardor().wear("Kodai wand").wear(MAGIC).wear("Chaos gauntlets").carry("Tormented bracelet");
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, FIRE_BOLT);
+		assertEquals("worn, they stay on", NOTHING, g.left());
+		assertEquals(NOTHING, g.off());
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, FIRE_BLAST);
+		assertEquals(list("Tormented bracelet"), g.left());
+		// a powered staff casts its own spell, whatever is on autocast
+		g = graardor().wear("Sanguinesti staff").wear(MAGIC).wear("Chaos gauntlets").carry("Tormented bracelet");
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, FIRE_BOLT);
+		assertEquals(list("Tormented bracelet"), g.left());
+	}
+
+	/**
+	 * With a bolt spell, the Chaos gauntlets or the Confliction ones: those the finished switch deals more with. On General
+	 * Graardor, hard to hit with magic, the accuracy of the Confliction gauntlets is worth more than 3 on the spell. On the
+	 * Abyssal demon it is not.
+	 */
+	@Test
+	public void theBetterOfTwoPairsOfGlovesForABoltSpell()
+	{
+		String[] gloves = {"Chaos gauntlets", "Confliction gauntlets"};
+		for (int better = 0; better <= 1; better++)
+		{
+			double[] alone = new double[2];
+			for (int i = 0; i <= 1; i++)
+			{
+				Game g = fireBolt(better).carry(gloves[i]);
+				assertEquals(1, g.left().size());
+				alone[i] = g.gain();
+			}
+			assertTrue(alone[0] + " " + alone[1], alone[better] > alone[1 - better] + 5);
+			for (int first = 0; first <= 1; first++)
+			{
+				Game both = fireBolt(better).carry(gloves[first], gloves[1 - first]);
+				assertEquals(list(gloves[better]), both.left());
+				assertEquals(alone[better], both.gain(), 0);
+			}
+			assertEquals("the better on", NOTHING, fireBolt(better).wear(gloves[better]).carry(gloves[1 - better]).left());
+			Game other = fireBolt(better).wear(gloves[1 - better]).carry(gloves[better]);
+			assertEquals("the other on", list(gloves[better]), other.left());
+			assertTrue("" + other.gain(), other.gain() > 0);
+		}
+		// with no monster there is nothing to compare them on: the ones made for the spell
+		Game g = new Game().wear("Kodai wand").carry(gloves);
+		g.onlyInCombat = false;
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, FIRE_BOLT);
+		assertEquals(list("Chaos gauntlets"), g.left());
+		// not with a Fire Wave, nor with a staff that has an attack of its own and a Fire Bolt still on autocast
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, FIRE_WAVE);
+		assertEquals(list("Confliction gauntlets"), g.left());
+		g = new Game().wear("Sanguinesti staff").carry(gloves);
+		g.onlyInCombat = false;
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, FIRE_BOLT);
+		assertEquals(list("Confliction gauntlets"), g.left());
+	}
+
+	private static Game fireBolt(int monster)
+	{
+		Game g = (monster == 0 ? abyssalDemon() : graardor()).wear("Kodai wand");
+		g.varbits.put(VarbitID.AUTOCAST_SPELL, FIRE_BOLT);
+		return g;
+	}
+
+	/**
+	 * The Twinflame staff casts the spell of the monster's weakness, whichever of its group is on autocast (OSRS Wiki,
+	 * Twinflame staff, with this same monster). Fire Wave: 20 and half of it for the weakness, with a tenth more from the
+	 * staff 32; with 8% from the pieces 33, and a tenth more from the tome 36. The second hit is four tenths of the first:
+	 * 529 + 198 = 727 over 33 hits, and 667 + 252 = 919 over 37. The rolls are 9,028 + 4,104 and 15,562 + 7,074 against
+	 * 10 x 64 = 640.
+	 */
+	@Test
+	public void theTwinflameStaffCastsTheWeakness()
+	{
+		double without = (1 - 642 / (2 * 13133.0)) * 727 / 33;
+		double with = (1 - 642 / (2 * 22637.0)) * 919 / 37;
+		for (int spell : new int[]{WIND_WAVE, FIRE_WAVE})
+		{
+			Game g = new Game().attack(2090, "Moss giant").wear("Twinflame staff").carry("Occult necklace", "Ancestral robe top",
+				"Tome of Fire");
+			g.varbits.put(VarbitID.AUTOCAST_SPELL, spell);
+			assertEquals("spell " + spell, list("Occult necklace", "Ancestral robe top", "Tome of Fire"), g.left());
+			assertEquals("spell " + spell, 100 * (with / without - 1), g.gain(), 1e-9);
+		}
+	}
+
+	/**
+	 * Efaritay's aid lets a weapon that is not of silver hurt a vampyre of tier 2 (OSRS Wiki, Efaritay's aid): no ring is
+	 * asked for in its place, and the other pieces are. Without it the whip does nothing to one, whatever is put on.
+	 */
+	@Test
+	public void theRingThatLetsTheWeaponHurtStaysOn()
+	{
+		int juvinate = 4427;
+		Game g = new Game().style(1).attack(juvinate, "Vampyre Juvinate").wear("Abyssal whip", "Efaritay's aid").carry("Ultor ring");
+		assertEquals(NOTHING, g.left());
+		g.carry("Amulet of torture", "Avernic defender");
+		assertEquals(list("Amulet of torture", "Avernic defender"), g.left());
+		assertTrue("" + g.gain(), g.gain() > 0);
+
+		g = new Game().style(1).attack(juvinate, "Vampyre Juvinate").wear("Abyssal whip").carry("Ultor ring", "Amulet of torture");
+		assertEquals(list("Ultor ring", "Amulet of torture"), g.left());
+		assertTrue("" + g.gain(), Double.isNaN(g.gain()));
+	}
+
+	/**
+	 * How Tekton's Defence grows in Challenge Mode with a party is not published: the pieces are listed with no percentage,
+	 * the style with none, and no weapon is pointed at. It is for one player and for a party of the normal raid.
+	 */
+	@Test
+	public void aMonsterOfTheChambersWhoseLevelsAreNotPublished()
+	{
+		for (int party : new int[]{1, 5})
+		{
+			for (boolean challenge : new boolean[]{false, true})
+			{
+				String raid = "a party of " + party + (challenge ? ", Challenge Mode" : "");
+				boolean known = party == 1 || !challenge;
+				// on Jab, the crush style
+				Game g = new Game().style(2).attack(7540, "Tekton").wear("Scythe of Vitur").carry(TORVA).chambers(party, challenge);
+				assertEquals(raid, list(TORVA), g.left());
+				assertEquals(raid + " " + g.gain(), known, g.gain() > 0);
+				// the style and the weapon each have a delay
+				g.pass(20);
+				String style = g.plugin.advice().text;
+				assertTrue(raid + ": " + style, known ? style.matches("Chop \\(slash\\) \\+\\d+%") : style.equals("Chop (slash)"));
+				g = new Game().style(1).attack(7540, "Tekton").wear("Abyssal whip").carry("Scythe of Vitur").chambers(party, challenge);
+				g.weaponNotice = true;
+				g.pass(20);
+				assertEquals(raid, known, g.plugin.weaponAdvice() != null);
+			}
+		}
+	}
+
+	/**
+	 * Nor is how the Deathly ranger's Magic level grows with a party, which magic is rolled against and the Twisted bow
+	 * goes by: any other bow has its percentage.
+	 */
+	@Test
+	public void aMonsterOfTheChambersWhoseMagicIsNotPublished()
+	{
+		String[] bows = {"Twisted bow", "Bow of Faerdhinen"};
+		for (String bow : bows)
+		{
+			for (int party : new int[]{1, 5})
+			{
+				Game g = new Game().style(1).attack(7559, "Deathly ranger").wear(bow, "Dragon arrow").carry(MASORI)
+					.chambers(party, false);
+				assertEquals(bow, list(MASORI), g.left());
+				assertEquals(bow + ", a party of " + party + ": " + g.gain(), party == 1 || bow == bows[1], g.gain() > 0);
+			}
+		}
+		for (int party : new int[]{1, 5})
+		{
+			Game g = new Game().attack(7559, "Deathly ranger").wear("Sanguinesti staff").carry(ANCESTRAL).chambers(party, false);
+			assertEquals(list(ANCESTRAL), g.left());
+			assertEquals("a party of " + party + ": " + g.gain(), party == 1, g.gain() > 0);
+		}
+	}
+
+	/** No time to kill on what grows in the Tombs of Amascut in a way that is not published: Kephri's scarabs, the crocodiles. */
+	@Test
+	public void theTimeToKillInTheTombs()
+	{
+		SetCalc.Loadout whip = new SetCalc.Loadout();
+		whip.weaponName = "Abyssal whip";
+		whip.category = "Whip";
+		whip.speed = 4;
+		whip.slash = 82;
+		whip.strength = 82;
+		whip.styles = DATA.styles(4151);
+		SetCalc.Player player = new SetCalc.Player();
+		player.attack = player.strength = player.ranged = player.magic = player.magicUnboosted = 99;
+		ToaScaling.Raid raid = new ToaScaling.Raid(300, 3, 2, 2, 2, 2);
+		int[] known = {11789, 11709};
+		int[] notKnown = {11724, 11705};
+		for (int i = 0; i < 2; i++)
+		{
+			for (int id : new int[]{known[i], notKnown[i]})
+			{
+				Game g = new Game().attack(id, DATA.monster(id).name);
+				assertTrue(id + " outside", g.tombs(null).killTicks(whip, player) > 0);
+				assertEquals(id + " inside", id == known[i], g.tombs(raid).killTicks(whip, player) > 0);
+			}
+		}
 	}
 
 	/** What was right before and stays so. */
