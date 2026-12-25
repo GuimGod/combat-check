@@ -114,7 +114,8 @@ public class StatRestoreTest
 			{15, 7540}, {15, 7543}, {15, 7545}, // Tekton, every form
 			{10, 7566}, {10, 7567}, // Vasa Nistirio
 			{10, 7530}, {10, 7532}, // Vespula
-			{16, 7538}, {100, 7539}, // the Vespine soldier flying; walking the standard (the wiki gives flying only)
+			{16, 7538}, {10000, 7539}, // the Vespine soldier flying; walking never ("10,000 ticks (i.e. never)")
+			{15, 7561}, {15, 7563}, // the Muttadiles
 			{9, 7568}, // the Glowing crystal
 			{25, 7604}, {25, 7606}, // the Skeletal Mystics
 			{20, 7573}, {20, 7574}, // the Lizardman shamans of the Chambers

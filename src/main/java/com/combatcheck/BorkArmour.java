@@ -131,8 +131,8 @@ final class BorkArmour
 
 	/**
 	 * Bork's armour on the target {@code t}: the flat armour from his row's ({@code base}, 8) and the magic resistance for
-	 * {@code quarters} of the Smorks' health lost; stunned, neither (the calculator's phase "Stunned" sets none of them:
-	 * lib/scaling/Phases.ts; OSRS Wiki, Bork: flat armour "0 (stunned)"). The rest of the stun: {@link BorkStun#stun}.
+	 * {@code quarters} of the Smorks' health lost; stunned, neither (OSRS Wiki, Bork: flat armour "0 (Stunned)"; the
+	 * calculator's phase "Stunned" has no magic resistance either). The rest of the stun: {@link BorkStun#stun}.
 	 */
 	static void apply(SetCalc.Target t, int base, int quarters, boolean stunned)
 	{

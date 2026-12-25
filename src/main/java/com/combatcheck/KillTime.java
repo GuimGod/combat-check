@@ -5,102 +5,110 @@
 package com.combatcheck;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * How long a weapon takes to kill a monster, as the OSRS Wiki DPS calculator works it out (PlayerVsNPCCalc.getHtk and
- * getTtk): from the chance of each damage one attack deals (all its hitsplats summed), the mean number of attacks until
- * the monster's hitpoints are gone, a hit beyond what is left wasted; times the ticks between attacks. Against a
- * monster of few hitpoints a fast weapon that kills in one hit beats a slow one that deals more per second.
+ * How many attacks a kill takes, on average. The OSRS Wiki has no page for it: it is plain probability, with every attack
+ * alike and on its own. A damage is an array: at index d, the chance that one attack deals exactly d. They add up to 1.
  */
 final class KillTime
 {
-	/** Above this many hitpoints the figure per tick is used: a hit's waste is nothing there, and the work is long. */
+	/** The most hitpoints a kill is worked out for: above it the waste of the last hit is nothing, and the work is long. */
 	static final int MOST_HITPOINTS = 10000;
+
+	/** How many damages keep their answers: some three times the 28 weapons a player can carry. */
+	private static final int DAMAGES_KEPT = 100;
+
+	/**
+	 * The last damages asked for, each with its mean number of attacks by hitpoints, from 0 up. The same questions come
+	 * back on every tick, and once a monster has lost hitpoints its answer is in the same array. These arrays never change.
+	 */
+	private static final Map<Damage, double[]> ANSWERS = Collections.synchronizedMap(
+		new LinkedHashMap<Damage, double[]>(16, 0.75f, true)
+		{
+			@Override
+			protected boolean removeEldestEntry(Map.Entry<Damage, double[]> eldest)
+			{
+				return size() > DAMAGES_KEPT;
+			}
+		});
 
 	private KillTime()
 	{
 	}
 
-	/** A damage of exactly {@code damage}, for sure. */
+	/** A damage as the key of a map: equal to another with the same chances. */
+	private static final class Damage
+	{
+		private final double[] chances;
+
+		private Damage(double[] chances)
+		{
+			this.chances = chances;
+		}
+
+		@Override
+		public boolean equals(Object o)
+		{
+			return o instanceof Damage && Arrays.equals(chances, ((Damage) o).chances);
+		}
+
+		@Override
+		public int hashCode()
+		{
+			return Arrays.hashCode(chances);
+		}
+	}
+
+	/** Always this damage, or 0 for a negative one. */
 	static double[] certain(int damage)
 	{
-		double[] p = new double[Math.max(0, damage) + 1];
-		p[Math.max(0, damage)] = 1;
-		return p;
+		double[] chances = new double[Math.max(0, damage) + 1];
+		chances[chances.length - 1] = 1;
+		return chances;
 	}
 
-	/** The damage of one hitsplat that lands with {@code chance}, its landed damage given, and is 0 otherwise. */
+	/** An attack that lands with this chance and then deals {@code landed}; one that does not land deals 0. */
 	static double[] withChance(double chance, double[] landed)
 	{
-		double[] p = landed.clone();
-		for (int i = 0; i < p.length; i++)
+		double[] chances = new double[landed.length];
+		for (int d = 0; d < landed.length; d++)
 		{
-			p[i] *= chance;
+			chances[d] = chance * landed[d];
 		}
-		p[0] += 1 - chance;
-		return p;
+		chances[0] += 1 - chance;
+		return chances;
 	}
 
-	/** The sum of two damages rolled on their own. */
+	/** Two damages rolled apart and added together. */
 	static double[] sum(double[] a, double[] b)
 	{
-		double[] s = new double[a.length + b.length - 1];
+		double[] chances = new double[a.length + b.length - 1];
 		for (int i = 0; i < a.length; i++)
 		{
-			if (a[i] == 0)
-			{
-				continue;
-			}
 			for (int j = 0; j < b.length; j++)
 			{
-				s[i + j] += a[i] * b[j];
+				chances[i + j] += a[i] * b[j];
 			}
 		}
-		return s;
+		return chances;
 	}
 
-	/** {@code a} with chance {@code share}, {@code b} otherwise. */
-	static double[] mix(double share, double[] a, double[] b)
+	static double mean(double[] damage)
 	{
-		double[] m = new double[Math.max(a.length, b.length)];
-		for (int i = 0; i < a.length; i++)
+		double mean = 0;
+		for (int d = 1; d < damage.length; d++)
 		{
-			m[i] += share * a[i];
+			mean += d * damage[d];
 		}
-		for (int i = 0; i < b.length; i++)
-		{
-			m[i] += (1 - share) * b[i];
-		}
-		return m;
+		return mean;
 	}
-
-	/** The mean damage. */
-	static double mean(double[] p)
-	{
-		double m = 0;
-		for (int i = 1; i < p.length; i++)
-		{
-			m += i * p[i];
-		}
-		return m;
-	}
-
-	/** The last results: the same weapon on the same monster is worked out once, not on every game tick. */
-	private static final Map<String, Double> SEEN = new LinkedHashMap<String, Double>(64, 0.75f, true)
-	{
-		@Override
-		protected boolean removeEldestEntry(Map.Entry<String, Double> eldest)
-		{
-			return size() > 64;
-		}
-	};
 
 	/**
-	 * The mean number of attacks to take {@code hitpoints} down to nothing, each attack's damage as {@code damage} gives
-	 * it (the calculator's getHtk): attacks of 0 are retried, a hit of more than is left kills. Infinite when no attack
-	 * can deal anything; 0 for a monster with no hitpoints.
+	 * The mean number of attacks to take the hitpoints down; damage beyond what is left is lost. 0 for no hitpoints,
+	 * infinite when an attack can never deal damage.
 	 */
 	static double hitsToKill(double[] damage, int hitpoints)
 	{
@@ -108,37 +116,43 @@ final class KillTime
 		{
 			return 0;
 		}
-		double nothing = damage.length == 0 ? 1 : damage[0];
-		if (nothing >= 1)
+		double deals = 0;
+		for (int d = 1; d < damage.length; d++)
+		{
+			deals += damage[d];
+		}
+		if (!(deals > 0))
 		{
 			return Double.POSITIVE_INFINITY;
 		}
-		String key = hitpoints + ":" + damage.length + ":" + Arrays.hashCode(damage);
-		synchronized (SEEN)
+		double[] attacks = ANSWERS.getOrDefault(new Damage(damage), new double[1]);
+		if (attacks.length <= hitpoints)
 		{
-			Double known = SEEN.get(key);
-			if (known != null)
+			// Two threads may both do this work: they get the same numbers, and neither waits for the other.
+			attacks = upTo(hitpoints, attacks, damage, deals);
+			// a copy, for the caller may change its array
+			ANSWERS.put(new Damage(damage.clone()), attacks);
+		}
+		return attacks[hitpoints];
+	}
+
+	/**
+	 * Goes on from the answers for fewer hitpoints. The mean is one attack, and then the mean for what each damage leaves.
+	 * A damage of 0 leaves everything, so the mean is on both sides: solved for it, the rest is divided by the chance of
+	 * dealing damage at all ({@code deals}).
+	 */
+	private static double[] upTo(int hitpoints, double[] fewer, double[] damage, double deals)
+	{
+		double[] attacks = Arrays.copyOf(fewer, hitpoints + 1);
+		for (int left = fewer.length; left <= hitpoints; left++)
+		{
+			double sum = 1;
+			for (int d = Math.min(damage.length, left) - 1; d > 0; d--)
 			{
-				return known;
+				sum += damage[d] * attacks[left - d];
 			}
+			attacks[left] = sum / deals;
 		}
-		int top = Math.min(hitpoints, damage.length - 1);
-		double[] htk = new double[hitpoints + 1];
-		for (int hp = 1; hp <= hitpoints; hp++)
-		{
-			// at least this attack; the ones that leave some hitpoints add what killing those takes
-			double val = 1;
-			int most = Math.min(hp, top);
-			for (int hit = 1; hit <= most; hit++)
-			{
-				val += damage[hit] * htk[hp - hit];
-			}
-			htk[hp] = val / (1 - nothing);
-		}
-		synchronized (SEEN)
-		{
-			SEEN.put(key, htk[hitpoints]);
-		}
-		return htk[hitpoints];
+		return attacks;
 	}
 }

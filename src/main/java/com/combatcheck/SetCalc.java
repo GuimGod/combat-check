@@ -1182,7 +1182,8 @@ final class SetCalc
 		String lower = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
 		if (lower.startsWith("keris partisan of amascut") && !t.toa)
 		{
-			// the calculator takes 50 stab and 22 strength off the keris outside the Tombs of Amascut (Equipment.ts)
+			// outside the Tombs of Amascut its bonuses are an ordinary keris partisan's: 58 stab and 45 strength, not 108 and
+			// 67 (OSRS Wiki, Keris partisan of amascut)
 			in.stab -= 50;
 			in.strength -= 22;
 		}

@@ -151,8 +151,7 @@ final class Weapons
 
 	/**
 	 * The Keris partisan of amascut (item 30891): the RuneLite item data gives it no stab and no strength bonus, the
-	 * OSRS Wiki and the calculator +108 and +67 (equipment.json), which the calculator takes 50 and 22 off of outside
-	 * the Tombs of Amascut (Equipment.ts).
+	 * OSRS Wiki (Keris partisan of amascut) +108 and +67 inside the Tombs of Amascut and +58 and +45 outside.
 	 */
 	static final int KERIS_PARTISAN_OF_AMASCUT = 30891;
 	static final int KERIS_OF_AMASCUT_STAB = 108;

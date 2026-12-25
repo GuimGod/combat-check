@@ -22,8 +22,9 @@ import org.junit.Test;
 
 /**
  * The Theatre of Blood, against the OSRS Wiki calculator's own code (tools/gen_tob.py): the hitpoints of every monster
- * of the raid for a party of 1 to 5 (tob.tsv), and whole sets of gear against the raid's bosses by the ids the game gives
- * them in combat (tob_sets.tsv): Sotetseg in normal and Hard Mode no longer reads the Entry Mode row.
+ * of the raid for a party of 1 to 5 (tob.tsv; in Entry Mode of 5 only, as the OSRS Wiki does not give the others), and
+ * whole sets of gear against the raid's bosses by the ids the game gives them in combat (tob_sets.tsv): Sotetseg in normal
+ * and Hard Mode no longer reads the Entry Mode row.
  */
 public class TobScalingTest
 {
@@ -32,6 +33,7 @@ public class TobScalingTest
 	{
 		StyleData data = new StyleData();
 		int rows = 0;
+		int notKnown = 0;
 		List<String> off = new ArrayList<>();
 		try (BufferedReader in = new BufferedReader(new InputStreamReader(
 			TobScalingTest.class.getResourceAsStream("tob.tsv"), StandardCharsets.UTF_8)))
@@ -46,7 +48,15 @@ public class TobScalingTest
 				String[] c = line.split("\t", -1);
 				StyleData.Monster m = data.monster(Integer.parseInt(c[0]));
 				assertNotNull("the table has " + c[0], m);
-				int got = TobScaling.hitpoints(m, m.hitpoints, new TobScaling.Raid(Integer.parseInt(c[2])));
+				TobScaling.Raid raid = new TobScaling.Raid(Integer.parseInt(c[2]));
+				if (!TobScaling.hitpointsKnown(m, raid))
+				{
+					assertEquals(c[0] + " " + c[1], 'e', m.tobScaling);
+					assertTrue(raid.partySize < 5);
+					notKnown++;
+					continue;
+				}
+				int got = TobScaling.hitpoints(m, m.hitpoints, raid);
 				if (got != Integer.parseInt(c[4]))
 				{
 					off.add(c[0] + " " + c[1] + ", " + c[2] + " players: " + got + ", calculator " + c[4]);
@@ -55,7 +65,7 @@ public class TobScalingTest
 			}
 		}
 		assertTrue(off.size() + " off: " + off, off.isEmpty());
-		assertTrue("the file has its cases", rows > 300);
+		assertTrue("the file has its cases: " + rows + ", " + notKnown, rows > 200 && notKnown > 100);
 	}
 
 	@Test
@@ -367,7 +377,7 @@ public class TobScalingTest
 		assertEquals(1.5, SetCalc.takes(50, t, ranged), 1e-9);
 	}
 
-	/** Only the hitpoints scale: a party of 3 or fewer gets 75%, 4 gets 87.5%; Entry Mode its own table. */
+	/** Only the hitpoints scale: a party of 3 or fewer gets 75%, 4 gets 87.5%; Entry Mode's are not known but for 5. */
 	@Test
 	public void namedCases() throws IOException
 	{
@@ -379,8 +389,9 @@ public class TobScalingTest
 		assertEquals(4000, TobScaling.hitpoints(sotetseg, 4000, new TobScaling.Raid(5)));
 		assertEquals(4000, TobScaling.hitpoints(sotetseg, 4000, null));
 		StyleData.Monster entry = data.monster(10865);
-		assertEquals(560, TobScaling.hitpoints(entry, 2240, new TobScaling.Raid(1)));
-		assertEquals(1064, TobScaling.hitpoints(entry, 2240, new TobScaling.Raid(2)));
+		assertFalse(TobScaling.hitpointsKnown(entry, new TobScaling.Raid(4)));
+		assertTrue(TobScaling.hitpointsKnown(entry, new TobScaling.Raid(5)));
+		assertEquals(2240, TobScaling.hitpoints(entry, 2240, new TobScaling.Raid(5)));
 		// a monster that is not of the Theatre is never scaled
 		assertEquals(255, TobScaling.hitpoints(data.monster(2215), 255, new TobScaling.Raid(1)));
 		// the levels themselves never change in the Theatre

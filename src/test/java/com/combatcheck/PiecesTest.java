@@ -204,6 +204,8 @@ public class PiecesTest
 		final List<NPC> npcs = new ArrayList<>();
 		String task;
 		Actor target;
+		/** The bar above the monster attacked, in hundredths; below 0 while it shows none. */
+		int bar = -1;
 		int tick = 1000;
 		/** What a potion adds to every level now, and to these alone. */
 		int boost;
@@ -480,7 +482,8 @@ public class PiecesTest
 		{
 			npcs.clear();
 			NPC npc = fake(NPC.class, (m, a) -> m.equals("getId") ? id : m.equals("getName") ? name : m.equals("getIndex") ? 7
-				: m.equals("getHealthRatio") ? -1 : m.equals("getAnimation") ? -1 : m.equals("getTransformedComposition")
+				: m.equals("getHealthRatio") ? bar : m.equals("getHealthScale") ? bar < 0 ? -1 : 100
+				: m.equals("getAnimation") ? -1 : m.equals("getTransformedComposition")
 				? fake(NPCComposition.class, (n, b) -> n.equals("isFollower") ? follower
 				: n.equals("getActions") ? new String[]{null, option} : NONE) : NONE);
 			npcs.add(npc);
@@ -561,6 +564,38 @@ public class PiecesTest
 				throw new AssertionError(e);
 			}
 			return this;
+		}
+
+		/** Inside the Theatre of Blood with so many players. */
+		Game theatre(int party)
+		{
+			try
+			{
+				set("tobRaid", new TobScaling.Raid(party));
+			}
+			catch (ReflectiveOperationException e)
+			{
+				throw new AssertionError(e);
+			}
+			return this;
+		}
+
+		/** The hitpoints the plugin takes the monster attacked to have now, by the bar above it; 0 when it does not know. */
+		int healthNow()
+		{
+			try
+			{
+				StyleData.Monster monster = DATA.monster(npcs.get(0).getId());
+				Method levels = CombatCheckPlugin.class.getDeclaredMethod("fullLevels", StyleData.Monster.class);
+				levels.setAccessible(true);
+				Method health = CombatCheckPlugin.class.getDeclaredMethod("healthNow", StyleData.Monster.class, int.class);
+				health.setAccessible(true);
+				return (Integer) health.invoke(plugin, monster, ((Levels) levels.invoke(plugin, monster)).hitpoints);
+			}
+			catch (ReflectiveOperationException e)
+			{
+				throw new AssertionError(e);
+			}
 		}
 
 		/** The ticks the plugin gives a set to kill the monster attacked from its full hitpoints. */
@@ -838,9 +873,13 @@ public class PiecesTest
 		}
 	}
 
-	/** No time to kill on what grows in the Tombs of Amascut in a way that is not published: Kephri's scarabs, the crocodiles. */
+	/**
+	 * No time to kill on what grows in a raid in a way that is not published: Kephri's scarabs and the crocodiles in the
+	 * Tombs of Amascut, and every monster of the Theatre of Blood's Entry Mode with fewer than five players, whose health
+	 * is not known by its bar either.
+	 */
 	@Test
-	public void theTimeToKillInTheTombs()
+	public void theTimeToKillInTheRaids()
 	{
 		SetCalc.Loadout whip = new SetCalc.Loadout();
 		whip.weaponName = "Abyssal whip";
@@ -862,6 +901,16 @@ public class PiecesTest
 				assertTrue(id + " outside", g.tombs(null).killTicks(whip, player) > 0);
 				assertEquals(id + " inside", id == known[i], g.tombs(raid).killTicks(whip, player) > 0);
 			}
+		}
+		for (int party = 1; party <= 5; party++)
+		{
+			Game normal = new Game().attack(8388, "Sotetseg").theatre(party);
+			Game entry = new Game().attack(10865, "Sotetseg").theatre(party);
+			normal.bar = entry.bar = 50;
+			assertTrue(normal.killTicks(whip, player) > 0);
+			assertEquals("a party of " + party, party == 5, entry.killTicks(whip, player) > 0);
+			assertEquals(party < 4 ? 1500 : party == 4 ? 1750 : 2000, normal.healthNow());
+			assertEquals("a party of " + party, party == 5 ? 1120 : 0, entry.healthNow());
 		}
 	}
 

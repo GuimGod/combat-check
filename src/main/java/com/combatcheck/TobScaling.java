@@ -5,35 +5,32 @@
 package com.combatcheck;
 
 /**
- * The Theatre of Blood's scaling: only the hitpoints grow or shrink with the party. A port of the OSRS Wiki DPS
- * calculator's {@code lib/scaling/TheatreOfBlood.ts}, with the same rounding (down). In normal and Hard Mode a party of
- * 3 or fewer gets 75% of the hitpoints, 4 gets 87.5% and 5 the full ones (OSRS Wiki, Theatre of Blood); Entry Mode has
- * its own table, 10, 19, 27, 34 and 40 fortieths for 1 to 5 players (the calculator's; the wiki's boss pages say "down to
- * 20%" for one player). Hard Mode and Entry Mode monsters have NPC ids and levels of their own: no level scales.
- *
- * <p>Which ids scale and how is a column of the monster table (tools/gen_data.py, from the calculator's
- * {@code TOB_MONSTER_IDS} and {@code TOB_EM_MONSTER_IDS}). It comes after the Chambers of Xeric's scaling and before the
- * Tombs of Amascut's, as in the calculator ({@code MonsterScaling.ts}).
+ * The hitpoints of the monsters of the Theatre of Blood by the size of the party; nothing else of them changes with it.
+ * Written from the OSRS Wiki: the pages "Theatre of Blood" and "Theatre of Blood/Strategies" and, for Entry Mode, some of
+ * the bosses' own. The infoboxes have the hitpoints for a party of five.
  */
 final class TobScaling
 {
-	/** Entry Mode's share of the hitpoints, in fortieths, for 1 to 5 players. */
-	private static final int[] ENTRY_FORTIETHS = {10, 19, 27, 34, 40};
+	private static final int FULL_PARTY = 5;
 
-	/** The party the raid was scaled for, as read from the game. */
+	private TobScaling()
+	{
+	}
+
 	static final class Raid
 	{
+		/** The players in it, 1 to 5. */
 		final int partySize;
 
 		Raid(int partySize)
 		{
-			this.partySize = partySize;
+			this.partySize = Math.max(1, Math.min(FULL_PARTY, partySize));
 		}
 
 		@Override
 		public boolean equals(Object o)
 		{
-			return o instanceof Raid && ((Raid) o).partySize == partySize;
+			return o instanceof Raid && partySize == ((Raid) o).partySize;
 		}
 
 		@Override
@@ -45,33 +42,39 @@ final class TobScaling
 		@Override
 		public String toString()
 		{
-			return partySize + " players";
+			return "party of " + partySize;
 		}
 	}
 
-	private TobScaling()
+	/**
+	 * Whether the wiki gives the monster's hitpoints with that party. In Entry Mode only a party of five's are known: "The
+	 * Maiden of Sugadinti", "Pestilent Bloat" and "Nylocas Vasilias" say that with one player they "can scale down to 20%",
+	 * "Talk:Xarpus" has about a quarter, and no page has the numbers for two, three or four.
+	 */
+	static boolean hitpointsKnown(StyleData.Monster m, Raid raid)
 	{
+		return m.tobScaling != 'e' || raid == null || raid.partySize == FULL_PARTY;
 	}
 
-	/** The monster's hitpoints for this party: its own when it is not a monster of the Theatre or there is no raid. */
+	/**
+	 * The hitpoints with that party, from the infobox's. As they are given for another monster, with no raid, and in Entry
+	 * Mode: ask {@link #hitpointsKnown} first.
+	 */
 	static int hitpoints(StyleData.Monster m, int hitpoints, Raid raid)
 	{
-		if (raid == null || m.tobScaling == 0)
+		if (m.tobScaling != 'b' || raid == null)
 		{
 			return hitpoints;
 		}
-		if (m.tobScaling == 'b')
-		{
-			int n = Math.min(5, Math.max(3, raid.partySize));
-			return hitpoints * (n + 3) / 8;
-		}
-		int n = Math.min(5, Math.max(1, raid.partySize));
-		return hitpoints * ENTRY_FORTIETHS[n - 1] / 40;
+		// "Theatre of Blood": 75% with three players or fewer, 87.5% with four, all with five; here in eighths. The page
+		// does not give how a fraction is rounded: down, as the wiki's combat pages do at every step.
+		int eighths = Math.max(6, raid.partySize + 3);
+		return hitpoints * eighths / 8;
 	}
 
-	/** Scales the hitpoints of {@code l} (the monster's levels so far) for the party. */
+	/** Puts the hitpoints with that party in {@code l}: from the ones it has or, when it has none yet, from the table's. */
 	static void apply(StyleData.Monster m, Raid raid, Levels l)
 	{
-		l.hitpoints = hitpoints(m, l.hitpoints, raid);
+		l.hitpoints = hitpoints(m, l.hitpoints > 0 ? l.hitpoints : m.hitpoints, raid);
 	}
 }

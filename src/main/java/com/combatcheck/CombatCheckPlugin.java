@@ -3176,8 +3176,9 @@ public class CombatCheckPlugin extends Plugin
 			seen = client.getVarbitValue(net.runelite.api.gameval.VarbitID.HPBAR_HUD_HP);
 		}
 		// a boss of the Fractured Archive whose hitpoints are not known (no bar seen, no team or no table for it: the row's
-		// are the OSRS Wiki's before the raid's scaling): neither is the share of them the health above it shows
-		boolean known = !monster.fracturedArchive || archiveHitpoints(monster) > 0;
+		// are the OSRS Wiki's before the raid's scaling), or one of the Theatre of Blood's Entry Mode with fewer than five
+		// players: neither is the share of them the health above it shows
+		boolean known = monster.fracturedArchive ? archiveHitpoints(monster) > 0 : TobScaling.hitpointsKnown(monster, tobRaid);
 		if (seen <= 0 && known && fighting instanceof NPC && tableMonster((NPC) fighting) == monster
 			&& fighting.getHealthRatio() > 0 && fighting.getHealthScale() > 0)
 		{
@@ -3728,6 +3729,11 @@ public class CombatCheckPlugin extends Plugin
 			// Kephri's scarabs, the crocodiles: how their hitpoints grow in the raid is not published
 			return Double.NaN;
 		}
+		if (!TobScaling.hitpointsKnown(monster, tobRaid))
+		{
+			// the Theatre of Blood's Entry Mode with fewer than five players: nor is that
+			return Double.NaN;
+		}
 		int[] rows = NyloWaves.rows(monster.id);
 		if (rows == null)
 		{
@@ -4193,7 +4199,7 @@ public class CombatCheckPlugin extends Plugin
 		}
 		if (weaponName.startsWith("Keris partisan of amascut") && !monster.toa)
 		{
-			// outside the Tombs of Amascut, as SetCalc counts it (the calculator's Equipment.ts)
+			// outside the Tombs of Amascut, as SetCalc counts it
 			in.stab -= 50;
 			in.strength -= 22;
 		}

@@ -19,8 +19,9 @@ import org.junit.Test;
 
 /**
  * The time to kill, against the OSRS Wiki DPS calculator's getHtk (ttk_sets.tsv, tools/gen_ttk.py): sets on the wave
- * Nylocas of the Theatre of Blood (the three colours, small and big, in the three modes, a party of 3), on monsters of
- * a few hitpoints out of the Theatre (the Inferno, the Colosseum) and on three of many.
+ * Nylocas of the Theatre of Blood (the three colours, small and big, in the three modes, a party of 3; Entry Mode's have
+ * the hitpoints of a party of 5 here, the only ones known), on monsters of a few hitpoints out of the Theatre (the Inferno,
+ * the Colosseum) and on three of many.
  */
 public class TimeToKillTest
 {
@@ -38,8 +39,14 @@ public class TimeToKillTest
 	public void everyTimeToKillIsTheCalculators() throws IOException
 	{
 		List<String> off = new ArrayList<>();
+		int notKnown = 0;
 		for (SetCalcTest.Case k : SetCalcTest.cases(FILE))
 		{
+			if (!TobScaling.hitpointsKnown(k.monster, new TobScaling.Raid(k.party)))
+			{
+				notKnown++;
+				continue;
+			}
 			double want = k.htk * k.calculatorSpeed;
 			double got = SetCalc.ticksToKill(k.loadout, k.player, k.target);
 			if (Double.isNaN(got) || Math.abs(got - want) > TICKS * want)
@@ -48,6 +55,7 @@ public class TimeToKillTest
 			}
 		}
 		assertTrue(off.size() + " off: " + off, off.isEmpty());
+		assertEquals("Entry Mode's", 16, notKnown);
 	}
 
 	/** The ticks to kill of each set on a monster of the file, by the set's label. */
