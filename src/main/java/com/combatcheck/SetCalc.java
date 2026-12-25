@@ -1487,7 +1487,6 @@ final class SetCalc
 		// in the Tombs of Amascut the roll grows with the raid level, after the drains (the calculator's order)
 		long defenceRoll = ToaScaling.defenceRoll((long) (t.defenceLevel + 9) * (defence + 64), t.toaInvocation);
 		boolean tbow = l.weaponName != null && l.weaponName.toLowerCase(Locale.ROOT).contains("twisted bow");
-		int tbowMagic = Math.min(t.xerician ? 350 : 250, t.tbowMagic);
 		int[] bonus = headOrNeck(l, t, StyleCalc.RANGED);
 		String n = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
 		boolean crystalBow = WornSets.crystalBow(l.weaponName);
@@ -1549,8 +1548,8 @@ final class SetCalc
 			}
 			if (tbow)
 			{
-				roll = tbowScale(roll, tbowMagic, true);
-				max = tbowScale(max, tbowMagic, false);
+				roll = roll * TwistedBow.accuracyPercent(t.tbowMagic, t.xerician) / 100;
+				max = max * TwistedBow.damagePercent(t.tbowMagic, t.xerician) / 100;
 			}
 			roll = roll * vampyreAccuracy(l, t) / VAMPYRE_WHOLE;
 			if (ogreBow)
@@ -2164,17 +2163,5 @@ final class SetCalc
 				: lowerName.endsWith("(perfected)") ? 39 : 0;
 		}
 		return 0;
-	}
-
-	/** The Twisted bow's accuracy and damage scaling with the target's magic. */
-	static long tbowScale(long current, int magic, boolean accuracy)
-	{
-		int factor = accuracy ? 10 : 14;
-		int base = accuracy ? 140 : 250;
-		long t2 = (3L * magic - factor) / 100;
-		long d = 3L * magic / 10 - 10L * factor;
-		long t3 = d * d / 100;
-		long bonus = Math.max(0, Math.min(base, base + t2 - t3));
-		return current * bonus / 100;
 	}
 }
