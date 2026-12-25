@@ -951,7 +951,7 @@ final class SetEffects
 	/** True when the names hold the weapon, the head, the body and the legs of one Barrows brother. */
 	static boolean wholeBarrowsSet(Collection<String> names, String brother)
 	{
-		if (names == null || brother == null)
+		if (names == null || brother == null || !hasStart(names, brother))
 		{
 			return false;
 		}

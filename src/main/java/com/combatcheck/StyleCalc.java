@@ -243,11 +243,9 @@ final class StyleCalc
 		{
 			return 0;
 		}
-		double sum = 0;
-		for (long h = min; h <= max; h++)
-		{
-			sum += Math.max(1, h);
-		}
-		return sum / (max - min + 1);
+		// the ones under 1, then the others from the least to the most
+		long ones = Math.max(0, Math.min(0, max) - min + 1);
+		long from = min + ones;
+		return (ones + (from + max) * (max - from + 1) / 2) / (double) (max - min + 1);
 	}
 }

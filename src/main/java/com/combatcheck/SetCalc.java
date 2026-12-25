@@ -663,8 +663,8 @@ final class SetCalc
 	static double perTick(Loadout l, Player p, Target t, boolean lenient)
 	{
 		String cls = combatClass(l);
-		if (cls == null || l.speed <= 0 || Weapons.cannotAttackUncharged(l.weaponName)
-			|| ArchiveItems.noFigure(l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT)))
+		String n = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
+		if (cls == null || l.speed <= 0 || Weapons.cannotAttackUncharged(l.weaponName) || ArchiveItems.noFigure(n))
 		{
 			// no figure, not even a lenient one: the Obligator uncharged (ArchiveItems.noFigure)
 			return -1;
@@ -688,7 +688,6 @@ final class SetCalc
 				return -1;
 			}
 		}
-		String n = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
 		if (immune.contains("s"))
 		{
 			// a Tanglefoot: only Magic secateurs in melee hurt it, by a max hit of their own from the Farming level (the
@@ -899,7 +898,6 @@ final class SetCalc
 	 */
 	static Scale hitScale(Loadout l, Player p, Target t, String cls)
 	{
-		String n = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
 		if (t.immune != null && t.immune.contains("p"))
 		{
 			return StyleCalc.MELEE.equals(cls) && PICKAXE.equals(l.category)
@@ -920,6 +918,11 @@ final class SetCalc
 			: t.magicDivisor;
 		int multiplier = Math.max(1, StyleCalc.MELEE.equals(cls) ? t.meleeMultiplier : StyleCalc.RANGED.equals(cls)
 			? t.rangedMultiplier : t.magicMultiplier);
+		if (divisor <= 1 && multiplier <= 1)
+		{
+			return NO_SCALE;
+		}
+		String n = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
 		if (divisor > 1 && t.divisionSparesFire)
 		{
 			boolean fire = StyleCalc.MAGIC.equals(cls) && staffBase(n, 99) == 0
@@ -1178,8 +1181,8 @@ final class SetCalc
 		in.slash = l.slash;
 		in.crush = l.crush;
 		in.strength = l.strength + bulwarkStrength(l);
-		String lower = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
-		if (lower.startsWith("keris partisan of amascut") && !t.toa)
+		String n = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
+		if (n.startsWith("keris partisan of amascut") && !t.toa)
 		{
 			// outside the Tombs of Amascut its bonuses are an ordinary keris partisan's: 58 stab and 45 strength, not 108 and
 			// 67 (OSRS Wiki, Keris partisan of amascut)
@@ -1199,7 +1202,6 @@ final class SetCalc
 		int[] bonus = headOrNeck(l, t, StyleCalc.MELEE);
 		in.bonusNumerator = bonus[0];
 		in.bonusDenominator = bonus[1];
-		String n = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
 		// weapons with a rule of their own (OSRS Wiki): what they add depends on what the monster is
 		double keris = 1;
 		if (t.demon && WeaponKinds.demonbane(l.weaponName) > 0)
@@ -1485,9 +1487,9 @@ final class SetCalc
 		int defence = "Bow".equals(c) ? t.standard : "Thrown".equals(c) ? t.light : t.heavy;
 		// in the Tombs of Amascut the roll grows with the raid level, after the drains (the calculator's order)
 		long defenceRoll = ToaScaling.defenceRoll((long) (t.defenceLevel + 9) * (defence + 64), t.toaInvocation);
-		boolean tbow = l.weaponName != null && l.weaponName.toLowerCase(Locale.ROOT).contains("twisted bow");
-		int[] bonus = headOrNeck(l, t, StyleCalc.RANGED);
 		String n = l.weaponName == null ? "" : l.weaponName.toLowerCase(Locale.ROOT);
+		boolean tbow = n.contains("twisted bow");
+		int[] bonus = headOrNeck(l, t, StyleCalc.RANGED);
 		boolean crystalBow = WornSets.crystalBow(l.weaponName);
 		boolean hunter = n.contains("dragon hunter crossbow") && t.dragon;
 		int demonbane = t.demon ? WeaponKinds.demonbane(l.weaponName) : 0;
@@ -1498,6 +1500,7 @@ final class SetCalc
 		int shots = tonalztics && !Weapons.uncharged(l.weaponName) || n.startsWith("dark bow") ? 2 : 1;
 		// the ogre bows: their max hit is the ranged level and 10 with the ammunition's strength alone, nothing else
 		boolean ogreBow = n.equals("ogre bow") || n.equals("comp ogre bow");
+		boolean ratBone = Weapons.isRatBone(n);
 		// with an imbued Slayer helmet on a task (the only 115%: the amulets give 7/6 and 120%) the damage of these weapons
 		// adds to its bonus instead of multiplying after it, in ten-thousandths, and so does the accuracy of the Dragon
 		// hunter crossbow (OSRS Wiki, Dragon hunter crossbow and Scorching bow; on the revenant bows its pages disagree)
@@ -1556,7 +1559,7 @@ final class SetCalc
 				// the calculator's: the boosted level and 10, no prayer, no stance, no helmet, the ammunition's strength alone
 				max = (((long) p.ranged + 10) * (l.ammoRangedStrength + 64) + 320) / 640;
 			}
-			if (Weapons.isRatBone(n))
+			if (ratBone)
 			{
 				max += Weapons.RAT_BONE;
 			}

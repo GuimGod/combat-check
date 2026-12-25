@@ -340,4 +340,23 @@ public class HitChanceTest
 	{
 		assertEquals(Double.NaN, chance, 0);
 	}
+
+	/** The mean of a hit rolled evenly between two numbers, a landed 0 being a 1: the hits added up one by one. */
+	@Test
+	public void theMeanOfAHitIsThatOfItsRolls()
+	{
+		for (int min = -3; min < 40; min++)
+		{
+			for (int max = min; max < 160; max++)
+			{
+				double sum = 0;
+				for (int hit = min; hit <= max; hit++)
+				{
+					sum += Math.max(1, hit);
+				}
+				assertEquals(min + " to " + max, sum / (max - min + 1), StyleCalc.averageBetween(min, max), 0);
+			}
+		}
+		assertEquals(0, StyleCalc.averageBetween(5, 4), 0);
+	}
 }

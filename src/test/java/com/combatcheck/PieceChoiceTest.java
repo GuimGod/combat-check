@@ -17,6 +17,7 @@ import static com.combatcheck.PiecesTest.graardor;
 import static com.combatcheck.PiecesTest.list;
 import static com.combatcheck.PiecesTest.vorkath;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
@@ -934,6 +935,27 @@ public class PieceChoiceTest
 		assertTrue(less);
 	}
 
+	/**
+	 * It is so for every weapon carried, and not only for the best of them at the levels of now: chosen at those alone, the
+	 * pieces can stop short of the best ones, as a point of strength may add nothing until another is there. The fang on a
+	 * Mithril dragon, with the Dragon hunter lance in hand, would come and go four times from +16 to +6.
+	 */
+	@Test
+	public void anotherWeaponDoesNotComeAndGoAsAPotionWearsOff()
+	{
+		PiecesTest.Game g = new PiecesTest.Game().attack(2919, "Mithril dragon").wear("Dragon hunter lance", "Berserker necklace",
+			"Inquisitor's hauberk", "Primordial boots", "Bellator ring").carry("Osmumten's fang", "Torva platebody");
+		g.add(1, "A cape", ItemEquipmentStats.builder().slot(CAPE).acrush(6).str(1).build(), true);
+		g.add(2, "Gloves", ItemEquipmentStats.builder().slot(GLOVES).astab(9).aslash(9).acrush(9).str(9).build(), true);
+		g.prayers.add(Prayer.PIETY);
+		for (int boost = 16; boost > 5; boost--)
+		{
+			CombatCheckPlugin.WeaponAdvice fang = after(g, boost);
+			assertNotNull("+" + boost, fang);
+			assertEquals(PiecesTest.Game.id("Osmumten's fang"), fang.itemId);
+		}
+	}
+
 	/** The weapon pointed at after a while with a potion on, and what it says the one in hand deals. */
 	private static CombatCheckPlugin.WeaponAdvice after(PiecesTest.Game g, int boost)
 	{
@@ -971,6 +993,32 @@ public class PieceChoiceTest
 				(bank ? games[i].bank("Tumeken's shadow") : games[i].carry("Tumeken's shadow")).pass(20);
 				assertEquals(i + (bank ? ", the bank" : ""), i == 0,
 					(bank ? games[i].plugin.bankAdvice() : games[i].plugin.weaponAdvice()) != null);
+			}
+		}
+	}
+
+	/** The line of the bank is worked out again with another spell on autocast, and says what it does with that one from the start. */
+	@Test
+	public void theBanksWeaponWithAnotherSpellOnAutocast()
+	{
+		int fireSurge = 51;
+		int fireStrike = 4;
+		int iceBlitz = 42;
+		for (String[] worn : new String[][]{{"Kodai wand"}, {"Blue Moon spear", "Blue Moon helm", "Blue Moon chestplate", "Blue Moon tassets"}})
+		{
+			PiecesTest.Game g = null;
+			for (int spell : new int[]{fireSurge, fireStrike, iceBlitz, fireSurge})
+			{
+				PiecesTest.Game fresh = new PiecesTest.Game().style(4).attack(GRAARDOR, "General Graardor").wear(worn).bank("Tumeken's shadow");
+				fresh.varbits.put(VarbitID.AUTOCAST_SPELL, spell);
+				fresh.pass(20);
+				g = g == null ? fresh : g;
+				g.varbits.put(VarbitID.AUTOCAST_SPELL, spell);
+				g.pass(20);
+				CombatCheckPlugin.WeaponAdvice then = g.plugin.bankAdvice();
+				CombatCheckPlugin.WeaponAdvice expected = fresh.plugin.bankAdvice();
+				assertEquals(worn[0] + " " + spell, worn.length > 1 && spell == iceBlitz, expected == null);
+				assertEquals(worn[0] + " " + spell, expected == null ? null : expected.text, then == null ? null : then.text);
 			}
 		}
 	}

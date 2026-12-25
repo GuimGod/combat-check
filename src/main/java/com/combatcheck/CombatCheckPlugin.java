@@ -8,7 +8,9 @@ import com.google.inject.Provides;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
@@ -1105,8 +1107,8 @@ public class CombatCheckPlugin extends Plugin
 	/**
 	 * The best weapon of the bank last seen open against the monster fought, with how much more it deals than what is
 	 * worn ({@link BankHint}); null outside a fight, inside a raid, with the option off, the bank never seen, or no weapon
-	 * of it dealing at least the minimum more. Worked out again only when the monster, what is worn, the bank or the
-	 * setting changes.
+	 * of it dealing at least the minimum more. Worked out again only when the monster, what is worn or carried, the spell on
+	 * autocast, the bank or the setting changes.
 	 */
 	private WeaponAdvice bankWeaponNow(StyleData.Monster monster, ItemContainer worn, int weaponId, SwitchSet.Piece[] on,
 		List<SwitchSet.Piece> carried, boolean sameClassOnly)
@@ -1134,7 +1136,7 @@ public class CombatCheckPlugin extends Plugin
 		List<Integer> carriedIds = BankHint.carriedWeapons(carried);
 		double minimum = minimumGain(config.bankMinimumGain());
 		List<Object> key = java.util.Arrays.asList(monster.id, npc == null ? -1 : npc.getIndex(), wornIds, bagIds,
-			bank.version(), minimum, sameClassOnly);
+			client.getVarbitValue(VarbitID.AUTOCAST_SPELL), bank.version(), minimum, sameClassOnly);
 		if (!bank.changed(key))
 		{
 			return advice(bank.last());
@@ -3021,16 +3023,11 @@ public class CombatCheckPlugin extends Plugin
 	 */
 	private MissingPieces.Damage damage(StyleData.Monster monster, int weaponId)
 	{
-		return damage(monster, weaponId, this::stats, true);
+		return damage(monster, weaponId, this::stats);
 	}
 
-	/**
-	 * {@link #damage(StyleData.Monster, int)} for a player with another prayer on; {@code everyLevel} for the pieces to be
-	 * judged over all the levels a potion takes the player through, and not at the ones of now alone, which takes a twentieth
-	 * of the time.
-	 */
-	private MissingPieces.Damage damage(StyleData.Monster monster, int weaponId, Supplier<SetCalc.Player> player,
-		boolean everyLevel)
+	/** {@link #damage(StyleData.Monster, int)} for a player with another prayer on. */
+	private MissingPieces.Damage damage(StyleData.Monster monster, int weaponId, Supplier<SetCalc.Player> player)
 	{
 		if (monster == null || data.category(weaponId) == null)
 		{
@@ -3044,28 +3041,32 @@ public class CombatCheckPlugin extends Plugin
 		SetCalc.Target usual = target(monster, false);
 		return new MissingPieces.Damage()
 		{
+			/** What each switch gone through adds up to: with a potion on it is asked for twice. */
+			private final Map<SwitchSet.Piece[], SetCalc.Loadout> known = new IdentityHashMap<>();
+
+			private SetCalc.Loadout of(SwitchSet.Piece[] worn)
+			{
+				return known.computeIfAbsent(worn, pieces -> loadout(pieces, weaponId));
+			}
+
 			@Override
 			public double now(SwitchSet.Piece[] worn)
 			{
-				SetCalc.Loadout l = loadout(worn, weaponId);
+				SetCalc.Loadout l = of(worn);
 				return SetCalc.counted(l) ? SetCalc.perTick(l, now, target, true) : -1;
 			}
 
 			@Override
 			public double usual(SwitchSet.Piece[] worn)
 			{
-				SetCalc.Loadout l = loadout(worn, weaponId);
+				SetCalc.Loadout l = of(worn);
 				return SetCalc.weighed(l) ? SetCalc.perTick(l, now, usual, true) : Double.NaN;
 			}
 
 			@Override
 			public double[] byLevel(SwitchSet.Piece[] worn)
 			{
-				if (!everyLevel)
-				{
-					return new double[]{usual(worn)};
-				}
-				SetCalc.Loadout l = loadout(worn, weaponId);
+				SetCalc.Loadout l = of(worn);
 				double[] all = new double[POTION_LEVELS];
 				for (int above = 0; above < POTION_LEVELS; above++)
 				{
@@ -3081,8 +3082,8 @@ public class CombatCheckPlugin extends Plugin
 			@Override
 			public boolean potion()
 			{
-				return everyLevel && (StyleCalc.MAGIC.equals(combatClass) ? boosted(Skill.MAGIC)
-					: StyleCalc.RANGED.equals(combatClass) ? boosted(Skill.RANGED) : boosted(Skill.ATTACK) || boosted(Skill.STRENGTH));
+				return StyleCalc.MAGIC.equals(combatClass) ? boosted(Skill.MAGIC)
+					: StyleCalc.RANGED.equals(combatClass) ? boosted(Skill.RANGED) : boosted(Skill.ATTACK) || boosted(Skill.STRENGTH);
 			}
 		};
 	}
@@ -3547,149 +3548,141 @@ public class CombatCheckPlugin extends Plugin
 		{
 			for (int pass = 0; pass < (sameClassOnly ? 1 : 2) && best == null; pass++)
 			{
-				// the pieces of each one are chosen at the levels of now; then those of the best one over all the levels a potion
-				// takes the player through, as they are with it in hand: that takes twenty times as long
-				for (boolean everyLevel : new boolean[]{false, true})
+				seen.clear();
+				for (Item item : inventory.getItems())
 				{
-					int named = best == null ? -1 : best.itemId;
-					best = null;
-					seen.clear();
-					for (Item item : inventory.getItems())
+					if (item == null || item.getId() <= 0 || noted(item.getId()))
 					{
-						if (item == null || item.getId() <= 0 || noted(item.getId()))
+						continue;
+					}
+					int id = itemOf(item.getId());
+					var stats0 = equipment(id);
+					if (seen.contains(id) || id == weaponId || stats0 == null || stats0.getSlot() != SwitchSet.WEAPON)
+					{
+						continue;
+					}
+					seen.add(id);
+					SetCalc.Loadout bare = new SetCalc.Loadout();
+					bare.category = data.category(id);
+					String cls = SetCalc.combatClass(bare);
+					if (cls == null || !inPass(pass, cls, classHeld) || !classAllowed(npcId, cls))
+					{
+						continue;
+					}
+					// the pieces as they count with that weapon in hand, and the attack prayer that goes with it
+					context = contextFor(id, cls, null, worn);
+					SetCalc.Player with0 = SetCalc.withPrayerOf(stats, cls);
+					SwitchSet.Piece weapon = piece(id);
+					SwitchSet.Piece[] with = pieces(worn);
+					with[SwitchSet.WEAPON] = weapon;
+					if (weapon != null && weapon.twoHanded)
+					{
+						with[SwitchSet.SHIELD] = null;
+					}
+					List<SwitchSet.Piece> carried = new ArrayList<>();
+					for (SwitchSet.Piece p : inventoryPieces())
+					{
+						if (p.itemId != id)
 						{
-							continue;
+							carried.add(p);
 						}
-						int id = itemOf(item.getId());
-						var stats0 = equipment(id);
-						if (seen.contains(id) || id == weaponId || stats0 == null || stats0.getSlot() != SwitchSet.WEAPON
-							|| everyLevel && id != named)
+					}
+					int bolts = 0;
+					if ("Crossbow".equals(bare.category))
+					{
+						// a crossbow shoots the bolts worn or the best of the carried ones; with none, it is no option. They are
+						// chosen with the pieces of the best bonuses on: which ones deal the most hardly hangs on the armour
+						SwitchSet.Piece[] after = SwitchSet.after(cls, null, with, carried);
+						double most = -1;
+						List<SwitchSet.Piece> ammo = new ArrayList<>();
+						SwitchSet.Piece ready = shotAmmo(after, id);
+						ammo.add(ready);
+						ammo.addAll(carried);
+						for (SwitchSet.Piece b : ammo)
 						{
-							continue;
-						}
-						seen.add(id);
-						SetCalc.Loadout bare = new SetCalc.Loadout();
-						bare.category = data.category(id);
-						String cls = SetCalc.combatClass(bare);
-						if (cls == null || !inPass(pass, cls, classHeld) || !classAllowed(npcId, cls))
-						{
-							continue;
-						}
-						// the pieces as they count with that weapon in hand, and the attack prayer that goes with it
-						context = contextFor(id, cls, null, worn);
-						SetCalc.Player with0 = SetCalc.withPrayerOf(stats, cls);
-						SwitchSet.Piece weapon = piece(id);
-						SwitchSet.Piece[] with = pieces(worn);
-						with[SwitchSet.WEAPON] = weapon;
-						if (weapon != null && weapon.twoHanded)
-						{
-							with[SwitchSet.SHIELD] = null;
-						}
-						List<SwitchSet.Piece> carried = new ArrayList<>();
-						for (SwitchSet.Piece p : inventoryPieces())
-						{
-							if (p.itemId != id)
-							{
-								carried.add(p);
-							}
-						}
-						int bolts = 0;
-						if ("Crossbow".equals(bare.category))
-						{
-							// a crossbow shoots the bolts worn or the best of the carried ones; with none, it is no option. They are
-							// chosen with the pieces of the best bonuses on: which ones deal the most hardly hangs on the armour
-							SwitchSet.Piece[] after = SwitchSet.after(cls, null, with, carried);
-							double most = -1;
-							List<SwitchSet.Piece> ammo = new ArrayList<>();
-							SwitchSet.Piece ready = shotAmmo(after, id);
-							ammo.add(ready);
-							ammo.addAll(carried);
-							for (SwitchSet.Piece b : ammo)
-							{
-								// bolts the crossbow does not fire (dragon bolts in a Rune crossbow) are no option
-								if (b == null || b.slot != SwitchSet.AMMO
-									|| !Weapons.canFire(id, bare.category, weapon == null ? null : weapon.name, b.itemId, b.name))
-								{
-									continue;
-								}
-								SwitchSet.Piece[] shot = after.clone();
-								shot[SwitchSet.AMMO] = b;
-								SetCalc.Loadout l = loadout(shot, id);
-								double d = SetCalc.plain(l) ? leastOver(l, with0, moments, currents) : -1;
-								if (d > most)
-								{
-									most = d;
-									if (b != ready)
-									{
-										bolts = b.itemId;
-										with[SwitchSet.AMMO] = b;
-									}
-								}
-							}
-							if (most < 0)
+							// bolts the crossbow does not fire (dragon bolts in a Rune crossbow) are no option
+							if (b == null || b.slot != SwitchSet.AMMO
+								|| !Weapons.canFire(id, bare.category, weapon == null ? null : weapon.name, b.itemId, b.name))
 							{
 								continue;
 							}
+							SwitchSet.Piece[] shot = after.clone();
+							shot[SwitchSet.AMMO] = b;
+							SetCalc.Loadout l = loadout(shot, id);
+							double d = SetCalc.plain(l) ? leastOver(l, with0, moments, currents) : -1;
+							if (d > most)
+							{
+								most = d;
+								if (b != ready)
+								{
+									bolts = b.itemId;
+									with[SwitchSet.AMMO] = b;
+								}
+							}
 						}
-						else if (!SetCalc.plain(loadout(with, id)))
+						if (most < 0)
 						{
 							continue;
 						}
-						SwitchSet.Piece[] finishedOther = finishedWith(monster, id, with, carried, everyLevel);
-						// a bow with no arrows to shoot is no option, nor with arrows it does not fire (dragon arrows in a Magic
-						// shortbow (i)); the Comp ogre bow fires brutal arrows
-						String kind = Weapons.ammoKind(bare.category, weapon == null ? null : weapon.name);
-						SwitchSet.Piece shot = shotAmmo(finishedOther, id);
-						if (kind != null && (shot == null
-							|| !Weapons.canFire(id, bare.category, weapon == null ? null : weapon.name, shot.itemId, shot.name)))
-						{
-							continue;
-						}
-						SetCalc.Loadout chosen = loadout(finishedOther, id);
-						if (!SetCalc.counted(chosen))
-						{
-							continue;
-						}
-						double other = SetCalc.perTick(chosen, with0, target, false);
-						if (other < 0 && target.magicUnknown)
-						{
-							withNoFigure = Math.max(withNoFigure, mostItMayDeal(chosen, with0, monster));
-							continue;
-						}
-						if (target.verzikP1)
-						{
-							other = verzikP1Rate(other, cls, chosen.speed);
-						}
-						if (target.verzikP1 && !StyleCalc.MELEE.equals(cls))
-						{
-							// ranged and magic on Verzik's first phase: no figure there (verzikP1Rate)
-							continue;
-						}
-						// nothing lands now and something would: the notice says so instead of a percentage
-						double perTickGain = current == 0 ? (other > 0 ? Double.POSITIVE_INFINITY : Double.NaN)
-							: SetCalc.gain(current, other);
-						// the time it takes to kill, where both weapons have one: what is dealt beyond the hitpoints is wasted
-						double ticksOther = Double.isNaN(ticksNow) ? Double.NaN : killTicks(chosen, with0, target, monster);
-						double gain = comparedGain(config.weaponComparison(), perTickGain, ticksNow, ticksOther);
-						double least = gain;
-						if (moments.size() > 1)
-						{
-							// by the damage alone: the time it takes to kill him is another in each moment
-							gain = perTickGain;
-							least = (leastOver(chosen, with0, moments, currents) - 1) * 100;
-						}
-						if (pointsAt(least, minimum) && pointsAt(gain, moments.size() > 1 ? 0 : minimum)
-							&& (moments.size() > 1 ? best == null || least > bestLeast : beats(gain, other, best)))
-						{
-							bestLeast = least;
-							best = new WeaponAdvice();
-							best.itemId = id;
-							best.alsoItemId = bolts;
-							best.gain = gain;
-							best.figure = other;
-							best.text = Double.isInfinite(gain) ? "can hit"
-								: gainText(gain) + (byTime && killsSooner(perTickGain, gain, minimum) ? " " + LOW_HP : "");
-						}
+					}
+					else if (!SetCalc.plain(loadout(with, id)))
+					{
+						continue;
+					}
+					SwitchSet.Piece[] finishedOther = finishedWith(monster, id, with, carried);
+					// a bow with no arrows to shoot is no option, nor with arrows it does not fire (dragon arrows in a Magic
+					// shortbow (i)); the Comp ogre bow fires brutal arrows
+					String kind = Weapons.ammoKind(bare.category, weapon == null ? null : weapon.name);
+					SwitchSet.Piece shot = shotAmmo(finishedOther, id);
+					if (kind != null && (shot == null
+						|| !Weapons.canFire(id, bare.category, weapon == null ? null : weapon.name, shot.itemId, shot.name)))
+					{
+						continue;
+					}
+					SetCalc.Loadout chosen = loadout(finishedOther, id);
+					if (!SetCalc.counted(chosen))
+					{
+						continue;
+					}
+					double other = SetCalc.perTick(chosen, with0, target, false);
+					if (other < 0 && target.magicUnknown)
+					{
+						withNoFigure = Math.max(withNoFigure, mostItMayDeal(chosen, with0, monster));
+						continue;
+					}
+					if (target.verzikP1)
+					{
+						other = verzikP1Rate(other, cls, chosen.speed);
+					}
+					if (target.verzikP1 && !StyleCalc.MELEE.equals(cls))
+					{
+						// ranged and magic on Verzik's first phase: no figure there (verzikP1Rate)
+						continue;
+					}
+					// nothing lands now and something would: the notice says so instead of a percentage
+					double perTickGain = current == 0 ? (other > 0 ? Double.POSITIVE_INFINITY : Double.NaN)
+						: SetCalc.gain(current, other);
+					// the time it takes to kill, where both weapons have one: what is dealt beyond the hitpoints is wasted
+					double ticksOther = Double.isNaN(ticksNow) ? Double.NaN : killTicks(chosen, with0, target, monster);
+					double gain = comparedGain(config.weaponComparison(), perTickGain, ticksNow, ticksOther);
+					double least = gain;
+					if (moments.size() > 1)
+					{
+						// by the damage alone: the time it takes to kill him is another in each moment
+						gain = perTickGain;
+						least = (leastOver(chosen, with0, moments, currents) - 1) * 100;
+					}
+					if (pointsAt(least, minimum) && pointsAt(gain, moments.size() > 1 ? 0 : minimum)
+						&& (moments.size() > 1 ? best == null || least > bestLeast : beats(gain, other, best)))
+					{
+						bestLeast = least;
+						best = new WeaponAdvice();
+						best.itemId = id;
+						best.alsoItemId = bolts;
+						best.gain = gain;
+						best.figure = other;
+						best.text = Double.isInfinite(gain) ? "can hit"
+							: gainText(gain) + (byTime && killsSooner(perTickGain, gain, minimum) ? " " + LOW_HP : "");
 					}
 				}
 				if (best != null && withNoFigure > best.figure)
@@ -3724,11 +3717,11 @@ public class CombatCheckPlugin extends Plugin
 	 * for then, chosen by the damage they add to the monster with it, under the attack prayer of its class.
 	 */
 	private SwitchSet.Piece[] finishedWith(StyleData.Monster monster, int weaponId, SwitchSet.Piece[] with,
-		List<SwitchSet.Piece> carried, boolean everyLevel)
+		List<SwitchSet.Piece> carried)
 	{
 		String combatClass = context.combatClass;
 		MissingPieces.Damage damage = wearsUnknown(client.getItemContainer(InventoryID.WORN)) ? null
-			: damage(monster, weaponId, () -> SetCalc.withPrayerOf(stats(), combatClass), everyLevel);
+			: damage(monster, weaponId, () -> SetCalc.withPrayerOf(stats(), combatClass));
 		return MissingPieces.find(combatClass, null, with, carried, true, damage).finished;
 	}
 

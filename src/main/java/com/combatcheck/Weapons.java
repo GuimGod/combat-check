@@ -108,14 +108,13 @@ final class Weapons
 	/** The rat bone weapons: the Bone mace, the Bone shortbow and the Bone staff. */
 	static boolean isRatBone(String weaponName)
 	{
-		String n = weaponName == null ? "" : weaponName.toLowerCase(Locale.ROOT);
-		return n.startsWith("bone mace") || n.startsWith("bone shortbow") || n.startsWith("bone staff");
+		return startsWith(weaponName, "bone mace") || startsWith(weaponName, "bone shortbow") || startsWith(weaponName, "bone staff");
 	}
 
 	/** The staff of the Theatre of Blood that Verzik's first phase is fought with. */
 	static boolean isDawnbringer(String weaponName)
 	{
-		return weaponName != null && weaponName.toLowerCase(Locale.ROOT).startsWith("dawnbringer");
+		return startsWith(weaponName, "dawnbringer");
 	}
 
 	/**
@@ -129,7 +128,11 @@ final class Weapons
 	 */
 	static boolean cannotAttackUncharged(String weaponName)
 	{
-		String n = weaponName == null ? "" : weaponName.toLowerCase(Locale.ROOT);
+		if (weaponName == null || !weaponName.endsWith(")"))
+		{
+			return false;
+		}
+		String n = weaponName.toLowerCase(Locale.ROOT);
 		if (n.endsWith("(inactive)") && (n.startsWith("bow of faerdhinen") || n.startsWith("crystal bow")))
 		{
 			return true;
@@ -214,5 +217,11 @@ final class Weapons
 	static boolean has(String name, String part)
 	{
 		return name != null && name.toLowerCase(Locale.ROOT).contains(part);
+	}
+
+	/** Whether the name starts so, in capitals or not: with no lower-case copy of it, as the figures ask it at every level. */
+	static boolean startsWith(String name, String prefix)
+	{
+		return name != null && name.regionMatches(true, 0, prefix, 0, prefix.length());
 	}
 }

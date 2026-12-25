@@ -201,7 +201,7 @@ final class ArchiveItems
 	/** The Ascension crossbows, which fire nothing but Ascension bolts. */
 	static boolean ascensionCrossbows(String weaponName)
 	{
-		return weaponName != null && weaponName.toLowerCase(Locale.ROOT).startsWith("ascension crossbows");
+		return Weapons.startsWith(weaponName, "ascension crossbows");
 	}
 
 	/** An Ascension bolt of any kind (plain, diamond, onyx, enchanted or not): only the Ascension crossbows fire one. */
