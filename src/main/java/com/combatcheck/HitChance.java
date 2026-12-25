@@ -23,7 +23,7 @@ final class HitChance
 	{
 		if (attackRoll < 0 || defenceRoll < 0)
 		{
-			return withRollBelowZero(attackRoll);
+			return withRollBelowZero(attackRoll, defenceRoll);
 		}
 		if (attackRoll > defenceRoll)
 		{
@@ -40,7 +40,7 @@ final class HitChance
 	{
 		if (attackRoll < 0 || defenceRoll < 0)
 		{
-			return withRollBelowZero(attackRoll);
+			return withRollBelowZero(attackRoll, defenceRoll);
 		}
 		// in double, where the squares of rolls in the millions have room to spare
 		double a = attackRoll;
@@ -89,12 +89,13 @@ final class HitChance
 	}
 
 	/**
-	 * The chance when one of the rolls is below 0, as a bonus under -64 makes it: no page has a formula for that. A positive
-	 * attack roll hardly ever misses against a negative defence roll, which is taken as never. With an attack roll of 0 or
-	 * less it can miss, and how often is not said (OSRS Wiki, Zombified Spawn).
+	 * The chance when one of the rolls is below 0, as a bonus under -64 makes it. An attack roll of 0 or less never lands
+	 * where the defence roll is not below 0 too: with a magic attack bonus of -64 or lower no spell deals damage (OSRS Wiki,
+	 * Splashing). A positive attack roll hardly ever misses against a negative defence roll, which is taken as never. With
+	 * both of them 0 or less it can miss, and how often is not said (OSRS Wiki, Zombified Spawn).
 	 */
-	private static double withRollBelowZero(long attackRoll)
+	private static double withRollBelowZero(long attackRoll, long defenceRoll)
 	{
-		return attackRoll > 0 ? 1 : Double.NaN;
+		return attackRoll > 0 ? 1 : defenceRoll >= 0 ? 0 : Double.NaN;
 	}
 }

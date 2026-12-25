@@ -99,6 +99,16 @@ public class CoxScalingTest
 		StyleData.Monster vespula = data.monster(7530);
 		assertTrue(CoxScaling.known(vespula, new CoxScaling.Raid(12, true), false));
 		assertFalse(CoxScaling.known(vespula, new CoxScaling.Raid(12, true), true));
+		// nor is the Deathly ranger's, of 155: it stays, and the most it may be grows as the Deathly mage's, 18% with five
+		StyleData.Monster ranger = data.monster(7559);
+		StyleData.Monster mage = data.monster(7560);
+		for (boolean challenge : new boolean[]{false, true})
+		{
+			CoxScaling.Raid five = new CoxScaling.Raid(5, challenge);
+			assertEquals(challenge ? 232 : 155, CoxScaling.levels(ranger, five).magic);
+			assertEquals(challenge ? 273 : 182, CoxScaling.mostMagic(ranger, five));
+			assertEquals(CoxScaling.levels(mage, five).magic, CoxScaling.mostMagic(mage, five));
+		}
 		// the Glowing crystal: no Challenge Mode growth of its Defence or hitpoints
 		Levels crystal = CoxScaling.levels(data.monster(7568), new CoxScaling.Raid(24, true));
 		Levels crystalNormal = CoxScaling.levels(data.monster(7568), new CoxScaling.Raid(24, false));

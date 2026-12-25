@@ -23,6 +23,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -1071,6 +1072,41 @@ public class PiecesTest
 	}
 
 	/**
+	 * Tumeken's shadow counts the magic attack bonus of what is worn three times, a negative one too (OSRS Wiki, Tumeken's
+	 * shadow): taken in hand with a melee set on, it lands nothing yet. Its own pieces are asked for, with no percentage, and
+	 * the other weapons are compared with it as it is once they are on: the Scythe is named where it is still the better of
+	 * the two, and nowhere else.
+	 */
+	@Test
+	public void theShadowTakenInHandWithAMeleeSetOn()
+	{
+		for (Object[] c : new Object[][]{{12223, "Vardorvis", true}, {5862, "Cerberus", true}, {GRAARDOR, "General Graardor", false},
+			{VORKATH, "Vorkath", false}, {ABYSSAL_DEMON, "Abyssal demon", false}})
+		{
+			double[] figure = new double[2];
+			for (int i = 0; i < 2; i++)
+			{
+				Game g = new Game().attack((int) c[0], (String) c[1]).wear("Tumeken's shadow").wear(i == 0 ? MELEE : MAGIC)
+					.carry(i == 0 ? MAGIC : MELEE).carry("Scythe of Vitur");
+				if (i == 1)
+				{
+					// what no magic piece takes the place of
+					g.wear("Ultor ring");
+				}
+				List<String> left = g.left();
+				assertEquals((String) c[1], i == 0 ? new HashSet<>(list(MAGIC)) : new HashSet<>(), new HashSet<>(left));
+				assertEquals(Double.NaN, g.gain(), 0);
+				g.weaponNotice = true;
+				g.pass(20);
+				CombatCheckPlugin.WeaponAdvice advice = g.plugin.weaponAdvice();
+				assertEquals((String) c[1], (boolean) c[2] ? Game.id("Scythe of Vitur") : -1, advice == null ? -1 : advice.itemId);
+				figure[i] = advice == null ? 0 : advice.gain;
+			}
+			assertEquals((String) c[1], figure[1], figure[0], 1e-9);
+		}
+	}
+
+	/**
 	 * Nor is how the Deathly ranger's Magic level grows with a party, which magic is rolled against and the Twisted bow
 	 * goes by: any other bow has its percentage.
 	 */
@@ -1093,6 +1129,43 @@ public class PiecesTest
 			Game g = new Game().attack(7559, "Deathly ranger").wear("Sanguinesti staff").carry(ANCESTRAL).chambers(party, false);
 			assertEquals(list(ANCESTRAL), g.left());
 			assertEquals("a party of " + party + ": " + g.gain(), party == 1, g.gain() > 0);
+		}
+	}
+
+	/**
+	 * With no figure for the Twisted bow or a staff there, no third weapon is named in the place of a carried one that may be
+	 * the best. It is when it deals more than they do at any Magic level the monster may have.
+	 */
+	@Test
+	public void noThirdWeaponInThePlaceOfOneWithNoFigure()
+	{
+		String crossbow = "Zaryte crossbow";
+		String rapier = "Ghrazi rapier";
+		String scythe = "Scythe of Vitur";
+		String shadow = "Tumeken's shadow";
+		Object[][] cases = {
+			// the monster, the weapons carried, the one named alone and the one with a party
+			{7559, "Deathly ranger", new String[]{"Twisted bow", crossbow}, "Twisted bow", null},
+			{7559, "Deathly ranger", new String[]{crossbow}, null, crossbow},
+			{7559, "Deathly ranger", new String[]{shadow, rapier}, shadow, null},
+			{7559, "Deathly ranger", new String[]{rapier}, rapier, rapier},
+			{7552, "Great Olm", new String[]{"Twisted bow", crossbow}, crossbow, crossbow},
+			{7532, "Vespula", new String[]{shadow, scythe}, scythe, scythe},
+		};
+		for (Object[] c : cases)
+		{
+			// with ten the crossbow deals more than the Twisted bow with the least level, and less than it with the most
+			for (int party : new int[]{1, 5, 10})
+			{
+				Game g = new Game().attack((int) c[0], (String) c[1]).wear(RANGED).wear("Bow of Faerdhinen", "Dragon arrow")
+					.carry(MELEE).carry(MAGIC).carry((String[]) c[2]).carry("Ruby dragon bolts (e)").chambers(party, false);
+				g.weaponNotice = true;
+				g.pass(20);
+				CombatCheckPlugin.WeaponAdvice other = g.plugin.weaponAdvice();
+				String named = (String) c[party == 1 ? 3 : 4];
+				assertEquals(what(c) + ", " + Arrays.toString((String[]) c[2]) + ", a party of " + party,
+					named == null ? -1 : Game.id(named), other == null ? -1 : other.itemId);
+			}
 		}
 	}
 

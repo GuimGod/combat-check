@@ -106,7 +106,7 @@ final class CoxScaling
 		{
 			int others = raid.partySize - 1;
 			int root = (int) Math.sqrt(others);
-			int offence = 7 * root + others;
+			int offence = offence(raid);
 			int defence = root + 7 * others / 10;
 			// Tekton's Magic grows as his Defence: the example of the talk page
 			int magic = tekton ? defence : offence;
@@ -125,6 +125,22 @@ final class CoxScaling
 			}
 		}
 		return l;
+	}
+
+	/** The percent a party adds to what a monster attacks with, most of the monsters' Magic included. */
+	private static int offence(Raid raid)
+	{
+		int others = raid.partySize - 1;
+		return 7 * (int) Math.sqrt(others) + others;
+	}
+
+	/**
+	 * The most the Magic level may be where {@link #known} says that no page gives it: grown as most of the monsters' is. The
+	 * least is what {@link #levels} leaves, the one for one player.
+	 */
+	static int mostMagic(StyleData.Monster m, Raid raid)
+	{
+		return plus(plus(m.magicLevel, offence(raid)), raid.challengeMode ? 50 : 0);
 	}
 
 	private static int partyHitpoints(StyleData.Monster m, int partySize)

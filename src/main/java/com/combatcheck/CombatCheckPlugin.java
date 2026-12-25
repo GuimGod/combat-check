@@ -3512,6 +3512,8 @@ public class CombatCheckPlugin extends Plugin
 		WeaponAdvice best = null;
 		// the least gain of the best one over the moments
 		double bestLeast = Double.NaN;
+		// the most that a carried weapon with no figure may deal (mostItMayDeal)
+		double withNoFigure = -1;
 		double minimum = minimumGain(config.weaponMinimumGain());
 		List<Integer> seen = new ArrayList<>();
 		// the NPC itself, for the forms that pray against a class (Akkha): the table's row may be another id of it
@@ -3620,6 +3622,11 @@ public class CombatCheckPlugin extends Plugin
 						continue;
 					}
 					double other = SetCalc.perTick(chosen, with0, target, false);
+					if (other < 0 && target.magicUnknown)
+					{
+						withNoFigure = Math.max(withNoFigure, mostItMayDeal(chosen, with0, monster));
+						continue;
+					}
 					if (target.verzikP1)
 					{
 						other = verzikP1Rate(other, cls, chosen.speed);
@@ -3654,6 +3661,11 @@ public class CombatCheckPlugin extends Plugin
 							: gainText(gain) + (byTime && killsSooner(perTickGain, gain, minimum) ? " " + LOW_HP : "");
 					}
 				}
+				if (withNoFigure > (best == null ? current : best.figure))
+				{
+					// the best one may be the one with no figure: none is named in its place
+					return null;
+				}
 			}
 		}
 		finally
@@ -3661,6 +3673,18 @@ public class CombatCheckPlugin extends Plugin
 			context = mine;
 		}
 		return best;
+	}
+
+	/**
+	 * The most a weapon may deal to a monster of the Chambers of Xeric whose Magic level no page gives for the party: magic is
+	 * rolled against the least that level may be, and the Twisted bow goes by the most.
+	 */
+	private double mostItMayDeal(SetCalc.Loadout l, SetCalc.Player p, StyleData.Monster monster)
+	{
+		SetCalc.Target t = target(monster);
+		t.magicUnknown = false;
+		t.tbowMagic = Math.max(t.tbowMagic, CoxScaling.mostMagic(monster, raid));
+		return SetCalc.perTick(l, p, t, false);
 	}
 
 	/**

@@ -217,12 +217,21 @@ public class HitChanceTest
 		assertEquals(0.99 / 1.09, HitChance.confliction(9, 0), CLOSE);
 	}
 
+	/** OSRS Wiki, Splashing: with a magic attack bonus of -64 or lower no spell deals damage. */
 	@Test
-	public void aNegativeAttackRollHasNoKnownChance()
+	public void aNegativeAttackRollNeverLands()
 	{
 		for (Chance chance : ALL)
 		{
-			for (long defenceRoll : new long[]{-20_000, -1, 0, 1, 20_000})
+			for (long defenceRoll : new long[]{0, 1, 20_000, 3_000_000})
+			{
+				assertEquals(0, chance.of(roll(99, -64), defenceRoll), 0);
+				assertEquals(0, chance.of(roll(99, -65), defenceRoll), 0);
+				assertEquals(0, chance.of(-1, defenceRoll), 0);
+				assertEquals(0, chance.of(-3_000_000, defenceRoll), 0);
+			}
+			// both below 0: it can land, and how often is not said
+			for (long defenceRoll : new long[]{-1, -20_000})
 			{
 				assertUnknown(chance.of(-1, defenceRoll));
 				assertUnknown(chance.of(-20_000, defenceRoll));

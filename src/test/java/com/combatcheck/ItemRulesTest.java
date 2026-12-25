@@ -39,7 +39,7 @@ public class ItemRulesTest
 
 	/**
 	 * The Dawnbringer on Verzik, in her first phase never missing and not limited by her shield, and the rat bone weapons,
-	 * 10 more on each max hit, on the rats (tools/gen_own_rules.py, own_rules_sets.tsv).
+	 * 10 more on each max hit, on the rats (own_rules_sets.tsv).
 	 */
 	@Test
 	public void theDawnbringerAndTheRatBoneWeapons() throws IOException
