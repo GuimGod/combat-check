@@ -173,7 +173,7 @@ final class BankHint
 		Result best = null;
 		for (Candidate c : candidates)
 		{
-			if (!SetCalc.plain(c.loadout))
+			if (!SetCalc.plain(c.loadout) || !SetCalc.counted(c.loadout))
 			{
 				continue;
 			}

@@ -915,23 +915,63 @@ public class PieceChoiceTest
 		assertEquals(Math.max(figures[0], figures[1]), figures[2], 1e-9);
 	}
 
-	/** The Blue Moon set's melee attacks are an estimate, for the pieces alone: next to it no other weapon is pointed at. */
+	/**
+	 * Another weapon is counted with the pieces that are asked for once it is in hand, and those are chosen over all the levels
+	 * of a potion: the whip on a Blue dragon with the Bellator ring, at the levels at which the Ultor ring deals more too.
+	 */
+	@Test
+	public void theOtherWeaponsPiecesOverThePotion()
+	{
+		boolean less = false;
+		for (int boost = 1; boost < 20; boost++)
+		{
+			PiecesTest.Game g = whip(265, "Blue dragon").wear("Torag's hammers").carry("Abyssal whip", "Bellator ring");
+			double figure = after(g, boost).figure;
+			g = whip(265, "Blue dragon").wear("Bellator ring").carry("Ultor ring", "Scythe of Vitur");
+			assertEquals("+" + boost, inHand(after(g, boost)), figure, 1e-9);
+			less |= figure < inHand(after(whip(265, "Blue dragon").carry("Scythe of Vitur"), boost));
+		}
+		assertTrue(less);
+	}
+
+	/** The weapon pointed at after a while with a potion on, and what it says the one in hand deals. */
+	private static CombatCheckPlugin.WeaponAdvice after(PiecesTest.Game g, int boost)
+	{
+		g.boost = boost;
+		g.weaponNotice = true;
+		g.pass(20);
+		return g.plugin.weaponAdvice();
+	}
+
+	private static double inHand(CombatCheckPlugin.WeaponAdvice a)
+	{
+		return a.figure / (1 + a.gain / 100);
+	}
+
+	/**
+	 * The Blue Moon set's melee attacks are an estimate, for the pieces alone: next to it no other weapon is pointed at, in the
+	 * inventory or in the bank.
+	 */
 	@Test
 	public void noOtherWeaponNextToAnEstimate()
 	{
 		int iceBlitz = 42;
-		PiecesTest.Game[] games = new PiecesTest.Game[3];
-		for (int i = 0; i < games.length; i++)
+		for (boolean bank : new boolean[]{false, true})
 		{
-			games[i] = blueMoonSpear(7799, "Ammonite Crab", iceBlitz).wear(PiecesTest.MAGIC).carry("Tumeken's shadow");
-			games[i].weaponNotice = true;
-		}
-		games[1].wear(BLUE_MOON);
-		games[2].carry(BLUE_MOON);
-		for (int i = 0; i < games.length; i++)
-		{
-			games[i].pass(20);
-			assertEquals("" + i, i == 0, games[i].plugin.weaponAdvice() != null);
+			PiecesTest.Game[] games = new PiecesTest.Game[3];
+			for (int i = 0; i < games.length; i++)
+			{
+				games[i] = blueMoonSpear(7799, "Ammonite Crab", iceBlitz).wear(PiecesTest.MAGIC);
+				games[i].weaponNotice = true;
+			}
+			games[1].wear(BLUE_MOON);
+			games[2].carry(BLUE_MOON);
+			for (int i = 0; i < games.length; i++)
+			{
+				(bank ? games[i].bank("Tumeken's shadow") : games[i].carry("Tumeken's shadow")).pass(20);
+				assertEquals(i + (bank ? ", the bank" : ""), i == 0,
+					(bank ? games[i].plugin.bankAdvice() : games[i].plugin.weaponAdvice()) != null);
+			}
 		}
 	}
 

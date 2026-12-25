@@ -46,6 +46,7 @@ import net.runelite.api.Player;
 import net.runelite.api.Prayer;
 import net.runelite.api.Skill;
 import net.runelite.api.WorldView;
+import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.MenuOptionClicked;
@@ -217,6 +218,7 @@ public class PiecesTest
 		boolean takeOffPieces = true;
 		boolean missingPieces = true;
 		boolean weaponNotice;
+		boolean byTimeToKill;
 		boolean showDefence;
 
 		final Player me = fake(Player.class, (m, a) -> m.equals("getInteracting") ? target
@@ -261,6 +263,12 @@ public class PiecesTest
 					public boolean weaponNotice()
 					{
 						return weaponNotice;
+					}
+
+					@Override
+					public WeaponComparison weaponComparison()
+					{
+						return byTimeToKill ? WeaponComparison.TIME_TO_KILL : WeaponComparison.DAMAGE_PER_SECOND;
 					}
 
 					@Override
@@ -471,7 +479,21 @@ public class PiecesTest
 			return this;
 		}
 
-		/** The style of the weapon in hand, by its position. */
+		/** The weapons of the bank, last seen open. */
+		Game bank(String... weapons)
+		{
+			try
+			{
+				((BankHint.Memory) field(CombatCheckPlugin.class, "bank").get(plugin))
+					.bank(Arrays.stream(weapons).map(Game::id).collect(Collectors.toList()));
+			}
+			catch (ReflectiveOperationException e)
+			{
+				throw new AssertionError(e);
+			}
+			return this;
+		}
+
 		/** A special attack counted on the monster attacked. */
 		void special(SpecialWeapon weapon, int hit)
 		{
@@ -502,6 +524,7 @@ public class PiecesTest
 			}
 		}
 
+		/** The style of the weapon in hand, by its position. */
 		Game style(int position)
 		{
 			varps.put(VarPlayerID.COM_MODE, position);
@@ -526,14 +549,28 @@ public class PiecesTest
 		Game attack(int id, String name, String option, boolean follower)
 		{
 			npcs.clear();
-			NPC npc = fake(NPC.class, (m, a) -> m.equals("getId") ? id : m.equals("getName") ? name : m.equals("getIndex") ? 7
+			target = near(id, name, option, follower, 1);
+			return this;
+		}
+
+		/** Another monster right behind the one attacked, in an area where a weapon can hit both. */
+		Game behind(int id, String name)
+		{
+			varbits.put(VarbitID.MULTIWAY_INDICATOR, 1);
+			near(id, name, "Attack", false, 2);
+			return this;
+		}
+
+		private NPC near(int id, String name, String option, boolean follower, int tiles)
+		{
+			NPC npc = fake(NPC.class, (m, a) -> m.equals("getId") ? id : m.equals("getName") ? name
+				: m.equals("getIndex") ? 6 + tiles : m.equals("getWorldArea") ? new WorldArea(3200 + tiles, 3200, 1, 1, 0)
 				: m.equals("getHealthRatio") ? bar : m.equals("getHealthScale") ? bar < 0 ? -1 : 100
 				: m.equals("getAnimation") ? -1 : m.equals("getTransformedComposition")
 				? fake(NPCComposition.class, (n, b) -> n.equals("isFollower") ? follower
 				: n.equals("getActions") ? new String[]{null, option} : NONE) : NONE);
 			npcs.add(npc);
-			target = npc;
-			return this;
+			return npc;
 		}
 
 		/** The monster attacked says something. */
@@ -884,6 +921,17 @@ public class PiecesTest
 				g.pass(20);
 				String style = g.plugin.advice().text;
 				assertTrue(raid + ": " + style, known ? style.matches("Chop \\(slash\\) \\+\\d+%") : style.equals("Chop (slash)"));
+				// the Obligator's two attacks are compared by what each deals: on the Smash, the Thrust is told
+				g = new Game().style(2).attack(7540, "Tekton").wearUnknown(ArchiveItems.OBLIGATOR, "Obligator", SwitchSet.WEAPON)
+					.wear(MELEE).chambers(party, challenge);
+				g.pass(20);
+				style = g.plugin.advice().text;
+				assertEquals(raid, "Thrust (crush, Aggressive)" + (known ? " +34%" : ""), style);
+				// the one behind counts too: on a Deathly ranger, whose levels for melee are known, a Scavenger beast's are not
+				g = new Game().style(2).attack(7559, "Deathly ranger").behind(7548, "Scavenger beast")
+					.wearUnknown(ArchiveItems.OBLIGATOR, "Obligator", SwitchSet.WEAPON).wear(MELEE).chambers(party, challenge);
+				g.pass(20);
+				assertEquals(raid + ": " + g.plugin.advice().text, party == 1, g.plugin.advice().text.contains("%"));
 				g = new Game().style(1).attack(7540, "Tekton").wear("Abyssal whip").carry("Scythe of Vitur").chambers(party, challenge);
 				g.weaponNotice = true;
 				g.pass(20);
@@ -904,6 +952,8 @@ public class PiecesTest
 			{7568, "Glowing crystal", "Twisted bow", "Scythe of Vitur"},
 			{7538, "Vespine soldier", "Abyssal whip", "Bow of Faerdhinen"},
 			{7530, "Vespula", "Abyssal whip", "Bow of Faerdhinen"},
+			// nor does it matter that the bow's own figure needs the level
+			{7530, "Vespula", "Abyssal whip", "Twisted bow"},
 		};
 		for (Object[] c : cases)
 		{
@@ -1010,6 +1060,8 @@ public class PiecesTest
 					{
 						assertEquals(what, "Def ?", line.head);
 						assertEquals(what, "Def ?", above);
+						// with a magic weapon in hand the line is of the Magic level, which this one does not lower
+						assertEquals(what, null, g.wear("Kodai wand").next().plugin.defenceLine());
 					}
 				}
 			}
@@ -1151,22 +1203,119 @@ public class PiecesTest
 			{7559, "Deathly ranger", new String[]{rapier}, rapier, rapier},
 			{7552, "Great Olm", new String[]{"Twisted bow", crossbow}, crossbow, crossbow},
 			{7532, "Vespula", new String[]{shadow, scythe}, scythe, scythe},
+			// in Challenge Mode the Twisted bow may deal more than the bow in hand, and never more than the Scythe
+			{7532, "Vespula", new String[]{"Twisted bow", scythe}, scythe, scythe},
 		};
 		for (Object[] c : cases)
 		{
-			// with ten the crossbow deals more than the Twisted bow with the least level, and less than it with the most
-			for (int party : new int[]{1, 5, 10})
+			for (boolean challenge : new boolean[]{false, true})
 			{
-				Game g = new Game().attack((int) c[0], (String) c[1]).wear(RANGED).wear("Bow of Faerdhinen", "Dragon arrow")
-					.carry(MELEE).carry(MAGIC).carry((String[]) c[2]).carry("Ruby dragon bolts (e)").chambers(party, false);
-				g.weaponNotice = true;
-				g.pass(20);
-				CombatCheckPlugin.WeaponAdvice other = g.plugin.weaponAdvice();
-				String named = (String) c[party == 1 ? 3 : 4];
-				assertEquals(what(c) + ", " + Arrays.toString((String[]) c[2]) + ", a party of " + party,
-					named == null ? -1 : Game.id(named), other == null ? -1 : other.itemId);
+				// with ten the crossbow deals more than the Twisted bow with the least level, and less than it with the most
+				for (int party : new int[]{1, 5, 10})
+				{
+					Game g = new Game().attack((int) c[0], (String) c[1]).wear(RANGED).wear("Bow of Faerdhinen", "Dragon arrow")
+						.carry(MELEE).carry(MAGIC).carry((String[]) c[2]).carry("Ruby dragon bolts (e)").chambers(party, challenge);
+					g.weaponNotice = true;
+					g.pass(20);
+					CombatCheckPlugin.WeaponAdvice other = g.plugin.weaponAdvice();
+					String named = (String) c[party == 1 ? 3 : 4];
+					assertEquals(what(c) + ", " + Arrays.toString((String[]) c[2]) + ", a party of " + party
+						+ (challenge ? ", Challenge Mode" : ""), named == null ? -1 : Game.id(named), other == null ? -1 : other.itemId);
+				}
 			}
 		}
+	}
+
+	/**
+	 * Where the best one of the class in hand may deal less than a carried one with no figure, one of another class is named
+	 * that deals more than that one may.
+	 */
+	@Test
+	public void aWeaponOfAnotherClassAboveOneWithNoFigure()
+	{
+		for (boolean challenge : new boolean[]{false, true})
+		{
+			Game g = new Game().attack(7532, "Vespula").wear(RANGED).wear("Karil's crossbow", "Dragon arrow").carry(MELEE)
+				.carry("Twisted bow", "Bow of Faerdhinen", "Scythe of Vitur").chambers(5, challenge);
+			g.weaponNotice = true;
+			g.pass(20);
+			// in Challenge Mode alone the Twisted bow may deal more than the other bow; it never deals more than the Scythe
+			assertEquals(Game.id(challenge ? "Scythe of Vitur" : "Bow of Faerdhinen"), g.plugin.weaponAdvice().itemId);
+		}
+	}
+
+	/**
+	 * A thrown dart lands nothing over melee armour with a bonus of -64 or less, and does with other pieces on: it is compared
+	 * with them, and the shadow, whose figure needs a level no page gives for the party, is not pointed at.
+	 */
+	@Test
+	public void aWeaponThatLandsNothingUntilItsPiecesAreOn()
+	{
+		String[] ranged = {"Masori mask (f)", "Masori body (f)", "Masori chaps (f)", "Necklace of anguish"};
+		for (int party : new int[]{1, 5})
+		{
+			Game g = new Game().attack(7559, "Deathly ranger").wear("Dragon dart").wear(MELEE).wear("Justiciar chestguard",
+				"Justiciar legguards", "Avernic defender", "Amulet of rancour", "Ferocious gloves");
+			g.weaponNotice = true;
+			assertTrue(Arrays.stream(g.worn).filter(i -> i != 0).map(i -> STATS.get(i).getEquipment().getArange()).sum() <= -64);
+			g.carry("Tumeken's shadow").carry(ranged).carry(MAGIC).chambers(party, false).pass(20);
+			assertTrue("" + g.left(), g.left().containsAll(list(ranged)));
+			assertEquals("a party of " + party, party == 1, g.plugin.weaponAdvice() != null);
+		}
+	}
+
+	/** By the time it takes to kill too, a weapon in hand that lands nothing as worn is compared with its pieces on. */
+	@Test
+	public void theTimeToKillWithTheShadowTakenInHandWithAMeleeSetOn()
+	{
+		double[] gain = new double[2];
+		for (int i = 0; i < gain.length; i++)
+		{
+			Game g = new Game().attack(7568, "Glowing crystal").wear("Tumeken's shadow").wear(MELEE)
+				.carry("Ghrazi rapier", "Scythe of Vitur").carry(MAGIC);
+			g.weaponNotice = g.byTimeToKill = true;
+			for (int p = 0; p < i * MAGIC.length; p++)
+			{
+				g.equip(MAGIC[p]);
+			}
+			g.pass(20);
+			assertEquals(Game.id("Ghrazi rapier"), g.plugin.weaponAdvice().itemId);
+			gain[i] = g.plugin.weaponAdvice().gain;
+		}
+		assertEquals(gain[1], gain[0], 1e-9);
+	}
+
+	/**
+	 * Nothing in the bank "can hit" in place of a weapon that only waits for its pieces: the shadow taken in hand with a melee
+	 * set on. In place of a whip, which does not reach Zulrah, it does.
+	 */
+	@Test
+	public void aWeaponOfTheBankThatCanHit()
+	{
+		Game g = new Game().attack(12223, "Vardorvis").wear("Tumeken's shadow").wear(MELEE).carry(MAGIC).bank("Sanguinesti staff");
+		g.pass(20);
+		assertEquals(null, g.plugin.bankAdvice());
+		g = new Game().attack(2042, "Zulrah").wear("Abyssal whip").wear(MELEE).carry(MAGIC).bank("Sanguinesti staff");
+		g.pass(20);
+		assertEquals("can hit", g.plugin.bankAdvice().text);
+	}
+
+	/** An attack prayer left on from another style is not read as a better weapon: each is counted with the one of its own. */
+	@Test
+	public void theOtherWeaponWhateverPrayerIsOn()
+	{
+		double[] gain = new double[2];
+		for (int i = 0; i < gain.length; i++)
+		{
+			Game g = graardor().style(1).wear(MELEE).wear("Abyssal whip").carry("Ghrazi rapier");
+			g.varbits.put(VarbitID.KR_KNIGHTWAVES_STATE, 8);
+			g.prayers.add(i == 0 ? Prayer.PIETY : Prayer.RIGOUR);
+			g.weaponNotice = true;
+			g.pass(20);
+			assertEquals(Game.id("Ghrazi rapier"), g.plugin.weaponAdvice().itemId);
+			gain[i] = g.plugin.weaponAdvice().gain;
+		}
+		assertEquals(gain[0], gain[1], 1e-9);
 	}
 
 	/**
