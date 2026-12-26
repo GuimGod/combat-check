@@ -299,18 +299,14 @@ final class ReportWindow
 				{
 					if (went && going.equals(words.getText()))
 					{
-						// that one is told: the next one starts empty, on the fight of its own click
+						// that one is told: the next one starts empty, on the fight of its own click. Words added on its way have not gone
+						// yet: they stay, and the button is on for them
 						words.setText("");
 					}
 					said.setForeground(went ? GOOD : BAD);
 					said.setText(went ? "Sent. Thank you." : "It did not go. Try again, or use one of the other two.");
 					sending[0] = false;
 					light.run();
-					if (went)
-					{
-						// that one is sent: on again when something else is written
-						send.setEnabled(false);
-					}
 				}
 			});
 		});
