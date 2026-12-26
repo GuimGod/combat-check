@@ -3999,7 +3999,7 @@ public class CombatCheckPlugin extends Plugin
 
 	/**
 	 * Whether the weapon shoots the quiver's ammunition instead of what is in the slot: it fires the quiver's and not the
-	 * slot's ({@link Weapons#canFire}, by the item where the calculator lists it). Ammunition of the right word that the
+	 * slot's ({@link Weapons#canFire}, by the item where the OSRS Wiki lists it). Ammunition of the right word that the
 	 * weapon cannot fire does not hold the quiver back: the Ascension crossbows with Ruby dragon bolts (e) in the slot
 	 * shoot the Diamond ascension bolts (e) of the quiver.
 	 */
@@ -4193,7 +4193,7 @@ public class CombatCheckPlugin extends Plugin
 		SwitchSet.Piece ammo = shotAmmo(pieces, weaponId);
 		SwitchSet.Piece inHand = pieces.length > SwitchSet.WEAPON ? pieces[SwitchSet.WEAPON] : null;
 		// ammunition the weapon does not shoot gives it nothing: bolts under a bow, arrows under a crossbow, arrows above
-		// the bow's tier (the calculator's list: Weapons.canFire), anything under a bow that makes its own arrows
+		// the bow's tier (the OSRS Wiki's list: Weapons.canFire), anything under a bow that makes its own arrows
 		if (ammo != null && Weapons.ammoKind(data.category(weaponId), inHand == null ? null : inHand.name) != null
 			&& !Weapons.canFire(weaponId, data.category(weaponId), inHand == null ? null : inHand.name, ammo.itemId, ammo.name))
 		{
