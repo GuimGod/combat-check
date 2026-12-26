@@ -497,6 +497,47 @@ public class MonsterRulesTest
 		}
 	}
 
+	/** OSRS Wiki, Phosani's Nightmare: crush always deals its max hit to the husks and the weakened parasites. */
+	@Test
+	public void crushDealsItsMaxHitToPhosanisHusksAndWeakenedParasites()
+	{
+		for (int npcId : new int[]{9466, 9467, 9469})
+		{
+			assertTrue("npc " + npcId, MonsterRules.takesMaxHit(npcId, "crush", false));
+			for (String type : new String[]{"stab", "slash", "ranged", "magic", null})
+			{
+				assertFalse("npc " + npcId + ", " + type, MonsterRules.takesMaxHit(npcId, type, true));
+			}
+		}
+		// the parasite not weakened, and those of the Nightmare of a group, whose pages say nothing of it
+		for (int npcId : new int[]{9468, 9452, 9453, 9454, 9455, 9465, 9470, 0, -1})
+		{
+			assertFalse("npc " + npcId, MonsterRules.takesMaxHit(npcId, "crush", false));
+		}
+	}
+
+	/** OSRS Wiki, Baboon: every attack lands its max hit on Ba-Ba's baboons; not on those of the Path of Apmeken. */
+	@Test
+	public void everyAttackDealsItsMaxHitToBaBasBaboons()
+	{
+		for (String type : new String[]{"stab", "slash", "crush", "ranged", "magic"})
+		{
+			assertTrue(type, MonsterRules.takesMaxHit(11781, type, false));
+			assertFalse(type, MonsterRules.takesMaxHit(11780, type, false));
+			assertFalse(type, MonsterRules.takesMaxHit(11716, type, false));
+		}
+	}
+
+	/** The doused corpse is one of them. */
+	@Test
+	public void aDousedCorpseIsOneThatTakesMaxHits()
+	{
+		assertTrue(MonsterRules.takesMaxHit(16688, "crush", false));
+		assertTrue(MonsterRules.takesMaxHit(16688, "ranged", true));
+		assertFalse(MonsterRules.takesMaxHit(16688, "ranged", false));
+		assertFalse(MonsterRules.takesMaxHit(16688, "slash", false));
+	}
+
 	/** OSRS Wiki, Corpse (Xarth): 40% of the max hit, rounded down, for water before it is doused and for fire after. */
 	@Test
 	public void theSpellThatChangesACorpseHasALeastHit()

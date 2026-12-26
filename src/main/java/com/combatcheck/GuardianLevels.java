@@ -5,7 +5,9 @@
 package com.combatcheck;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The Archive Guardian's Defence and Magic by the damage it took on the ground: "Once returning to the air, the boss will
@@ -13,21 +15,60 @@ import java.util.Map;
  * boss will take the lower value. Defence = 260 - (130 * damage / grounded_base_hp), Magic = 250 + (125 * damage /
  * grounded_base_hp)" (OSRS Wiki, The Fractured Archive/Strategies, 2026-12-23). They are counted on the
  * ground already, by the health it has left there, which goes on from one landing to the next.
+ * <p>
+ * And whether it stays in the air to the end: "Once its true health reaches 33%, the enrage phase of the fight begins", in
+ * which, its shield broken, "the Guardian will continue to levitate" (the same page), with the form it has on the ground.
  */
 final class GuardianLevels
 {
-	/** On the ground, where it can lose its own health (in the air, 16659, only its shield's). */
+	/** On the ground, where it can lose its own health; in its enrage in the air too. */
 	static final int GROUND = 16660;
+	/** In the air, where it loses only its shield's. */
+	static final int FLIGHT = 16659;
+	/** Its enrage: so much of its own health, in percent, or less. */
+	private static final int ENRAGE = 33;
 
 	/** The health each one has left on the ground, {now, most}, as last seen. */
 	private final Map<Object, int[]> left = new HashMap<>();
+	/** Those seen in the air, until the health they came back with is known. */
+	private final Set<Object> flew = new HashSet<>();
+	/** Those that do not land any more. */
+	private final Set<Object> aloft = new HashSet<>();
 
-	/** Its health seen on the ground: {@code now} of {@code most}; nothing when the bar is not known (0). */
-	void health(Object npc, int npcId, int now, int most)
+	/** It is in the air, with its shield. */
+	void flies(Object npc)
 	{
-		if (npcId == GROUND && now > 0 && most > 0)
+		flew.add(npc);
+	}
+
+	/** Whether it is in the air to the end, on its own health: out of reach of melee but a polearm's, as in flight. */
+	boolean aloft(Object npc)
+	{
+		return aloft.contains(npc);
+	}
+
+	/**
+	 * Its health with the form it has on the ground: {@code now} of {@code most}, 0 or less while it is not shown. The game's
+	 * boss health bar ({@code exact}) shows it as soon as the Guardian is back; the bar above it, only after a hit.
+	 */
+	void health(Object npc, int npcId, int now, int most, boolean exact)
+	{
+		if (npcId != GROUND)
 		{
-			left.put(npc, new int[]{Math.min(now, most), most});
+			return;
+		}
+		int[] before = left.get(npc);
+		int[] seen = now > 0 && most > 0 ? new int[]{Math.min(now, most), most} : null;
+		if (seen != null)
+		{
+			left.put(npc, seen);
+		}
+		// it can be taken to 33% on the ground too, where it is in reach until it takes off: what tells is the health it came
+		// back with or, where that is not shown at once, the one it took off with
+		int[] back = seen != null && exact || before == null ? seen : before;
+		if (back != null && flew.remove(npc) && back[0] * 100L <= back[1] * (long) ENRAGE)
+		{
+			aloft.add(npc);
 		}
 	}
 
@@ -66,10 +107,14 @@ final class GuardianLevels
 	void forget(Object npc)
 	{
 		left.remove(npc);
+		flew.remove(npc);
+		aloft.remove(npc);
 	}
 
 	void clear()
 	{
 		left.clear();
+		flew.clear();
+		aloft.clear();
 	}
 }

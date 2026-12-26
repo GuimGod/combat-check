@@ -14,6 +14,8 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.api.gameval.VarbitID;
 import org.junit.Test;
 
 /**
@@ -120,6 +122,30 @@ public class BulwarkTest
 		whip.category = "Whip";
 		whip.styles = k.loadout.styles;
 		assertNull(SetCalc.bulwarkSpec(whip, k.player, k.target));
+	}
+
+	/**
+	 * A hit kills a Flower (10 hitpoints) and Scurrius's Giant rats (15), and is counted as their hitpoints, in Shield Bash as in
+	 * an ordinary attack: on the one fought the first of the two hits.
+	 */
+	@Test
+	public void shieldBashOnWhatAHitKills()
+	{
+		assertEquals("Spec: 10.0 (max 10)", bash(8584, "Flower").plugin.bulwarkSpecLine());
+		assertEquals("Spec: 15.0 (max 15)", bash(7223, "Giant rat").plugin.bulwarkSpecLine());
+		PiecesTest.Game g = bash(7222, "Scurrius").behind(7223, "Giant rat");
+		g.varbits.put(VarbitID.MULTIWAY_INDICATOR, 1);
+		g.pass(20);
+		String line = g.plugin.bulwarkSpecLine();
+		assertTrue(line, line.startsWith("Spec 2 targets: ") && line.endsWith("), others 15.0 (max 15)"));
+	}
+
+	private static PiecesTest.Game bash(int id, String name)
+	{
+		PiecesTest.Game g = new PiecesTest.Game().style(0).attack(id, name).wear("Dinh's bulwark").wear(PiecesTest.MELEE);
+		g.varps.put(VarPlayerID.SA_ENERGY, 1000);
+		g.pass(20);
+		return g;
 	}
 
 	/**

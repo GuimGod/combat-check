@@ -840,6 +840,7 @@ final class SetEffects
 		l.berserkerNecklace = WornSets.berserkerNecklace(names);
 		l.dizanaQuiver = dizanaQuiver(names);
 		l.conflictionGauntlets = names != null && names.stream().anyMatch(n -> n != null && n.equalsIgnoreCase("Confliction gauntlets"));
+		l.brimstoneRing = names != null && names.stream().anyMatch(n -> n != null && n.equalsIgnoreCase("Brimstone ring"));
 		l.elementalAmulet = elementalAmulet(names);
 		l.chaosGauntlets = WornSets.chaosGauntlets(names);
 		l.bloodMoonSet = hasStart(names, BLOOD_MOON[1]) && wholeMoonsSet(BLOOD_MOON, BLOOD_MOON[1], names);

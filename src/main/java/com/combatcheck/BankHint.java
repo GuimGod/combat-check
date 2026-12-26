@@ -5,6 +5,7 @@
 package com.combatcheck;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -24,6 +25,8 @@ final class BankHint
 {
 	/** The minimum gain by default, in percent. */
 	static final double DEFAULT_MINIMUM = 10;
+	/** The ticks an attack prayer still counts once it is off: the slowest weapon's attack, the Dark bow's. */
+	static final int PRAYER_TICKS = 9;
 
 	private BankHint()
 	{
@@ -105,6 +108,28 @@ final class BankHint
 		return with;
 	}
 
+	/**
+	 * What the figures of the fight go by besides the items worn: the player's levels, attack prayers and fragments, the
+	 * monster's levels, its magic defence, which the Eye of Ayak's special attack takes down, and what the place adds to
+	 * it, and the ammunition in Dizana's quiver. Hitpoints change with every hit, so they are here only where a figure
+	 * goes by them: with ruby bolts (e) on, the monster's and whether the player has the 10 their effect takes; with a
+	 * piece of Dharok's on, the player's.
+	 */
+	static List<Object> fight(SetCalc.Player p, SetCalc.Target t, SwitchSet.Piece[] worn, SwitchSet.Piece quiverAmmo)
+	{
+		boolean ruby = quiverAmmo != null && SetCalc.boltKind(quiverAmmo.name) == SetCalc.RUBY;
+		boolean dharoks = false;
+		for (SwitchSet.Piece piece : worn)
+		{
+			ruby |= piece != null && SetCalc.boltKind(piece.name) == SetCalc.RUBY;
+			dharoks |= piece != null && piece.name != null && piece.name.startsWith("Dharok's ");
+		}
+		return Arrays.asList(p.attack, p.strength, p.ranged, p.magic, p.prayerAttack, p.prayerStrength, p.prayerRanged,
+			p.prayerRangedStrength, p.prayerMagic, p.prayerMagicDamage, p.fragments, t.defenceLevel, t.magicLevel, t.magic,
+			t.tbowMagic, t.onTask, t.inWilderness, quiverAmmo == null ? 0 : quiverAmmo.itemId, ruby ? t.hitpointsNow : 0,
+			ruby && p.hitpoints >= 10, dharoks ? p.hitpoints : 0);
+	}
+
 	/** One weapon of the bank as it would be counted: its item, its set and the figure per tick (-1 for none). */
 	static final class Candidate
 	{
@@ -171,6 +196,7 @@ final class BankHint
 		double minimum, String classFirst, int pass)
 	{
 		Result best = null;
+		double most = -1;
 		for (Candidate c : candidates)
 		{
 			if (!SetCalc.plain(c.loadout) || !SetCalc.counted(c.loadout))
@@ -188,9 +214,11 @@ final class BankHint
 				continue;
 			}
 			double gain = current == 0 ? (c.perTick > 0 ? Double.POSITIVE_INFINITY : Double.NaN) : SetCalc.gain(current, c.perTick);
-			if (CombatCheckPlugin.pointsAt(gain, minimum) && (best == null || gain > best.gain))
+			// where the weapon in hand deals nothing every gain is the same: the figure says which deals the most
+			if (CombatCheckPlugin.pointsAt(gain, minimum) && c.perTick > most)
 			{
 				best = new Result(c.itemId, c.name, gain);
+				most = c.perTick;
 			}
 		}
 		return best;
@@ -198,7 +226,7 @@ final class BankHint
 
 	/**
 	 * The weapons of the bank last seen open, by item (each dress as its weapon, once), and a count of the times it was
-	 * read: the line is worked out again only with it, the monster, what is worn or carried and the spell on autocast.
+	 * read. The line is kept while nothing it goes by changes: it would weigh on the client worked out every tick.
 	 */
 	static final class Memory
 	{
@@ -206,6 +234,8 @@ final class BankHint
 		private int version;
 		private Object key;
 		private Result last;
+		private SetCalc.Player prayed;
+		private int prayedTick;
 
 		/** The bank was seen open with these weapons in it. */
 		void bank(List<Integer> weaponIds)
@@ -238,7 +268,7 @@ final class BankHint
 
 		/**
 		 * True when the line must be worked out again for this key (the monster, what is worn or carried, the spell on
-		 * autocast, the bank's version, the settings): it is kept as it was otherwise.
+		 * autocast, the bank's version, the settings, {@link #fight}): it is kept as it was otherwise.
 		 */
 		boolean changed(Object newKey)
 		{
@@ -257,10 +287,34 @@ final class BankHint
 			return last;
 		}
 
+		/**
+		 * The player with the attack prayers that were on up to {@link #PRAYER_TICKS} ago, when none is on now. One turned on
+		 * for each attack alone is off in between, and the line would come and go with it.
+		 */
+		SetCalc.Player prayed(SetCalc.Player now, int tick)
+		{
+			if (SetCalc.attackPrayerOn(now))
+			{
+				prayed = now;
+				prayedTick = tick;
+			}
+			else if (prayed != null && tick - prayedTick <= PRAYER_TICKS)
+			{
+				now.prayerAttack = prayed.prayerAttack;
+				now.prayerStrength = prayed.prayerStrength;
+				now.prayerRanged = prayed.prayerRanged;
+				now.prayerRangedStrength = prayed.prayerRangedStrength;
+				now.prayerMagic = prayed.prayerMagic;
+				now.prayerMagicDamage = prayed.prayerMagicDamage;
+			}
+			return now;
+		}
+
 		void forgetLine()
 		{
 			key = null;
 			last = null;
+			prayed = null;
 		}
 
 		/** Logged out: the next account's bank is not this one's, so nothing is named until it is seen open. */

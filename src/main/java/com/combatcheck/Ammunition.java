@@ -63,6 +63,13 @@ final class Ammunition
 		return weaponRule(weaponId) != 0;
 	}
 
+	/** Whether the wiki says that this weapon attacks only with ammunition from the slot or from Dizana's quiver. */
+	static boolean needsAmmunition(int weaponId)
+	{
+		int rule = weaponRule(weaponId);
+		return rule != 0 && rule != NOTHING;
+	}
+
 	/** Whether the wiki says which weapons fire this ammunition. */
 	static boolean knownAmmunition(int ammoId)
 	{

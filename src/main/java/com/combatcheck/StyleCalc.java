@@ -86,7 +86,7 @@ final class StyleCalc
 		boolean araxyteMax;
 		/** The weapon in hand. */
 		String weaponName;
-		/** The monster's npc id, for a rule of one form of it alone ({@link MonsterRules#dousedTakesMaxHit}). */
+		/** The monster's npc id, for a rule of one form of it alone ({@link MonsterRules#takesMaxHit}). */
 		int npcId;
 		/** A hit kills the monster (Scurrius's rats, the Flowers): every style deals the same, its hitpoints. */
 		boolean oneHit;
@@ -137,7 +137,7 @@ final class StyleCalc
 		}
 		String highest = WornBonuses.highestAttackBonus(in.stab, in.slash, in.crush, in.ranged, in.magic);
 		if (in.alwaysMax || in.araxyteMax && MonsterRules.araxyteTakesMaxHit(in.weaponName, type, false, highest)
-			|| MonsterRules.dousedTakesMaxHit(in.npcId, type, false))
+			|| MonsterRules.takesMaxHit(in.npcId, type, false))
 		{
 			return Math.max(1, max - min);
 		}

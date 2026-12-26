@@ -516,6 +516,153 @@ public class WikiRulesTest
 	}
 
 	/**
+	 * Crush deals its max hit, 20, to the husks and the weakened parasites of Phosani's Nightmare every time (OSRS Wiki,
+	 * Phosani's Nightmare). Slash rolls against a husk's 29 x 84 = 2,436 as anywhere, and crush so against a husk of the
+	 * Nightmare of a group and against 69 x 84 = 5,796 of a parasite not weakened yet.
+	 */
+	@Test
+	public void crushOnPhosanisHusksAndParasites() throws IOException
+	{
+		StyleData data = new StyleData();
+		SetCalc.Loadout maul = blade("Elder maul", StyleCalc.CRUSH, 56);
+		for (int id : new int[]{9466, 9467, 9469})
+		{
+			assertEquals("npc " + id, 20 / 4.0, SetCalc.perTick(maul, player(), data.monster(id).target(), false), DELTA);
+			assertEquals("npc " + id, 20, style(data.monster(id), StyleCalc.CRUSH), DELTA);
+			// 20 hitpoints in one attack, a parasite's 55 in three
+			assertEquals("npc " + id, id == 9469 ? 12 : 4, SetCalc.ticksToKill(maul, player(), data.monster(id).target()), DELTA);
+		}
+		assertEquals(lands(11000, 2436) * 211 / 21 / 4,
+			SetCalc.perTick(blade("Abyssal whip", StyleCalc.SLASH, 56), player(), data.monster(9466).target(), false), DELTA);
+		assertEquals(lands(11000, 2436) * 211 / 21 / 4, SetCalc.perTick(maul, player(), data.monster(9454).target(), false), DELTA);
+		assertEquals(lands(11000, 5796) * 211 / 21 / 4, SetCalc.perTick(maul, player(), data.monster(9468).target(), false), DELTA);
+	}
+
+	/** What the attack style reminder counts of an attack of this type, with the same 36 of attack bonus and 56 of strength. */
+	private static double style(StyleData.Monster monster, String type)
+	{
+		StyleCalc.Input in = new StyleCalc.Input();
+		in.attackLevel = in.strengthLevel = 99;
+		in.prayerAttack = in.prayerStrength = 100;
+		in.stab = in.slash = in.crush = 36;
+		in.strength = 56;
+		in.bonusNumerator = in.bonusDenominator = 1;
+		SetCalc.Target t = monster.target();
+		in.npcId = t.npcId;
+		in.defenceLevel = t.defenceLevel;
+		in.defenceStab = t.stab;
+		in.defenceSlash = t.slash;
+		in.defenceCrush = t.crush;
+		return StyleCalc.expectedHit(in, type, "Accurate");
+	}
+
+	/** Every attack deals its max hit to the baboons of Ba-Ba's fight (OSRS Wiki, Baboon): 20 in melee, 24 of an arrow and a spell. */
+	@Test
+	public void anythingOnBaBasBaboons() throws IOException
+	{
+		SetCalc.Target baboon = new StyleData().monster(11781).target();
+		assertEquals(20 / 4.0, SetCalc.perTick(blade("Abyssal whip", StyleCalc.SLASH, 56), player(), baboon, false), DELTA);
+		assertEquals(24 / 5.0, SetCalc.perTick(bow("Magic shortbow"), player(), baboon, false), DELTA);
+		assertEquals(24 / 5.0, SetCalc.perTick(fireSurge("Staff of fire"), player(), baboon, false), DELTA);
+		// one attack takes its 10 hitpoints
+		assertEquals(4, SetCalc.ticksToKill(blade("Abyssal whip", StyleCalc.SLASH, 56), player(), baboon), DELTA);
+		assertEquals(5, SetCalc.ticksToKill(bow("Magic shortbow"), player(), baboon), DELTA);
+		assertEquals(5, SetCalc.ticksToKill(fireSurge("Staff of fire"), player(), baboon), DELTA);
+		SetCalc.Loadout sanguinesti = new SetCalc.Loadout();
+		sanguinesti.weaponName = "Sanguinesti staff";
+		sanguinesti.category = "Powered Staff";
+		sanguinesti.speed = 4;
+		assertEquals(4, SetCalc.ticksToKill(sanguinesti, player(), baboon), DELTA);
+	}
+
+	/**
+	 * The Brimstone ring: one spell in four meets a defence roll a tenth lower (OSRS Wiki, Brimstone ring), 9,000 of 10,000.
+	 * Nothing for an arrow or a blade.
+	 */
+	@Test
+	public void theBrimstoneRing()
+	{
+		SetCalc.Target t = archeryTarget();
+		t.magicLevel = 91;
+		t.magic = 36;
+		SetCalc.Loadout staff = fireSurge("Staff of fire");
+		double without = 6912 / (2 * 10001.0) * 301 / 25 / 5;
+		assertEquals(without, SetCalc.perTick(staff, player(), t, false), DELTA);
+		SetEffects.wornSets(staff, Arrays.asList("Staff of fire", "Brimstone ring"));
+		assertEquals(0.75 * without + 0.25 * 6912 / (2 * 9001.0) * 301 / 25 / 5, SetCalc.perTick(staff, player(), t, false), DELTA);
+		for (SetCalc.Loadout other : new SetCalc.Loadout[]{bow("Magic shortbow"), blade("Abyssal whip", StyleCalc.SLASH, 56)})
+		{
+			double figure = SetCalc.perTick(other, player(), t, false);
+			SetEffects.wornSets(other, Collections.singletonList("Brimstone ring"));
+			assertEquals(other.weaponName, figure, SetCalc.perTick(other, player(), t, false), 0);
+		}
+	}
+
+	/**
+	 * Shield Bash under the monsters' own limits, with a max hit of 20 and a roll of 11,000 x 6 / 5 = 13,200: on Verzik's first
+	 * phase a hit over 10 is rolled again from 0 to 10 (OSRS Wiki, Maximum damage cap), and the Hueycoatl's tail takes 9 at
+	 * most and 1 of a miss. On Zulrah, with a max hit of 67, a hit over 50 is rolled again from 45 to 50. The line gives the
+	 * most one hit may deal there, not the mean of the second roll.
+	 */
+	@Test
+	public void shieldBashUnderTheMonstersLimits() throws IOException
+	{
+		SetCalc.Loadout bulwark = blade("Dinh's bulwark", StyleCalc.CRUSH, 56);
+		// 29 x 84 = 2,436 of defence
+		double[] verzik = SetCalc.bulwarkSpec(bulwark, player(), new StyleData().monster(8370).target());
+		assertEquals(lands(13200, 2436) * (1 + 55 + 10 * 5) / 21, verzik[0], DELTA);
+		assertEquals(10, verzik[1], 0);
+		SetCalc.Target tail = meleeTarget();
+		tail.hueycoatlTail = true;
+		double[] onTail = SetCalc.bulwarkSpec(bulwark, player(), tail);
+		double chance = lands(13200, 5000);
+		assertEquals(chance * (1 + 45 + 11 * 9) / 21 + (1 - chance), onTail[0], DELTA);
+		assertEquals(9, onTail[1], 0);
+		SetCalc.Target zulrah = meleeTarget();
+		zulrah.name = "Zulrah";
+		double[] onZulrah = SetCalc.bulwarkSpec(blade("Dinh's bulwark", StyleCalc.CRUSH, 336), player(), zulrah);
+		assertEquals(chance * (1 + 1275 + 17 * 47.5) / 68, onZulrah[0], DELTA);
+		assertEquals(50, onZulrah[1], 0);
+		double[] any = SetCalc.bulwarkSpec(bulwark, player(), meleeTarget());
+		assertEquals(chance * 211 / 21, any[0], DELTA);
+		assertEquals(20, any[1], 0);
+	}
+
+	/**
+	 * What a monster does to a crush attack it does to Shield Bash, with a max hit of 20: the husks of Phosani's Nightmare, Ba-Ba's
+	 * baboons and an Acidic Araxyte (crush the highest attack bonus) take it every time, the Corporeal Beast half of each hit (0
+	 * to 10, 100 over the 21 rolls) and the Slagilith a third (63 over them).
+	 */
+	@Test
+	public void shieldBashAsAnyCrushAttack() throws IOException
+	{
+		StyleData data = new StyleData();
+		SetCalc.Loadout bulwark = blade("Dinh's bulwark", StyleCalc.CRUSH, 56);
+		for (int id : new int[]{9466, 9467, 9469, 11781, 13675})
+		{
+			double[] hit = SetCalc.bulwarkSpec(bulwark, player(), data.monster(id).target());
+			assertEquals("npc " + id, 20, hit[0], DELTA);
+			assertEquals("npc " + id, 20, hit[1], 0);
+		}
+		// a hit kills a Flower and Scurrius's Giant rats: their hitpoints
+		for (int[] k : new int[][]{{8584, 10}, {7223, 15}})
+		{
+			double[] hit = SetCalc.bulwarkSpec(bulwark, player(), data.monster(k[0]).target());
+			assertEquals("npc " + k[0], k[1], hit[0], DELTA);
+			assertEquals("npc " + k[0], k[1], hit[1], 0);
+		}
+		SetCalc.Target beast = meleeTarget();
+		beast.name = "Corporeal Beast";
+		double[] halved = SetCalc.bulwarkSpec(bulwark, player(), beast);
+		assertEquals(lands(13200, 5000) * 100 / 21, halved[0], DELTA);
+		assertEquals(10, halved[1], 0);
+		SetCalc.Target slagilith = data.monster(1362).target();
+		double[] third = SetCalc.bulwarkSpec(bulwark, player(), slagilith);
+		assertEquals(lands(13200, (slagilith.defenceLevel + 9) * (slagilith.crush + 64)) * 63 / 21, third[0], DELTA);
+		assertEquals(6, third[1], 0);
+	}
+
+	/**
 	 * The Royal Titans' elementals take the max hit of a spell that lands (OSRS Wiki, Fire elemental (Royal Titans)): the
 	 * magic attack bonus and 30, in percent, and Wind Strike always. A Water Surge's 24 are 48 on a weakness of 100%.
 	 */

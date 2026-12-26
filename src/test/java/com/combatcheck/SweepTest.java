@@ -43,6 +43,8 @@ public class SweepTest
 		WIKI_DECIDES.put(3456, "any");
 		// the Ruptura araxyte takes the max hit as the Acidic and Mirrorback ones do (the same sentence on the three pages)
 		WIKI_DECIDES.put(13673, "any");
+		// crush always deals its max hit to the husks of Phosani's Nightmare (WikiRulesTest): the leaf-bladed battleaxe's here
+		WIKI_DECIDES.put(9466, StyleCalc.MELEE);
 	}
 
 	@Test

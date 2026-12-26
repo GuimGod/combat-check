@@ -23,6 +23,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -205,6 +206,7 @@ public class PiecesTest
 		final int[] worn = new int[SwitchSet.SLOTS];
 		final List<Integer> carried = new ArrayList<>();
 		final List<NPC> npcs = new ArrayList<>();
+		private final Map<NPC, int[]> forms = new IdentityHashMap<>();
 		String task;
 		Actor target;
 		/** The bar above the monster attacked, in hundredths; below 0 while it shows none. */
@@ -220,6 +222,7 @@ public class PiecesTest
 		boolean weaponNotice;
 		boolean byTimeToKill;
 		boolean showDefence;
+		boolean searingPages;
 
 		final Player me = fake(Player.class, (m, a) -> m.equals("getInteracting") ? target
 			: m.equals("getWorldLocation") ? new WorldPoint(3200, 3200, 0) : NONE);
@@ -287,6 +290,12 @@ public class PiecesTest
 					public boolean boltReminder()
 					{
 						return false;
+					}
+
+					@Override
+					public boolean searingPages()
+					{
+						return searingPages;
 					}
 				});
 			}
@@ -494,6 +503,19 @@ public class PiecesTest
 			return this;
 		}
 
+		/** The line of the bank's weapon as last worked out: the same one while it is not worked out again. */
+		BankHint.Result bankLine()
+		{
+			try
+			{
+				return ((BankHint.Memory) field(CombatCheckPlugin.class, "bank").get(plugin)).last();
+			}
+			catch (ReflectiveOperationException e)
+			{
+				throw new AssertionError(e);
+			}
+		}
+
 		/** A special attack counted on the monster attacked. */
 		void special(SpecialWeapon weapon, int hit)
 		{
@@ -563,14 +585,48 @@ public class PiecesTest
 
 		private NPC near(int id, String name, String option, boolean follower, int tiles)
 		{
-			NPC npc = fake(NPC.class, (m, a) -> m.equals("getId") ? id : m.equals("getName") ? name
+			int[] form = {id};
+			NPC npc = fake(NPC.class, (m, a) -> m.equals("getId") ? form[0] : m.equals("getName") ? name
 				: m.equals("getIndex") ? 6 + tiles : m.equals("getWorldArea") ? new WorldArea(3200 + tiles, 3200, 1, 1, 0)
 				: m.equals("getHealthRatio") ? bar : m.equals("getHealthScale") ? bar < 0 ? -1 : 100
 				: m.equals("getAnimation") ? -1 : m.equals("getTransformedComposition")
 				? fake(NPCComposition.class, (n, b) -> n.equals("isFollower") ? follower
 				: n.equals("getActions") ? new String[]{null, option} : NONE) : NONE);
 			npcs.add(npc);
+			forms.put(npc, form);
 			return npc;
+		}
+
+		/** The monster attacked, the same NPC, changes into another of its forms. */
+		Game turns(int id)
+		{
+			forms.get((NPC) target)[0] = id;
+			return this;
+		}
+
+		/** The game's own health display shows so much of the monster attacked. */
+		Game shows(int health, int most)
+		{
+			varps.put(VarPlayerID.HPBAR_HUD_NPC, ((NPC) target).getId());
+			varbits.put(VarbitID.HPBAR_HUD_HP, health);
+			varbits.put(VarbitID.HPBAR_HUD_BASEHP, most);
+			return reads();
+		}
+
+		/** Every game tick reads the health of the monsters around: this one. */
+		Game reads()
+		{
+			try
+			{
+				Method read = CombatCheckPlugin.class.getDeclaredMethod("readOcellus");
+				read.setAccessible(true);
+				read.invoke(plugin);
+			}
+			catch (ReflectiveOperationException e)
+			{
+				throw new AssertionError(e);
+			}
+			return this;
 		}
 
 		/** The monster attacked says something. */
@@ -1235,8 +1291,10 @@ public class PiecesTest
 	{
 		for (boolean challenge : new boolean[]{false, true})
 		{
-			Game g = new Game().attack(7532, "Vespula").wear(RANGED).wear("Karil's crossbow", "Dragon arrow").carry(MELEE)
-				.carry("Twisted bow", "Bow of Faerdhinen", "Scythe of Vitur").chambers(5, challenge);
+			Game g = new Game().attack(7532, "Vespula").wear(RANGED).wear("Karil's crossbow", "Bolt rack", "Blessed Dizana's quiver")
+				.carry(MELEE).carry("Twisted bow", "Bow of Faerdhinen", "Scythe of Vitur").chambers(5, challenge);
+			g.varps.put(VarPlayerID.DIZANAS_QUIVER_TEMP_AMMO, Game.id("Dragon arrow"));
+			g.varps.put(VarPlayerID.DIZANAS_QUIVER_TEMP_AMMO_AMOUNT, 1);
 			g.weaponNotice = true;
 			g.pass(20);
 			// in Challenge Mode alone the Twisted bow may deal more than the other bow; it never deals more than the Scythe

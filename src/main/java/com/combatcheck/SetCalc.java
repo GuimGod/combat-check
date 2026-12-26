@@ -112,6 +112,8 @@ final class SetCalc
 		boolean efaritay;
 		/** The Confliction gauntlets worn: with a weapon of one hand, magic rolls its accuracy their way. */
 		boolean conflictionGauntlets;
+		/** The Brimstone ring is worn ({@link SetCalc#magicChance}). */
+		boolean brimstoneRing;
 		/**
 		 * The element of the amulet worn that adds 2 to the base max hit of a spell of its element ("fire" for the Amulet
 		 * of fire), "all" for the Elemental amulet, null for none ({@link WornSets#amuletElement}).
@@ -175,7 +177,7 @@ final class SetCalc
 	static final class Target
 	{
 		String name = "";
-		/** Its npc id, for a rule of one form of a monster alone ({@link MonsterRules#dousedTakesMaxHit}). */
+		/** Its npc id, for a rule of one form of a monster alone ({@link MonsterRules#takesMaxHit}). */
 		int npcId;
 		int defenceLevel;
 		int stab;
@@ -511,7 +513,7 @@ final class SetCalc
 	 */
 	static Player withPrayerOf(Player p, String combatClass)
 	{
-		boolean anyOn = p.prayerAttack > 100 || p.prayerStrength > 100 || p.prayerRanged > 100 || p.prayerMagic > 100;
+		boolean anyOn = attackPrayerOn(p);
 		boolean ownOn = StyleCalc.MELEE.equals(combatClass) ? p.prayerAttack > 100 || p.prayerStrength > 100
 			: StyleCalc.RANGED.equals(combatClass) ? p.prayerRanged > 100 : p.prayerMagic > 100;
 		if (!anyOn || ownOn)
@@ -519,6 +521,12 @@ final class SetCalc
 			return p;
 		}
 		return withBestPrayer(p, combatClass);
+	}
+
+	/** True while an attack prayer of any class is on. */
+	static boolean attackPrayerOn(Player p)
+	{
+		return p.prayerAttack > 100 || p.prayerStrength > 100 || p.prayerRanged > 100 || p.prayerMagic > 100;
 	}
 
 	/**
@@ -1096,6 +1104,12 @@ final class SetCalc
 		return landed(hit, hit, t, scale);
 	}
 
+	/** {@link #atMax} as chances, while {@link #attack} listens; null while it does not. */
+	private static double[] atMaxDamage(long hit, Target t, Scale scale)
+	{
+		return listening() ? landedDamage(hit, hit, t, scale) : null;
+	}
+
 	/** How much more {@code b} deals than {@code a}, in percent; NaN when either is unknown. */
 	static double gain(double a, double b)
 	{
@@ -1121,7 +1135,7 @@ final class SetCalc
 	/**
 	 * Dinh's bulwark's special attack, Shield Bash, on one monster (OSRS Wiki, Dinh's bulwark, "Special attack"): an
 	 * attack of the Pummel style, crush, rolled with 20% more accuracy against the monster's crush defence, at the
-	 * bulwark's usual max hit. Returns {mean damage of one hit, max hit}, after the monster's own rules (flat armour),
+	 * bulwark's usual max hit. Returns {mean damage of one hit, max hit}, after what the monster does to any crush attack,
 	 * or null when the weapon is not a bulwark or the monster takes nothing from it. The monster attacked takes two of
 	 * these hits and every other monster hit one ({@link #BULWARK_SPEC_TARGETS}); the calculator has no figure for this
 	 * special attack (its UNIMPLEMENTED_SPECS lists it).
@@ -1159,8 +1173,22 @@ final class SetCalc
 		in.accuracyDenominator = 5;
 		double[] cm = StyleCalc.chanceAndMax(in, StyleCalc.CRUSH, "Accurate");
 		long max = (long) cm[1];
-		int[] limit = MonsterRules.rollsAgain(t.name);
-		return new double[]{cm[0] * landed(0, max, t, NO_SCALE, limit), takes(Math.max(1, max), t, limit)};
+		Scale scale = corpHalves(t, StyleCalc.CRUSH, false) ? HALF : hitScale(l, p, t, StyleCalc.MELEE);
+		if (t.oneHit)
+		{
+			// a hit kills it, and is counted as its hitpoints
+			double all = monsterSide(t.hitpoints, t, scale, null);
+			return new double[]{all, all};
+		}
+		int[] limit = hitLimit(l, t, StyleCalc.MELEE);
+		// the most it may deal: over the monster's limit, the most of what it is rolled again to
+		double most = limit == null || max <= limit[0] ? atMax(max, t, scale) : takes(limit[2], t, null);
+		if (t.alwaysMaxMelee || MonsterRules.takesMaxHit(t.npcId, StyleCalc.CRUSH, false)
+			|| t.araxyteMax && MonsterRules.araxyteTakesMaxHit(l.weaponName, StyleCalc.CRUSH, false, highestBonus(l)))
+		{
+			return new double[]{most, most};
+		}
+		return new double[]{cm[0] * landed(leastHit(t, 0, max), max, t, scale, limit) + (1 - cm[0]) * missed(l, t), most};
 	}
 
 	/** Shield Bash hits up to this many monsters in a multicombat area, within 5 tiles of the player (11 by 11). */
@@ -1287,7 +1315,7 @@ final class SetCalc
 			double[] cm = StyleCalc.chanceAndMax(in, s.type, s.stance);
 			long max = (long) cm[1];
 			boolean araxyte = t.araxyteMax && MonsterRules.araxyteTakesMaxHit(l.weaponName, s.type, false, highest);
-			boolean atMax = t.alwaysMaxMelee || MonsterRules.dousedTakesMaxHit(t.npcId, s.type, false);
+			boolean atMax = t.alwaysMaxMelee || MonsterRules.takesMaxHit(t.npcId, s.type, false);
 			if (dualMacuahuitl && l.bloodMoonSet)
 			{
 				speed -= WornSets.bloodMoonTicks(t.oneHit || araxyte || atMax ? 1 : cm[0]);
@@ -1314,7 +1342,7 @@ final class SetCalc
 			{
 				// every attack lands at the max hit, a single hit whatever the weapon (the calculator returns before the
 				// Scythe's other hits, the two-hit weapons' split and Dharok's set)
-				best = better(best, atMax(top, t, scale) / speed, null, speed);
+				best = better(best, atMax(top, t, scale) / speed, l.dharokSet ? null : atMaxDamage(top, t, scale), speed);
 				continue;
 			}
 			if (berserker)
@@ -1335,7 +1363,8 @@ final class SetCalc
 					all += max >> h;
 				}
 				// the Obligator's Thrust: the larger monster's share more on that hit
-				best = better(best, atMax(all, t, thrust ? obligatorSized(scale, t) : scale) / speed, null, speed);
+				Scale whole = thrust ? obligatorSized(scale, t) : scale;
+				best = better(best, atMax(all, t, whole) / speed, l.dharokSet ? null : atMaxDamage(all, t, whole), speed);
 				continue;
 			}
 			if (thrust)
@@ -1574,12 +1603,13 @@ final class SetCalc
 				WornBonuses.highestAttackBonus(l.stab, l.slash, l.crush, rangedAttack, l.magic)))
 			{
 				// every shot lands at its max hit, with no bolt's effect (the calculator returns before them)
-				best = better(best, (atMax(max, t, perHit) + secondHit(l, max, max, t, perHit, null)) / speed, null, speed);
+				best = better(best, (atMax(max, t, perHit) + secondHit(l, max, max, t, perHit, null)) / speed,
+					l.karilsSet ? null : atMaxDamage(max, t, perHit), speed);
 				continue;
 			}
 			boolean bolts = l.bolt != 0 && "Crossbow".equals(c);
 			boolean zaryte = n.contains("zaryte crossbow");
-			if (t.alwaysMaxRanged || MonsterRules.dousedTakesMaxHit(t.npcId, StyleCalc.RANGED, "Thrown".equals(c)))
+			if (t.alwaysMaxRanged || MonsterRules.takesMaxHit(t.npcId, StyleCalc.RANGED, "Thrown".equals(c)))
 			{
 				// every attack lands at the highest hit it can deal, a bolt's effect included
 				long top = shots * max;
@@ -1595,7 +1625,10 @@ final class SetCalc
 				{
 					top = Math.max(top, max * (zaryte ? 132 : 120) / 100);
 				}
-				best = better(best, (atMax(top, t, perHit) + secondHit(l, top, top, t, perHit, null)) / speed, null, speed);
+				// (a ruby bolt's effect goes down with the monster's health: it is not put as chances)
+				boolean ruby = bolts && l.bolt == RUBY && top > shots * max;
+				best = better(best, (atMax(top, t, perHit) + secondHit(l, top, top, t, perHit, null)) / speed,
+					ruby || l.karilsSet ? null : atMaxDamage(top, t, perHit), speed);
 				continue;
 			}
 			// the Corporeal Beast halves the shot and a diamond bolt's effect here, a ruby bolt's before its cap (rubyHit)
@@ -1797,7 +1830,7 @@ final class SetCalc
 		double freeze = !freezes ? Double.NaN : HitChance.freeze(
 			ice ? roll * (100 + WeaponKinds.iceSpellAccuracy(l.weaponName)) / 100 : roll,
 			p.magicUnboosted > 0 ? p.magicUnboosted : p.magic, t.freezeThreshold);
-		if (t.alwaysMaxMagic)
+		if (t.alwaysMaxMagic || MonsterRules.takesMaxHit(t.npcId, StyleCalc.MAGIC, false))
 		{
 			// every cast that lands is at its highest hit: the second hit of the Twinflame staff included
 			long top = twinflame ? Math.max(1, max) + Math.max(1, max) * 4 / 10 : max;
@@ -1810,7 +1843,9 @@ final class SetCalc
 			double atTop = ahrims ? 0.75 * atMax(top, noArmour, perHit) + 0.25 * atMax(top, noArmour, ahrimsHit)
 				: sanguinesti ? 0.8 * atMax(top, noArmour, perHit) + 0.2 * atMax(top + 8, noArmour, perHit)
 				: atMax(top, noArmour, perHit);
-			return better(-1, lands * atTop / speed, null, speed);
+			double[] chances = !listening() || ahrims || twinflame ? null : KillTime.withChance(lands, sanguinesti
+				? sanguinestiDamage(top, top, noArmour, perHit) : atMaxDamage(top, noArmour, perHit));
+			return better(-1, lands * atTop / speed, chances, speed);
 		}
 		// the water spell that douses a corpse of Xarth's fight, the fire spell that sets it alight again: a least hit
 		long low = Math.max(leastHit(t, least, max), MonsterRules.leastSpellHit(t.npcId, element, max));
@@ -1883,9 +1918,19 @@ final class SetCalc
 
 	/**
 	 * The chance a cast lands: {@link HitChance#confliction} with the Confliction gauntlets and a weapon of one hand (the Eye
-	 * of Ayak, the Sanguinesti staff, the Kodai wand; not Tumeken's shadow), the standard one otherwise.
+	 * of Ayak, the Sanguinesti staff, the Kodai wand; not Tumeken's shadow), the standard one otherwise. With the Brimstone
+	 * ring, one cast in four meets a defence roll a tenth lower (OSRS Wiki, Brimstone ring).
 	 */
 	static double magicChance(Loadout l, long roll, long defenceRoll)
+	{
+		if (l.brimstoneRing)
+		{
+			return 0.75 * castChance(l, roll, defenceRoll) + 0.25 * castChance(l, roll, defenceRoll * 9 / 10);
+		}
+		return castChance(l, roll, defenceRoll);
+	}
+
+	private static double castChance(Loadout l, long roll, long defenceRoll)
 	{
 		return l.conflictionGauntlets && !l.twoHanded ? HitChance.confliction(roll, defenceRoll)
 			: HitChance.standard(roll, defenceRoll);
@@ -1944,9 +1989,8 @@ final class SetCalc
 	/**
 	 * The damage of one attack of the figure {@link #perTick} gives, as chances, or null when it is not put as chances:
 	 * a bolt's effect, Dharok's set, the keris on a kalphite, a monster with a {@link #hitLimit}, the Twinflame staff,
-	 * Ahrim's and Karil's sets, the Blue Moon set's melee attacks, the monsters a hit kills or every attack lands at the max
-	 * on. The chances must give the figure itself (their mean over the ticks between attacks, to a thousandth): a rule this
-	 * left out would not.
+	 * Ahrim's and Karil's sets, the Blue Moon set's melee attacks, the monsters a hit kills. The chances must give the figure
+	 * itself (their mean over the ticks between attacks, to a thousandth): a rule this left out would not.
 	 */
 	static Attack attack(Loadout l, Player p, Target t)
 	{

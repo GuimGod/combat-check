@@ -17,7 +17,9 @@ import static com.combatcheck.PiecesTest.graardor;
 import static com.combatcheck.PiecesTest.list;
 import static com.combatcheck.PiecesTest.vorkath;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
@@ -371,6 +373,76 @@ public class PieceChoiceTest
 			assertEquals("" + id, list("Ultor ring"), new PiecesTest.Game().style(1).attack(id, "Archive Guardian")
 				.wear("Noxious halberd").wear(MELEE).bare("Ultor ring").carry("Ultor ring").left());
 		}
+	}
+
+	/**
+	 * Once its own health is down to 33% the Archive Guardian does not land any more: its shield broken, it "will continue to
+	 * levitate" (OSRS Wiki, The Fractured Archive/Strategies), in the form it has on the ground. Melee but a polearm's does not
+	 * reach it then, as in flight; taken to 33% on the ground, it is in reach until it takes off.
+	 */
+	@Test
+	public void theArchiveGuardianInTheAirToTheEnd()
+	{
+		int flight = 16659;
+		int own = GuardianLevels.GROUND;
+		// its form, the health shown, and whether melee reaches it
+		int[][] fight = {{flight, 800, 800, 0}, {own, 1600, 1600, 1}, {own, 900, 1600, 1}, {flight, 800, 800, 0}, {own, 550, 1600, 1},
+			{own, 400, 1600, 1}, {flight, 800, 800, 0}, {flight, 1, 800, 0}, {own, 400, 1600, 0}, {own, 60, 1600, 0}};
+		for (String weapon : new String[]{"Scythe of Vitur", "Noxious halberd"})
+		{
+			PiecesTest.Game g = new PiecesTest.Game().style(1).attack(flight, "Archive Guardian").wear(weapon).wear(MELEE)
+				.wear("Dragon arrow").carry("Twisted bow").carry(RANGED);
+			g.weaponNotice = true;
+			for (int i = 0; i < fight.length; i++)
+			{
+				g.turns(fight[i][0]).shows(fight[i][1], fight[i][2]).pass(20);
+				CombatCheckPlugin.WeaponAdvice a = g.plugin.weaponAdvice();
+				String said = a == null ? null : g.name(a.itemId) + (a.text.startsWith("+") ? " by how much" : " " + a.text);
+				assertEquals(weapon + ", " + i, fight[i][3] == 1 ? null
+					: weapon.endsWith("halberd") ? "Twisted bow by how much" : "Twisted bow can hit", said);
+			}
+		}
+	}
+
+	/**
+	 * With the game's boss health bar off, the bar above it shows after a hit alone. Back on the ground with 36% and first seen
+	 * there at 32%, it is in reach; back with the 30% it took off with, it is not, before any hit too.
+	 */
+	@Test
+	public void theArchiveGuardianWithTheHealthBarOff()
+	{
+		int flight = GuardianLevels.FLIGHT;
+		int own = GuardianLevels.GROUND;
+		// its form, the bar above it in hundredths, below 0 for none, and whether melee reaches it
+		int[][] fight = {{flight, 50, 0}, {flight, 0, 0}, {own, -1, 1}, {own, 98, 1}, {own, 36, 1}, {flight, 100, 0}, {flight, 0, 0},
+			{own, -1, 1}, {own, 32, 1}, {own, -1, 1}, {own, 30, 1}, {flight, 100, 0}, {flight, 0, 0}, {own, -1, 0}, {own, 28, 0}, {own, -1, 0}};
+		PiecesTest.Game g = new PiecesTest.Game().style(1).attack(flight, "Archive Guardian").wear("Scythe of Vitur").wear(MELEE)
+			.wear("Dragon arrow").carry("Twisted bow").carry(RANGED);
+		g.weaponNotice = true;
+		for (int i = 0; i < fight.length; i++)
+		{
+			g.bar = fight[i][1];
+			g.turns(fight[i][0]).reads().pass(20);
+			CombatCheckPlugin.WeaponAdvice a = g.plugin.weaponAdvice();
+			assertEquals("" + i, fight[i][2] == 1 ? null : "Twisted bow can hit", a == null ? null : g.name(a.itemId) + " " + a.text);
+		}
+	}
+
+	/** The boss health bar on, but a tick late, with a hit in between: what it took off with tells, not the first health seen. */
+	@Test
+	public void theArchiveGuardianSeenATickLate()
+	{
+		GuardianLevels levels = new GuardianLevels();
+		Object it = new Object();
+		levels.health(it, GuardianLevels.GROUND, 1600, 1600, true);
+		levels.health(it, GuardianLevels.GROUND, 564, 1600, true);
+		levels.flies(it);
+		levels.health(it, GuardianLevels.GROUND, -1, -1, false);
+		levels.health(it, GuardianLevels.GROUND, 500, 1600, true);
+		assertFalse(levels.aloft(it));
+		levels.flies(it);
+		levels.health(it, GuardianLevels.GROUND, 500, 1600, true);
+		assertTrue(levels.aloft(it));
 	}
 
 	/**
@@ -955,6 +1027,59 @@ public class PieceChoiceTest
 			assertNotNull("+" + boost, fang);
 			assertEquals(PiecesTest.Game.id("Osmumten's fang"), fang.itemId);
 		}
+	}
+
+	/**
+	 * The Brimstone ring next to a ring of the same bonuses: a quarter of the casts meet a tenth less of Kree'arra's roll, 209
+	 * x 264 = 55,176, or 49,658. Worn, it stays on for a ring that adds less than that.
+	 */
+	@Test
+	public void theBrimstoneRingByWhatItTakesOffTheRoll()
+	{
+		for (boolean worn : new boolean[]{false, true})
+		{
+			PiecesTest.Game g = new PiecesTest.Game().style(1).attack(3162, "Kree'arra").wear("Sanguinesti staff").wear(PiecesTest.MAGIC);
+			g.add(22975, "Brimstone ring", ItemEquipmentStats.builder().slot(RING).amagic(6).build(), worn);
+			g.add(1, "A ring", ItemEquipmentStats.builder().slot(RING).amagic(worn ? 7 : 6).build(), !worn);
+			assertEquals(worn ? NOTHING : list("Brimstone ring"), g.left());
+			assertEquals(worn ? Double.NaN : 25 * (55177 / 49659.0 - 1), g.gain(), 1e-9);
+		}
+	}
+
+	/**
+	 * Crush deals its max hit to the husks of Phosani's Nightmare every time (OSRS Wiki, Phosani's Nightmare): the Inquisitor's
+	 * mace carried, 39 every 4 ticks. The Ghrazi rapier in hand has a max hit of 39 too, and 107 x 211 = 22,577 against 29 x 84 =
+	 * 2,436.
+	 */
+	@Test
+	public void aCrushWeaponForPhosanisHusks()
+	{
+		PiecesTest.Game g = new PiecesTest.Game().style(1).attack(9466, "Husk").wear("Ghrazi rapier").wear(MELEE)
+			.carry("Inquisitor's mace");
+		CombatCheckPlugin.WeaponAdvice a = after(g, 0);
+		assertNotNull(a);
+		assertEquals("Inquisitor's mace", g.name(a.itemId));
+		assertEquals(100 * (39 / ((1 - 2438 / (2 * 22578.0)) * mean(39)) - 1), a.gain, 1e-9);
+	}
+
+	/** A husk has 20 hitpoints: by the time to kill, the godsword's one attack of 6 ticks is no better than the Scythe's of 5. */
+	@Test
+	public void byTheTimeToKillPhosanisHusks()
+	{
+		PiecesTest.Game g = new PiecesTest.Game().style(1).attack(9466, "Husk").wear("Scythe of Vitur").wear(MELEE)
+			.carry("Bandos godsword");
+		g.byTimeToKill = true;
+		assertNull(after(g, 19));
+	}
+
+	/** Nor is the godsword, with a baboon of Ba-Ba's: one shot of the crossbow takes its 10 hitpoints, the bolt's effect no more. */
+	@Test
+	public void byTheTimeToKillBaBasBaboons()
+	{
+		PiecesTest.Game g = new PiecesTest.Game().style(1).attack(11781, "Baboon").wear("Zaryte crossbow").wear(RANGED)
+			.wear("Ruby dragon bolts (e)").carry("Bandos godsword").carry(MELEE);
+		g.byTimeToKill = true;
+		assertNull(after(g, 13));
 	}
 
 	/** The weapon pointed at after a while with a potion on, and what it says the one in hand deals. */

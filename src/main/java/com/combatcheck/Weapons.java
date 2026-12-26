@@ -198,8 +198,8 @@ final class Weapons
 	static boolean shootsNoAmmo(String category, String weaponName)
 	{
 		String weapon = weaponName == null ? "" : weaponName.toLowerCase(Locale.ROOT);
-		return "Bow".equals(category) && (weapon.contains("crystal bow") || weapon.contains("faerdhinen")
-			|| weapon.contains("craw's bow") || weapon.contains("webweaver bow"));
+		return "Bow".equals(category) && (weapon.contains("crystal bow") || weapon.contains("corrupted bow")
+			|| weapon.contains("faerdhinen") || weapon.contains("craw's bow") || weapon.contains("webweaver bow"));
 	}
 
 	/** True for the weapons that are their own ammunition (thrown weapons, the blowpipe, chinchompas). */

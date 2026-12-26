@@ -1107,8 +1107,8 @@ public class CombatCheckPlugin extends Plugin
 	/**
 	 * The best weapon of the bank last seen open against the monster fought, with how much more it deals than what is
 	 * worn ({@link BankHint}); null outside a fight, inside a raid, with the option off, the bank never seen, or no weapon
-	 * of it dealing at least the minimum more. Worked out again only when the monster, what is worn or carried, the spell on
-	 * autocast, the bank or the setting changes.
+	 * of it dealing at least the minimum more. Worked out again only when something it goes by changes: the monster and its
+	 * levels, what is worn or carried, the spell on autocast, the player's levels and prayers, the bank or the settings.
 	 */
 	private WeaponAdvice bankWeaponNow(StyleData.Monster monster, ItemContainer worn, int weaponId, SwitchSet.Piece[] on,
 		List<SwitchSet.Piece> carried, boolean sameClassOnly)
@@ -1135,24 +1135,27 @@ public class CombatCheckPlugin extends Plugin
 		// a weapon in the inventory is not a weapon of the bank, though the bank last seen had it: the weapon notice names it
 		List<Integer> carriedIds = BankHint.carriedWeapons(carried);
 		double minimum = minimumGain(config.bankMinimumGain());
+		SetCalc.Player stats = bank.prayed(stats(), client.getTickCount());
+		SetCalc.Target target = target(monster);
 		List<Object> key = java.util.Arrays.asList(monster.id, npc == null ? -1 : npc.getIndex(), wornIds, bagIds,
-			client.getVarbitValue(VarbitID.AUTOCAST_SPELL), bank.version(), minimum, sameClassOnly);
+			client.getVarbitValue(VarbitID.AUTOCAST_SPELL), bank.version(), minimum, sameClassOnly,
+			BankHint.fight(stats, target, on, quiverAmmo(on)), new java.util.HashMap<>(blowpipeDarts), searingPages());
 		if (!bank.changed(key))
 		{
 			return advice(bank.last());
 		}
 		BankHint.Result result = null;
 		SetCalc.Loadout now = loadout(on, weaponId);
-		SetCalc.Loadout finished = loadout(MissingPieces.find(context.combatClass, context.meleeType, on, carried, true,
-			wearsUnknown(worn) ? null : damage(monster, weaponId)).finished, weaponId);
+		SetCalc.Player statsNow = SetCalc.withPrayerOf(stats, SetCalc.combatClass(now));
+		SwitchSet.Piece[] done = loaded(MissingPieces.find(context.combatClass, context.meleeType, on, carried, true,
+			wearsUnknown(worn) ? null : damage(monster, weaponId)).finished, weaponId, statsNow, target);
+		SetCalc.Loadout finished = loadout(done, weaponId);
 		if (SetCalc.plain(now) && SetCalc.counted(now) && SetCalc.counted(finished)
 			&& !SetEffects.pointsAtNoOtherWeapon(now.weaponName, now.spell))
 		{
-			SetCalc.Player stats = stats();
-			SetCalc.Target target = target(monster);
 			String classNow = SetCalc.combatClass(now);
-			double current = SetCalc.perTick(now, SetCalc.withPrayerOf(stats, classNow), target, false);
-			if (current == 0 && SetCalc.perTick(finished, SetCalc.withPrayerOf(stats, classNow), target, false) != 0)
+			double current = firesNothing(on, weaponId) ? 0 : SetCalc.perTick(now, statsNow, target, false);
+			if (current == 0 && !firesNothing(done, weaponId) && SetCalc.perTick(finished, statsNow, target, false) != 0)
 			{
 				// it hurts the monster once its pieces are on: none of the bank "can hit" in its place
 				current = -1;
@@ -1698,10 +1701,16 @@ public class CombatCheckPlugin extends Plugin
 			return null;
 		}
 		SetCalc.Player p = stats();
-		double[] main = SetCalc.bulwarkSpec(l, p, target(monster));
+		SetCalc.Target fought = target(monster);
+		double[] main = SetCalc.bulwarkSpec(l, p, fought);
 		if (main == null)
 		{
 			return null;
+		}
+		if (fought.oneHit)
+		{
+			// the first of the two hits kills it: the two together are its hitpoints
+			main = new double[]{main[0] / 2, main[1] / 2};
 		}
 		List<double[]> others = new ArrayList<>();
 		net.runelite.api.coords.WorldPoint at = me.getWorldLocation();
@@ -2101,7 +2110,10 @@ public class CombatCheckPlugin extends Plugin
 		wardenEnraged = now;
 	}
 
-	/** Where each Ocellus of the first phase stands ({@link OcellusReach}), and the Archive Guardian's health. Read each game tick. */
+	/**
+	 * Where each Ocellus of the first phase stands ({@link OcellusReach}), and the Archive Guardian's form and health ({@link
+	 * GuardianLevels}). Read each game tick.
+	 */
 	private void readOcellus()
 	{
 		if (client.getGameState() != GameState.LOGGED_IN)
@@ -2114,12 +2126,16 @@ public class CombatCheckPlugin extends Plugin
 			{
 				ocellus.at(npc, npc.getId(), npc.getWorldLocation().getX(), npc.getWorldLocation().getY(), client.getTickCount());
 			}
+			else if (npc != null && npc.getId() == GuardianLevels.FLIGHT)
+			{
+				guardian.flies(npc);
+			}
 			else if (npc != null && npc.getId() == GuardianLevels.GROUND)
 			{
 				// the boss health bar gives it exactly, the bar above it in hundredths
 				boolean shown = displayedHitpoints(npc) > 0;
 				guardian.health(npc, npc.getId(), shown ? client.getVarbitValue(VarbitID.HPBAR_HUD_HP) : npc.getHealthRatio(),
-					shown ? displayedHitpoints(npc) : npc.getHealthScale());
+					shown ? displayedHitpoints(npc) : npc.getHealthScale(), shown);
 			}
 		}
 	}
@@ -2779,7 +2795,7 @@ public class CombatCheckPlugin extends Plugin
 		}
 
 		// 1. the attack style of the weapon in hand, against the monster being fought; none for a melee weapon that does not
-		// reach it (the Archive Guardian in flight but for a polearm, Ocellus flying, Moia outside the arena): the weapon
+		// reach it (the Archive Guardian in the air but for a polearm, Ocellus flying, Moia outside the arena): the weapon
 		// notice points at a ranged or magic weapon instead
 		String immune = monster == null ? "" : target(monster).immune;
 		boolean meleeOut = meleeOut(immune);
@@ -3177,6 +3193,11 @@ public class CombatCheckPlugin extends Plugin
 			// nothing (OcellusReach, MoiaReach, XarthShield)
 			t.immune = (t.immune == null ? "" : t.immune) + "M";
 		}
+		if (monster.id == GuardianLevels.GROUND && targetNpc != null && guardian.aloft(targetNpc))
+		{
+			// the Archive Guardian in its enrage: in the air to the end, with the form it has on the ground (GuardianLevels)
+			t.immune = (t.immune == null ? "" : t.immune) + "f";
+		}
 		if (monster.id == BorkStun.BORK && monster.fracturedArchive)
 		{
 			// Bork's flat armour and magic resistance by the Smorks' health, less what his last stun still takes off
@@ -3304,8 +3325,7 @@ public class CombatCheckPlugin extends Plugin
 		// the other kind may also sit in Dizana's quiver, under the slot's bolts: taking those off switches to it
 		List<SwitchSet.Piece> others = new ArrayList<>();
 		SwitchSet.Piece slot = on.length > SwitchSet.AMMO ? on[SwitchSet.AMMO] : null;
-		SwitchSet.Piece quiver = ammo == slot && quiverInUse(wearsQuiver(on), client.getVarpValue(VarPlayerID.DIZANAS_QUIVER_TEMP_AMMO_AMOUNT))
-			? piece(client.getVarpValue(VarPlayerID.DIZANAS_QUIVER_TEMP_AMMO)) : null;
+		SwitchSet.Piece quiver = ammo == slot ? quiverAmmo(on) : null;
 		if (quiver != null)
 		{
 			others.add(quiver);
@@ -3468,6 +3488,13 @@ public class CombatCheckPlugin extends Plugin
 		SwitchSet.Piece[] done, boolean sameClassOnly)
 	{
 		SetCalc.Loadout now = loadout(on, weaponId);
+		SetCalc.Player stats = stats();
+		SetCalc.Target target = target(monster);
+		// the weapon in hand is counted the way the other one is: with the attack prayer of its own class
+		// and with its own switch finished, so a prayer or a piece left behind is not read as a better weapon
+		String classNow = SetCalc.combatClass(now);
+		SetCalc.Player statsNow = SetCalc.withPrayerOf(stats, classNow);
+		done = loaded(done, weaponId, statsNow, target);
 		SetCalc.Loadout finished = loadout(done, weaponId);
 		if (!SetCalc.plain(now) || !SetCalc.counted(now) || !SetCalc.counted(finished))
 		{
@@ -3479,15 +3506,17 @@ public class CombatCheckPlugin extends Plugin
 			// or a spell that hits several monsters at once (the Venator bow, a burst or a barrage): the figures are for one
 			return null;
 		}
-		SetCalc.Player stats = stats();
-		SetCalc.Target target = target(monster);
-		// the weapon in hand is counted the way the other one is: with the attack prayer of its own class
-		// and with its own switch finished, so a prayer or a piece left behind is not read as a better weapon
-		String classNow = SetCalc.combatClass(now);
-		SetCalc.Player statsNow = SetCalc.withPrayerOf(stats, classNow);
-		double asWorn = SetCalc.perTick(now, statsNow, target, false);
-		double withPieces = SetCalc.plain(finished) ? SetCalc.perTick(finished, statsNow, target, false) : asWorn;
-		if (asWorn < 0 || asWorn == 0 && withPieces < 0)
+		// the choice is made on the monster in every moment of its phase, the figure is of the one it is in now
+		List<SetCalc.Target> moments = moments(monster, target);
+		// (a bow with no arrows deals nothing; over more than one moment it is weighed as with some, to have a figure in each)
+		boolean oneMoment = moments.size() == 1;
+		boolean empty = firesNothing(on, weaponId);
+		boolean stillEmpty = firesNothing(done, weaponId);
+		double asWorn = oneMoment && empty ? 0 : SetCalc.perTick(now, statsNow, target, false);
+		double withPieces = !SetCalc.plain(finished) ? asWorn : oneMoment && stillEmpty ? 0
+			: SetCalc.perTick(finished, statsNow, target, false);
+		// (nor is there a figure for a crossbow whose bolts, left in the inventory, have an effect that is not counted here)
+		if (asWorn < 0 || asWorn == 0 && withPieces < 0 || empty && !stillEmpty && !SetCalc.plain(finished))
 		{
 			return null;
 		}
@@ -3504,8 +3533,6 @@ public class CombatCheckPlugin extends Plugin
 		{
 			return null;
 		}
-		// the choice is made on the monster in every moment of its phase, the figure is of the one it is in now
-		List<SetCalc.Target> moments = moments(monster, target);
 		double[] currents = new double[moments.size()];
 		for (int m = 0; m < currents.length; m++)
 		{
@@ -3874,9 +3901,56 @@ public class CombatCheckPlugin extends Plugin
 	private SwitchSet.Piece shotAmmo(SwitchSet.Piece[] pieces, int weaponId)
 	{
 		int amount = client.getVarpValue(VarPlayerID.DIZANAS_QUIVER_TEMP_AMMO_AMOUNT);
-		SwitchSet.Piece quiver = quiverInUse(wearsQuiver(pieces), amount)
+		return shotAmmo(pieces, data.category(weaponId), wearsQuiver(pieces), amount, quiverAmmo(pieces));
+	}
+
+	/**
+	 * True with a bow or a crossbow in hand and none of its ammunition on: it does not attack. Not with something in the slot
+	 * that there is no data for: it may be what the weapon fires.
+	 */
+	private boolean firesNothing(SwitchSet.Piece[] pieces, int weaponId)
+	{
+		SwitchSet.Piece weapon = pieces.length > SwitchSet.WEAPON ? pieces[SwitchSet.WEAPON] : null;
+		return weapon != null && Ammunition.needsAmmunition(weaponId)
+			&& !BankHint.firesWhatIsOn(weaponId, data.category(weaponId), weapon.name, shotAmmo(pieces, weaponId))
+			&& !unknownSlots(client.getItemContainer(InventoryID.WORN))[SwitchSet.AMMO];
+	}
+
+	/**
+	 * These pieces with the ammunition carried that the bow or the crossbow in hand deals the most with, where it has nothing it
+	 * fires on: left in the inventory as any other piece. As they are when it has, or when none is carried.
+	 */
+	private SwitchSet.Piece[] loaded(SwitchSet.Piece[] pieces, int weaponId, SetCalc.Player p, SetCalc.Target t)
+	{
+		if (!firesNothing(pieces, weaponId))
+		{
+			return pieces;
+		}
+		SwitchSet.Piece[] best = pieces;
+		double most = Double.NEGATIVE_INFINITY;
+		for (SwitchSet.Piece ammo : inventoryPieces())
+		{
+			if (ammo.slot == SwitchSet.AMMO
+				&& Weapons.canFire(weaponId, data.category(weaponId), pieces[SwitchSet.WEAPON].name, ammo.itemId, ammo.name))
+			{
+				SwitchSet.Piece[] with = pieces.clone();
+				with[SwitchSet.AMMO] = ammo;
+				double deals = SetCalc.perTick(loadout(with, weaponId), p, t, false);
+				if (deals > most)
+				{
+					best = with;
+					most = deals;
+				}
+			}
+		}
+		return best;
+	}
+
+	/** The ammunition in Dizana's quiver, null when it is empty or not among these pieces. */
+	private SwitchSet.Piece quiverAmmo(SwitchSet.Piece[] pieces)
+	{
+		return quiverInUse(wearsQuiver(pieces), client.getVarpValue(VarPlayerID.DIZANAS_QUIVER_TEMP_AMMO_AMOUNT))
 			? piece(client.getVarpValue(VarPlayerID.DIZANAS_QUIVER_TEMP_AMMO)) : null;
-		return shotAmmo(pieces, data.category(weaponId), wearsQuiver(pieces), amount, quiver);
 	}
 
 	/**

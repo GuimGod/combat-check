@@ -261,6 +261,26 @@ final class MonsterRules
 	}
 
 	/**
+	 * Whether every attack of this type deals its max hit to this npc: a doused corpse of Xarth's fight ({@link
+	 * #dousedTakesMaxHit}), the husks and the weakened parasites of Phosani's Nightmare with crush (OSRS Wiki, Phosani's
+	 * Nightmare) and Ba-Ba's baboons with anything (OSRS Wiki, Baboon).
+	 */
+	static boolean takesMaxHit(int npcId, String attackType, boolean lightRanged)
+	{
+		switch (npcId)
+		{
+			case 9466: // Husk (Phosani's Nightmare), magic
+			case 9467: // Husk (Phosani's Nightmare), ranged
+			case 9469: // Parasite (Phosani's Nightmare), weakened
+				return "crush".equalsIgnoreCase(attackType);
+			case 11781: // Baboon, of Ba-Ba's fight
+				return true;
+			default:
+				return dousedTakesMaxHit(npcId, attackType, lightRanged);
+		}
+	}
+
+	/**
 	 * The least that a spell of this element ("air", "water", "earth", "fire" or null) deals to this npc when it lands; 0
 	 * for no such rule. The water spell that douses a corpse of Xarth's fight and the fire spell that sets a doused one
 	 * alight again deal at least 40% of the max hit (OSRS Wiki, Corpse (Xarth)). It is rounded down, which the page says

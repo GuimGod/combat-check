@@ -296,7 +296,7 @@ public class DecemberFixesTest
 		for (int[] k : new int[][]{{1000, 1000, 260, 250}, {900, 1000, 247, 262}, {500, 1000, 195, 312}, {100, 1000, 143, 362}})
 		{
 			Object it = new Object();
-			g.health(it, 16660, k[0], k[1]);
+			g.health(it, 16660, k[0], k[1], true);
 			Levels full = MonsterLevels.scaled(data.monster(16659), null, null, null);
 			assertEquals(k[2], g.lowered(it, full).defence);
 			assertEquals(k[3], g.full(it, full).magic);
@@ -309,7 +309,7 @@ public class DecemberFixesTest
 		fighting(16659);
 		assertEquals(260, target().defenceLevel);
 		changesInto(16660);
-		((GuardianLevels) get(plugin, "guardian")).health(npc, 16660, 50, 100);
+		((GuardianLevels) get(plugin, "guardian")).health(npc, 16660, 50, 100, false);
 		assertEquals(195, target().defenceLevel);
 		assertEquals(312, target().magicLevel);
 		changesInto(16659);
