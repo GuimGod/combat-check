@@ -1625,8 +1625,9 @@ final class SetCalc
 				{
 					top = Math.max(top, max * (zaryte ? 132 : 120) / 100);
 				}
-				// (a ruby bolt's effect goes down with the monster's health: it is not put as chances)
-				boolean ruby = bolts && l.bolt == RUBY && top > shots * max;
+				// (a ruby bolt's effect goes down with the monster's health: where it is the higher hit at full health, the time
+				// from there is not put as chances)
+				boolean ruby = bolts && l.bolt == RUBY && t.hitpoints * (zaryte ? 22L : 20L) / 100 > shots * max;
 				best = better(best, (atMax(top, t, perHit) + secondHit(l, top, top, t, perHit, null)) / speed,
 					ruby || l.karilsSet ? null : atMaxDamage(top, t, perHit), speed);
 				continue;

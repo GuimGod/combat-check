@@ -629,6 +629,26 @@ public class WikiRulesTest
 	}
 
 	/**
+	 * Every ranged attack deals the Judge of Yama its max hit, a ruby bolt's effect included: 22% of his 400 hitpoints with a
+	 * Zaryte crossbow, 88 at first and less as they go down. The time is counted from full health, so with ruby bolts (e) it is
+	 * not put as chances however few he has left; with no bolt's effect it is.
+	 */
+	@Test
+	public void theTimeWithRubyBolts() throws IOException
+	{
+		SetCalc.Target judge = new StyleData().monster(14180).target();
+		SetCalc.Loadout crossbow = bow("Zaryte crossbow");
+		crossbow.category = "Crossbow";
+		assertTrue(SetCalc.ticksToKill(crossbow, player(), judge) > 0);
+		crossbow.bolt = SetCalc.RUBY;
+		for (int left : new int[]{400, 200, 20})
+		{
+			judge.hitpointsNow = left;
+			assertTrue("" + left, Double.isNaN(SetCalc.ticksToKill(crossbow, player(), judge)));
+		}
+	}
+
+	/**
 	 * What a monster does to a crush attack it does to Shield Bash, with a max hit of 20: the husks of Phosani's Nightmare, Ba-Ba's
 	 * baboons and an Acidic Araxyte (crush the highest attack bonus) take it every time, the Corporeal Beast half of each hit (0
 	 * to 10, 100 over the 21 rolls) and the Slagilith a third (63 over them).

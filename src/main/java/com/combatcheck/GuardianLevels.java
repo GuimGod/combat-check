@@ -30,7 +30,7 @@ final class GuardianLevels
 
 	/** The health each one has left on the ground, {now, most}, as last seen. */
 	private final Map<Object, int[]> left = new HashMap<>();
-	/** Those seen in the air, until the health they came back with is known. */
+	/** Those seen in the air, until they are back. */
 	private final Set<Object> flew = new HashSet<>();
 	/** Those that do not land any more. */
 	private final Set<Object> aloft = new HashSet<>();
@@ -64,9 +64,9 @@ final class GuardianLevels
 			left.put(npc, seen);
 		}
 		// it can be taken to 33% on the ground too, where it is in reach until it takes off: what tells is the health it came
-		// back with or, where that is not shown at once, the one it took off with
-		int[] back = seen != null && exact || before == null ? seen : before;
-		if (back != null && flew.remove(npc) && back[0] * 100L <= back[1] * (long) ENRAGE)
+		// back with or, where that is not shown at once, the one it took off with; with neither known, nothing does
+		int[] back = seen != null && exact ? seen : before;
+		if (flew.remove(npc) && back != null && back[0] * 100L <= back[1] * (long) ENRAGE)
 		{
 			aloft.add(npc);
 		}

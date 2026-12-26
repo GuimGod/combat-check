@@ -443,6 +443,13 @@ public class PieceChoiceTest
 		levels.flies(it);
 		levels.health(it, GuardianLevels.GROUND, 500, 1600, true);
 		assertTrue(levels.aloft(it));
+		// first seen in the air, and the bar above it alone: it may have come back with more than the 32% the first hit left
+		Object other = new Object();
+		levels.flies(other);
+		levels.health(other, GuardianLevels.GROUND, -1, -1, false);
+		levels.health(other, GuardianLevels.GROUND, 32, 100, false);
+		levels.health(other, GuardianLevels.GROUND, 32, 100, false);
+		assertFalse(levels.aloft(other));
 	}
 
 	/**
