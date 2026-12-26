@@ -997,6 +997,30 @@ public class WikiRulesTest
 	}
 
 	/**
+	 * A potion or a heart helps an elemental spell to land and does not raise the most it hits: the tier's strongest spell is
+	 * the one the level without the boost allows (the wiki's calculator, getSpellMaxHit). At 94 a surge hits up to 23, at 103
+	 * with a boost too, and up to 24 from 95.
+	 */
+	@Test
+	public void aBoostDoesNotRaiseTheMostASpellHits()
+	{
+		SetCalc.Target t = meleeTarget();
+		t.magicLevel = 91;
+		t.magic = -14;
+		SetCalc.Loadout l = fireSurge("Staff of fire");
+		SetCalc.Player p = player();
+		p.magic = 103;
+		p.magicUnboosted = 95;
+		double at95 = SetCalc.perTick(l, p, t, false);
+		p.magicUnboosted = 94;
+		double at94 = SetCalc.perTick(l, p, t, false);
+		assertEquals(277 / 24.0 / (301 / 25.0), at94 / at95, DELTA);
+		// the boost still helps it to land
+		p.magic = 94;
+		assertTrue(SetCalc.perTick(l, p, t, false) < at94);
+	}
+
+	/**
 	 * A weapon or its ammunition in another dress goes by the pages of the plain one: a Rune crossbow fires no dragon bolts
 	 * (OSRS Wiki, Rune crossbow), though every one of them has "bolts" in its name.
 	 */

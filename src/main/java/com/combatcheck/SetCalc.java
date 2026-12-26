@@ -143,7 +143,10 @@ final class SetCalc
 		int strength;
 		int ranged;
 		int magic;
-		/** The Magic level without a boost, for the chance to freeze ({@link Target#freezeThreshold}); 0 for the boosted one. */
+		/**
+		 * The Magic level without a boost, for the most an elemental spell hits ({@link SetCalc#spellBase}) and the chance to
+		 * freeze ({@link Target#freezeThreshold}); 0 for the boosted one.
+		 */
 		int magicUnboosted;
 		int prayerAttack = 100;
 		int prayerStrength = 100;
@@ -1704,10 +1707,12 @@ final class SetCalc
 		String element = powered ? null : SetEffects.autocastElement(l.spell);
 		if (!powered)
 		{
-			if (spellBase(l.spell, p.magic) > 0)
+			// a boost helps a spell to land, and does not raise the most an elemental one hits (the wiki's calculator)
+			int spell = spellBase(l.spell, p.magicUnboosted > 0 ? p.magicUnboosted : p.magic);
+			if (spell > 0)
 			{
 				// an elemental spell of the standard spellbook, or one of the Ancient Magicks
-				base = spellBase(l.spell, p.magic);
+				base = spell;
 			}
 			else if (!lenient)
 			{
@@ -2132,8 +2137,8 @@ final class SetCalc
 	}
 
 	/**
-	 * The max hit of an elemental spell of the standard spellbook, by its autocast number and the boosted Magic
-	 * level: every spell of a tier hits as hard as the strongest one the level allows (OSRS Wiki). 0 for anything else.
+	 * The max hit of an elemental spell of the standard spellbook, by its autocast number and the Magic level
+	 * without a boost: every spell of a tier hits as hard as the strongest one the level allows (OSRS Wiki). 0 for anything else.
 	 */
 	static int spellBase(int spell, int magicLevel)
 	{
