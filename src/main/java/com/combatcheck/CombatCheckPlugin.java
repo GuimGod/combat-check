@@ -74,9 +74,9 @@ import net.runelite.client.ui.overlay.OverlayManager;
  */
 @Slf4j
 @PluginDescriptor(
-	name = "Combat Check",
-	description = "Attention check: reminds you of the best melee style of the weapon in your hand and of switch pieces left in your inventory. It also reminds you of a better weapon you are carrying and of your attack prayer",
-	tags = {"combat", "attack", "style", "stab", "slash", "crush", "switch", "gear", "missing", "reminder", "pvm"}
+	name = "Combat Check: Attack Style & Prayer",
+	description = "Reminds you of a wrong attack style or attack prayer, gear switches and a better weapon left in your inventory. Also ruby, diamond or onyx bolts, and the monster's Defence left after specs",
+	tags = {"combat", "attack", "best", "style", "wrong", "offensive", "prayer", "gear", "switch", "switches", "missing", "missed", "check", "weapon", "reminder", "helper", "bolts", "defence", "defense", "party", "spec", "slayer", "boss", "dps", "pvm"}
 )
 public class CombatCheckPlugin extends Plugin
 {

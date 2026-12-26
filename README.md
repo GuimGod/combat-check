@@ -1,4 +1,4 @@
-# Combat Check
+# Combat Check: Attack Style & Prayer
 
 An attention check for your own gear. With the weapon **you** chose to hold, it reminds you of these:
 
