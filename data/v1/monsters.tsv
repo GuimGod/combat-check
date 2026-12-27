@@ -702,8 +702,8 @@
 1640	Eclectic impling	0	-10	-10	-10	1	10	-10	-10	-10	0	1	0					10					0	0	1	0							
 13012	Eclipse Moon	60	0	100	100	100	500	500	500	500	5	100	6					500	air	15			258	100	1	0							
 2618	Eduard	10	-21	-21	-21	1	-21	-21	-21	-21	1	1	0					60					10	10	1	0							
-11728	Egg (Tombs of Amascut)	0	-100	-100	-100	1	-100	-100	-100	-100	1	1	0					35					1	1	1	0							
-11729	Egg (Tombs of Amascut)	0	-100	-100	-100	1	-100	-100	-100	-100	1	1	0					35					1	1	1	0			tR				
+11728	Egg (Tombs of Amascut)	0	-100	-100	-100	1	-100	-100	-100	-100	1	1	0					35					1	1	1	0			tR		mrg		
+11729	Egg (Tombs of Amascut)	0	-100	-100	-100	1	-100	-100	-100	-100	1	1	0					35					1	1	1	0			tR		mrg		
 3675	Einar	1	0	0	0	1	0	0	0	0	1	1	0					1					1	1	1	0							
 15502	Elder aquanite	180	60	80	80	330	140	100	100	100	3	330	0		aquanite			400					1	1	1	0							
 15503	Elder aquanite	180	10	80	80	330	140	100	100	100	3	330	0		aquanite			400					1	1	1	0							
@@ -984,7 +984,7 @@
 5192	Goblin	4	-15	-15	-15	1	-15	-15	-15	-15	1	1	0		goblins			5					3	1	1	0							
 3045	Goblin	4	0	0	0	1	0	0	0	0	1	1	0		goblins			12					3	1	1	0							
 2836	Golem (unused NPC)	30	0	0	0	1	0	0	0	0	2	1	0					70					35	60	1	0							
-9051	Golem (Zalcano)	1	0	0	0	1	0	0	0	0	1	1	0					14					1	1	1	0							
+9051	Golem (Zalcano)	1	0	0	0	1	0	0	0	0	1	1	0	Mrg				14					1	1	1	0							
 14125	Golem guard	100	180	200	20	170	40	0	0	0	2	170	0					150					170	170	0	0							
 4367	Gorad	54	15	27	21	1	0	0	0	0	2	1	0		ogres			80					54	54	1	0							
 3141	Gorak	135	0	0	0	1	0	0	0	0	2	1	-2					128					133	126	1	0							
@@ -1623,14 +1623,14 @@
 7406	Nuclear smoke devil	390	0	0	0	1	850	80	80	80	2	1	0		smoke devils			240	air	20			240	230	280	0							
 10844	Nylocas Athanatos	40	0	0	0	40	0	0	0	0	3	40	0					30	fire	15			1	1	1	0			e				
 8384	Nylocas Athanatos	50	0	0	0	50	0	0	0	0	3	50	0					180	fire	15			1	1	1	0			b				
-8347	Nylocas Hagios	20	0	0	0	20	0	0	0	0	2	500	0					22	fire	15			250	230	250	500			b				
-10779	Nylocas Hagios	6	0	0	0	6	0	0	0	0	2	400	0					3	fire	15			100	90	100	400			e				
-8344	Nylocas Hagios	1	0	0	0	1	0	0	0	0	1	1073	0					11	fire	15			200	160	200	1073			b				
-10776	Nylocas Hagios	1	0	0	0	1	0	0	0	0	1	505	0					2	fire	15			80	40	80	505			e				
-8345	Nylocas Ischyros	20	0	0	0	20	0	0	0	0	2	500	0					22	fire	15			250	230	250	500			b				
-10777	Nylocas Ischyros	6	0	0	0	6	0	0	0	0	2	400	0					3	fire	15			100	90	100	400			e				
-8342	Nylocas Ischyros	1	0	0	0	1	0	0	0	0	1	1073	0					11	fire	15			200	160	200	1073			b				
-10774	Nylocas Ischyros	1	0	0	0	1	0	0	0	0	1	505	0					2	fire	15			80	40	80	505			e				
+8347	Nylocas Hagios	20	0	0	0	20	0	0	0	0	2	500	0	Mr				22	fire	15			250	230	250	500			b				
+10779	Nylocas Hagios	6	0	0	0	6	0	0	0	0	2	400	0	Mr				3	fire	15			100	90	100	400			e				
+8344	Nylocas Hagios	1	0	0	0	1	0	0	0	0	1	1073	0	Mr				11	fire	15			200	160	200	1073			b				
+10776	Nylocas Hagios	1	0	0	0	1	0	0	0	0	1	505	0	Mr				2	fire	15			80	40	80	505			e				
+8345	Nylocas Ischyros	20	0	0	0	20	0	0	0	0	2	500	0	rg				22	fire	15			250	230	250	500			b				
+10777	Nylocas Ischyros	6	0	0	0	6	0	0	0	0	2	400	0	rg				3	fire	15			100	90	100	400			e				
+8342	Nylocas Ischyros	1	0	0	0	1	0	0	0	0	1	1073	0	rg				11	fire	15			200	160	200	1073			b				
+10774	Nylocas Ischyros	1	0	0	0	1	0	0	0	0	1	505	0	rg				2	fire	15			80	40	80	505			e				
 10820	Nylocas Matomenos	100	0	0	0	100	0	0	0	0	2	100	0					64	fire	15			100	100	100	0			e				
 10828	Nylocas Matomenos	100	0	0	0	100	0	0	0	0	2	100	0					100	fire	15			100	100	100	0			b				
 10862	Nylocas Matomenos	100	0	0	0	100	0	0	0	0	2	100	0					200	fire	15			100	100	100	0			b				
@@ -1639,10 +1639,10 @@
 10805	Nylocas Prinkipas	25	0	0	0	25	0	0	0	0	3	300	0					400	fire	15			200	175	175	300			b				
 10803	Nylocas Prinkipas	25	0	0	0	25	0	0	0	0	3	300	0					400	fire	15			200	175	175	300							
 10806	Nylocas Prinkipas	25	0	0	0	25	0	0	0	0	3	300	0					400	fire	15			200	175	175	300			b				
-8346	Nylocas Toxobolos	20	0	0	0	20	0	0	0	0	2	500	0					22	fire	15			250	230	250	500			b				
-10778	Nylocas Toxobolos	6	0	0	0	6	0	0	0	0	2	400	0					3	fire	15			100	90	100	400			e				
-8343	Nylocas Toxobolos	1	0	0	0	1	0	0	0	0	1	1073	0					11	fire	15			200	160	200	1073			b				
-10775	Nylocas Toxobolos	1	0	0	0	1	0	0	0	0	1	505	0					2	fire	15			80	40	80	505			e				
+8346	Nylocas Toxobolos	20	0	0	0	20	0	0	0	0	2	500	0	Mg				22	fire	15			250	230	250	500			b				
+10778	Nylocas Toxobolos	6	0	0	0	6	0	0	0	0	2	400	0	Mg				3	fire	15			100	90	100	400			e				
+8343	Nylocas Toxobolos	1	0	0	0	1	0	0	0	0	1	1073	0	Mg				11	fire	15			200	160	200	1073			b				
+10775	Nylocas Toxobolos	1	0	0	0	1	0	0	0	0	1	505	0	Mg				2	fire	15			80	40	80	505			e				
 10786	Nylocas Vasilias	50	0	0	0	20	0	0	0	0	4	380	0					1440	fire	15			160	140	140	380							
 10807	Nylocas Vasilias	50	0	0	0	50	0	0	0	0	4	600	0					2500	fire	15			400	350	350	600							
 8354	Nylocas Vasilias	50	0	0	0	50	0	0	0	0	4	600	0					2500	fire	15			400	350	350	600							
@@ -1946,7 +1946,7 @@
 799	Scarab Mage	90	40	90	90	70	34	0	0	0	1	70	0		scabarites	k		50	fire	50			90	90	1	70							
 794	Scarab Mage	90	40	90	90	70	34	0	0	0	1	70	0		scabarites	k		50	fire	50			90	90	1	70							
 11484	Scarab Swarm (Beneath Cursed Sands)	2	-100	-100	-100	1	-100	-100	-100	-100	1	1	0					5					255	5	1	0							
-11723	Scarab Swarm (Tombs of Amascut)	0	-100	-100	-100	1	-100	-100	-100	-100	1	1	0					10	fire	40			1	1	1	0			tRo				
+11723	Scarab Swarm (Tombs of Amascut)	0	-100	-100	-100	1	-100	-100	-100	-100	1	1	0					10	fire	40			1	1	1	0			tRo		mrg		
 4192	Scarab Swarm	30	90	90	5	1	90	90	90	90	1	1	0		scabarites	k		25	fire	50			255	5	1	0							
 1782	Scarab Swarm	30	90	90	5	1	90	90	90	90	1	1	0		scabarites	k		25	fire	50			255	5	1	0							
 729	Scarabs	10	15	15	15	1	15	15	15	15	1	1	0		scabarites	k		25	fire	50			255	2	1	0							
@@ -2498,7 +2498,7 @@
 15768	Venator	120	-5	20	90	100	100	100	100	100	2	100	0		vampyres;venators	3		345					200	200	75	0							
 15769	Venator	120	-5	20	90	100	100	100	100	100	2	100	0		vampyres;venators	3		345					200	200	75	0							
 6610	Venenatis	321	100	100	10	300	300	150	150	150	4	300	0		bosses;spiders			850	fire	40			300	200	350	0							
-12000	Venenatis' Spiderling (monster)	1	0	0	0	10	0	0	0	0	1	10	0					5					15	20	20	0							
+12000	Venenatis' Spiderling (monster)	1	0	0	0	10	0	0	0	0	1	10	0					5					15	20	20	0					mrg		
 2630	Vera	10	-21	-21	-21	1	-21	-21	-21	-21	1	1	0					60					10	10	1	0							
 1677	Verac the Defiled	100	227	230	221	1	0	225	225	225	1	1	0		bosses			100	air	50			100	100	1	-42							
 10830	Verzik Vitur	10	10	10	10	180	10	10	10	10	5	180	0					1200				D	180	150	180	32			b			V	
@@ -2523,7 +2523,7 @@
 2951	Void Knight (Pest Control)	50	100	100	100	50	100	100	100	100	0	50	0					200					1	1	1	0							
 2952	Void Knight (Pest Control)	50	100	100	100	50	100	100	100	100	0	50	0					200					1	1	1	0							
 2953	Void Knight (Pest Control)	50	100	100	100	50	100	100	100	100	0	50	0					200					1	1	1	0							
-11716	Volatile Baboon	20	900	900	900	60	-60	-50	-50	-50	1	60	0					8					60	60	60	25			tR				
+11716	Volatile Baboon	20	900	900	900	60	-60	-50	-50	-50	1	60	0					8					60	60	60	25			tR		r		
 8058	Vorkath	164	66	126	126	148	204	80	80	80	7	148	0		blue dragons;bosses;zombies	ur		460	fire	40			560	268	268	148							
 8059	Vorkath	214	26	108	108	150	240	26	26	26	7	150	0		blue dragons;bosses;zombies	ur		750	fire	40			560	308	308	150							
 1268	Vulture	10	0	0	0	1	0	0	0	0	2	1	0		birds			10	air	20			40	40	1	0							
@@ -2663,8 +2663,8 @@
 3123	Yt-MejKot	120	0	0	0	120	0	0	0	0	4	120	0		tzhaar			80	water	40			160	240	240	0							
 2615	Yuri	10	-21	-21	-21	1	-21	-21	-21	-21	1	1	0					60					10	10	1	0							
 3131	Zakl'n Gritch	127	0	0	0	50	-5	0	0	0	2	50	0		lesser demons	d		150	water	40			83	76	150	0							
-9049	Zalcano	1	0	0	0	1	0	0	0	0	5	1	0					300					1	1	1	0							
-9050	Zalcano	1	0	0	0	1	0	0	0	0	5	1	0					1000					1	1	1	0							
+9049	Zalcano	1	0	0	0	1	0	0	0	0	5	1	0	Mrg				300					1	1	1	0							
+9050	Zalcano	1	0	0	0	1	0	0	0	0	5	1	0	Mrg				1000					1	1	1	0							
 7426	Zamorak crafter	12	0	0	0	20	0	0	0	0	1	20	0					25					15	15	1	0							
 7423	Zamorak mage	80	0	0	0	85	0	0	0	0	1	85	0					50					75	80	1	0							
 7422	Zamorak mage	82	0	0	0	85	0	0	0	0	1	85	0					50					78	81	1	0							
@@ -2831,12 +2831,12 @@
 8338	Xarpus	250	0	0	0	220	0	160	160	160	5	220	0					5000	air	50			1	1	100	0			b				
 8339	Xarpus	250	0	0	0	220	0	160	160	160	5	220	0					5000	air	50			1	1	100	0			b				
 8341	Xarpus	250	0	0	0	220	0	160	160	160	5	220	0					5000	air	50			1	1	100	0			b				
-8348	Nylocas Ischyros	1	0	0	0	1	0	0	0	0	1	1073	0					11	fire	15			200	160	200	1073			b				
-8349	Nylocas Toxobolos	1	0	0	0	1	0	0	0	0	1	1073	0					11	fire	15			200	160	200	1073			b				
-8350	Nylocas Hagios	1	0	0	0	1	0	0	0	0	1	1073	0					11	fire	15			200	160	200	1073			b				
-8351	Nylocas Ischyros	20	0	0	0	20	0	0	0	0	2	500	0					22	fire	15			250	230	250	500			b				
-8352	Nylocas Toxobolos	20	0	0	0	20	0	0	0	0	2	500	0					22	fire	15			250	230	250	500			b				
-8353	Nylocas Hagios	20	0	0	0	20	0	0	0	0	2	500	0					22	fire	15			250	230	250	500			b				
+8348	Nylocas Ischyros	1	0	0	0	1	0	0	0	0	1	1073	0	rg				11	fire	15			200	160	200	1073			b				
+8349	Nylocas Toxobolos	1	0	0	0	1	0	0	0	0	1	1073	0	Mg				11	fire	15			200	160	200	1073			b				
+8350	Nylocas Hagios	1	0	0	0	1	0	0	0	0	1	1073	0	Mr				11	fire	15			200	160	200	1073			b				
+8351	Nylocas Ischyros	20	0	0	0	20	0	0	0	0	2	500	0	rg				22	fire	15			250	230	250	500			b				
+8352	Nylocas Toxobolos	20	0	0	0	20	0	0	0	0	2	500	0	Mg				22	fire	15			250	230	250	500			b				
+8353	Nylocas Hagios	20	0	0	0	20	0	0	0	0	2	500	0	Mr				22	fire	15			250	230	250	500			b				
 8355	Nylocas Vasilias	50	0	0	0	50	0	0	0	0	4	600	0					2500	fire	15			400	350	350	600			b				
 8356	Nylocas Vasilias	50	0	0	0	50	0	0	0	0	4	600	0					2500	fire	15			400	350	350	600			b				
 8357	Nylocas Vasilias	50	0	0	0	50	0	0	0	0	4	600	0					2500	fire	15			400	350	350	600			b				
@@ -2860,27 +2860,27 @@
 10770	Xarpus	200	0	0	0	220	0	160	160	160	5	220	0					6000	air	50			1	1	100	0			b				
 10771	Xarpus	200	0	0	0	220	0	160	160	160	5	220	0					6000	air	50			1	1	100	0			b				
 10773	Xarpus	200	0	0	0	220	0	160	160	160	5	220	0					6000	air	50			1	1	100	0			b				
-10780	Nylocas Ischyros	1	0	0	0	1	0	0	0	0	1	505	0					2	fire	15			80	40	80	505			e				
-10781	Nylocas Toxobolos	1	0	0	0	1	0	0	0	0	1	505	0					2	fire	15			80	40	80	505			e				
-10782	Nylocas Hagios	1	0	0	0	1	0	0	0	0	1	505	0					2	fire	15			80	40	80	505			e				
-10783	Nylocas Ischyros	6	0	0	0	6	0	0	0	0	2	400	0					3	fire	15			100	90	100	400			e				
-10784	Nylocas Toxobolos	6	0	0	0	6	0	0	0	0	2	400	0					3	fire	15			100	90	100	400			e				
-10785	Nylocas Hagios	6	0	0	0	6	0	0	0	0	2	400	0					3	fire	15			100	90	100	400			e				
+10780	Nylocas Ischyros	1	0	0	0	1	0	0	0	0	1	505	0	rg				2	fire	15			80	40	80	505			e				
+10781	Nylocas Toxobolos	1	0	0	0	1	0	0	0	0	1	505	0	Mg				2	fire	15			80	40	80	505			e				
+10782	Nylocas Hagios	1	0	0	0	1	0	0	0	0	1	505	0	Mr				2	fire	15			80	40	80	505			e				
+10783	Nylocas Ischyros	6	0	0	0	6	0	0	0	0	2	400	0	rg				3	fire	15			100	90	100	400			e				
+10784	Nylocas Toxobolos	6	0	0	0	6	0	0	0	0	2	400	0	Mg				3	fire	15			100	90	100	400			e				
+10785	Nylocas Hagios	6	0	0	0	6	0	0	0	0	2	400	0	Mr				3	fire	15			100	90	100	400			e				
 10787	Nylocas Vasilias	50	0	0	0	20	0	0	0	0	4	380	0					1440	fire	15			160	140	140	380			e				
 10788	Nylocas Vasilias	50	0	0	0	20	0	0	0	0	4	380	0					1440	fire	15			160	140	140	380			e				
 10789	Nylocas Vasilias	50	0	0	0	20	0	0	0	0	4	380	0					1440	fire	15			160	140	140	380			e				
-10791	Nylocas Ischyros	1	0	0	0	1	0	0	0	0	1	1073	0					11	fire	15			200	160	200	1073			b				
-10792	Nylocas Toxobolos	1	0	0	0	1	0	0	0	0	1	1073	0					11	fire	15			200	160	200	1073			b				
-10793	Nylocas Hagios	1	0	0	0	1	0	0	0	0	1	1073	0					11	fire	15			200	160	200	1073			b				
-10794	Nylocas Ischyros	20	0	0	0	20	0	0	0	0	2	500	0					22	fire	15			250	230	250	500			b				
-10795	Nylocas Toxobolos	20	0	0	0	20	0	0	0	0	2	500	0					22	fire	15			250	230	250	500			b				
-10796	Nylocas Hagios	20	0	0	0	20	0	0	0	0	2	500	0					22	fire	15			250	230	250	500			b				
-10797	Nylocas Ischyros	1	0	0	0	1	0	0	0	0	1	1073	0					11	fire	15			200	160	200	1073			b				
-10798	Nylocas Toxobolos	1	0	0	0	1	0	0	0	0	1	1073	0					11	fire	15			200	160	200	1073			b				
-10799	Nylocas Hagios	1	0	0	0	1	0	0	0	0	1	1073	0					11	fire	15			200	160	200	1073			b				
-10800	Nylocas Ischyros	20	0	0	0	20	0	0	0	0	2	500	0					22	fire	15			250	230	250	500			b				
-10801	Nylocas Toxobolos	20	0	0	0	20	0	0	0	0	2	500	0					22	fire	15			250	230	250	500			b				
-10802	Nylocas Hagios	20	0	0	0	20	0	0	0	0	2	500	0					22	fire	15			250	230	250	500			b				
+10791	Nylocas Ischyros	1	0	0	0	1	0	0	0	0	1	1073	0	rg				11	fire	15			200	160	200	1073			b				
+10792	Nylocas Toxobolos	1	0	0	0	1	0	0	0	0	1	1073	0	Mg				11	fire	15			200	160	200	1073			b				
+10793	Nylocas Hagios	1	0	0	0	1	0	0	0	0	1	1073	0	Mr				11	fire	15			200	160	200	1073			b				
+10794	Nylocas Ischyros	20	0	0	0	20	0	0	0	0	2	500	0	rg				22	fire	15			250	230	250	500			b				
+10795	Nylocas Toxobolos	20	0	0	0	20	0	0	0	0	2	500	0	Mg				22	fire	15			250	230	250	500			b				
+10796	Nylocas Hagios	20	0	0	0	20	0	0	0	0	2	500	0	Mr				22	fire	15			250	230	250	500			b				
+10797	Nylocas Ischyros	1	0	0	0	1	0	0	0	0	1	1073	0	rg				11	fire	15			200	160	200	1073			b				
+10798	Nylocas Toxobolos	1	0	0	0	1	0	0	0	0	1	1073	0	Mg				11	fire	15			200	160	200	1073			b				
+10799	Nylocas Hagios	1	0	0	0	1	0	0	0	0	1	1073	0	Mr				11	fire	15			200	160	200	1073			b				
+10800	Nylocas Ischyros	20	0	0	0	20	0	0	0	0	2	500	0	rg				22	fire	15			250	230	250	500			b				
+10801	Nylocas Toxobolos	20	0	0	0	20	0	0	0	0	2	500	0	Mg				22	fire	15			250	230	250	500			b				
+10802	Nylocas Hagios	20	0	0	0	20	0	0	0	0	2	500	0	Mr				22	fire	15			250	230	250	500			b				
 10804	Nylocas Prinkipas	25	0	0	0	25	0	0	0	0	3	300	0					400	fire	15			200	175	175	300			b				
 10808	Nylocas Vasilias	50	0	0	0	50	0	0	0	0	4	600	0					2500	fire	15			400	350	350	600			b				
 10809	Nylocas Vasilias	50	0	0	0	50	0	0	0	0	4	600	0					2500	fire	15			400	350	350	600			b				
@@ -3986,7 +3986,7 @@
 16641	The Smorks	220	220	170	160	185	400	80	150	80	3	185	2					650	earth	85			1	1	185	185			F				
 16667	Moia	195	20	110	15	350	30	60	120	140	3	350	0					1900	air	80			1	1	200	300			F				
 16665	Dreadnoth the Jellied	125	15	20	5	220	20	100	80	80	5	220	0			d	25	2100	fire	85			280	285	250	0			F				
-16666	Jelly																																
+16666	Jelly	100	4	5	0	100	15	-45	18	-50	1	100	0			d		61	fire	60			200	160	1	0			F				
 16684	Xarth	170	60	105	20	350	205	125	230	155	3	350	0			d	80	2450	water	85			250	225	220	250			F				
 16687	Corpse	100	100	100	100	100	0	-20	80	80	1	100	0					62	water	40			50	40	1	0			F				
 16688	Corpse	100	-20	-20	-20	100	0	-20	80	80	1	100	0					62	fire	100			50	40	1	0			F				
@@ -4037,3 +4037,10 @@
 -12214	The Leviathan	287	260	190	230	280	280	50	50	25	7	280	0	M	bosses			2700					525	630	280	160							
 -12223	Vardorvis	268	215	65	85	215	580	580	580	580	2	215	0		bosses			1400	fire	35			420	0	0	0							
 -12426	Vardorvis	268	215	65	85	215	580	580	580	580	2	215	0		bosses			1400	fire	35			420	0	0	0							
+10845	Nylocas Matomenos	100	0	0	0	100	0	0	0	0	2	100	0						fire	15			100	100	100	0			e				
+16653	Animated Sword	115	100	100	100	90	100	0	0	0	3	90	0	f				120	air	125			1	1	1	0			F			O	
+16662	Inert Guardian	50	0	20	-20	50	-20	0	20	-20	2	50	-4					150	earth	100			1	1	1	0			F				
+16670	Undead binder	225	12	15	10	50	-20	30	90	20	1	50	0					95	fire	80			1	170	1	0			F			AO	
+16678	Void Rift	175	0	0	0	300	0	0	0	0	1	300	0					44	earth	75			1	1	1	0			F		mrg		
+16679	Void Siphon	175	50	50	50	300	0	0	0	0	1	300	0					44					1	1	1	0			F				
+16680	Void Augmenter	175	50	50	50	300	0	0	50	50	1	300	0					44	earth	75			1	1	1	0			F				

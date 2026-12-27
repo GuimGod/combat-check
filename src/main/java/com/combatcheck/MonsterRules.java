@@ -31,8 +31,58 @@ final class MonsterRules
 	private static final int VESPULA_ON_THE_GROUND = 7532;
 	private static final int VESPINE_SOLDIER_ON_THE_GROUND = 7539;
 
+	private static final int EZEKIEL = 16652;
+	private static final int ANIMATED_SWORD = 16653;
+	private static final int UNDEAD_BINDER = 16670;
+	private static final int VOID_SIPHON = 16679;
+	private static final int VOID_AUGMENTER = 16680;
+	private static final int JUDGE_OF_YAMA = 14180;
+
 	private MonsterRules()
 	{
+	}
+
+	/** On the Judge of Yama "multi-hitting weapons will only hit once" (OSRS Wiki, Yama/Strategies). */
+	static boolean firstHitOnly(int npcId)
+	{
+		return npcId == JUDGE_OF_YAMA;
+	}
+
+	/**
+	 * Magic damage dealt to Ezekiel "is reduced by roughly 85%" (OSRS Wiki, Ezekiel): the number itself is not published. On
+	 * an Undead binder the most magic hits goes by the magic attack bonus, and "the exact formula for damage is unknown"
+	 * (OSRS Wiki, Undead binder; ranged is the same, and has no figure on it by the table).
+	 */
+	static boolean magicNotKnown(int npcId)
+	{
+		return npcId == EZEKIEL || npcId == UNDEAD_BINDER;
+	}
+
+	/**
+	 * What a hit that lands deals at least: on an Undead binder "the player's maximum hit minus 3" (OSRS Wiki, Undead
+	 * binder); 0 for no such rule.
+	 */
+	static long leastHit(int npcId, long maxHit)
+	{
+		return npcId == UNDEAD_BINDER ? Math.max(0, maxHit - 3) : 0;
+	}
+
+	/**
+	 * Whether every attack of this type deals its max hit while its attack bonus is the player's highest: ranged on Ocellus's
+	 * Void Siphons, magic on his Void Augmenters (OSRS Wiki, The Fractured Archive/Strategies, Void Siphon, Void Augmenter).
+	 *
+	 * @param highestAttackBonus as {@link WornBonuses#highestAttackBonus} has it, a Tumeken's shadow's not multiplied
+	 */
+	static boolean takesMaxHitAtHighest(int npcId, String attackType, String highestAttackBonus)
+	{
+		return (npcId == VOID_SIPHON && "ranged".equalsIgnoreCase(attackType) || npcId == VOID_AUGMENTER && "magic".equalsIgnoreCase(attackType))
+			&& attackType.equalsIgnoreCase(highestAttackBonus);
+	}
+
+	/** Whether a spell of this element always deals its max hit: wind spells on Ezekiel's swords (OSRS Wiki, Animated Sword). */
+	static boolean takesMaxSpell(int npcId, String element)
+	{
+		return npcId == ANIMATED_SWORD && "air".equals(element);
 	}
 
 	/**

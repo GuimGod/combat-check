@@ -278,7 +278,7 @@ public class ArchiveWeaponsTest
 			once += SetCalc.bestRollChance(k, max, 4) * Math.max(0, Math.max(1, k * 14 / 10) - 8);
 		}
 		SetCalc.Scale sized = SetCalc.NO_SCALE.first(14, 10);
-		assertEquals(once, SetCalc.bestOfRolls(max, 4, t, sized, null), 1e-9);
+		assertEquals(once, SetCalc.bestOfRolls(0, max, 4, t, sized, null), 1e-9);
 		// twice would be the same with 8 more off (16), from a max hit already 8 lower
 		double twice = 0;
 		for (long k = 0; k <= max - 8; k++)
@@ -312,7 +312,7 @@ public class ArchiveWeaponsTest
 		in.defenceCrush = t.crush;
 		double[] cm = StyleCalc.chanceAndMax(in, StyleCalc.CRUSH, "Aggressive");
 		assertEquals(44, (long) cm[1]);
-		double once = cm[0] * SetCalc.bestOfRolls(44, 4, t, SetCalc.NO_SCALE.first(14, 10), null) / 5;
+		double once = cm[0] * SetCalc.bestOfRolls(0, 44, 4, t, SetCalc.NO_SCALE.first(14, 10), null) / 5;
 		assertEquals(once, SetCalc.perTick(l, p, t, false), 1e-9);
 		// the same worked out outside the plugin, with a hit of 0 raised to 1:
 		// chance 0.71829 x the mean of floor(1.4 k) for the best k of 4 rolls from 0 to 44, over 3 seconds

@@ -7,7 +7,7 @@ package com.combatcheck;
 /**
  * Two reminders of the Fractured Archive, each about what the player does, told after it is done:
  * <ul>
- * <li>Dreadnoth's Jellies (no row: their levels are not known): a chinchompa on Short fuse, where the Medium fuse is the
+ * <li>Dreadnoth's Jellies (no other weapon is pointed at on them): a chinchompa on Short fuse, where the Medium fuse is the
  * one, and the Ancient Magicks cast on them, where a chinchompa is the one.</li>
  * <li>The special attack bar left unused: half of it or more for 50 ticks with a melee weapon in hand against a monster
  * of the raid melee reaches, and the Crimson kisten (50%) carried.</li>

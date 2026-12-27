@@ -135,22 +135,21 @@ public class FracturedArchiveTest
 		}
 		assertEquals("Dagon'hai Elder", data.monster(16644).name);
 		assertEquals("Dagon'hai Monk", data.monster(16646).name);
-		// Moia's Undead binders have no row
-		assertNull(data.monster(16670));
 		// a monster outside the raid is not one of it
 		assertFalse(data.monster(8061).fracturedArchive);
 	}
 
 	/**
-	 * Dreadnoth's Jellies (16666) are not taken by the name for the Slayer Jelly; they have no row
-	 * at all, so no weapon is pointed at on them, and the plugin shows "Def ?" (unknownDefenceText).
+	 * Dreadnoth's Jellies (16666) are not taken by the name for the Slayer Jelly; they have a
+	 * row of their own.
 	 */
 	@Test
 	public void dreadnothsJellyIsNotTheSlayerJelly() throws IOException
 	{
 		StyleData data = new StyleData();
-		assertNull(data.monster(16666, "Jelly"));
-		assertTrue(data.unmodelled(16666));
+		StyleData.Monster his = data.monster(16666, "Jelly");
+		assertEquals(100, his.level);
+		assertTrue(his.fracturedArchive);
 		// another id of a Jelly is still the Slayer one, by the name
 		StyleData.Monster slayer = data.monster(-12345, "Jelly");
 		assertNotNull(slayer);
@@ -181,7 +180,8 @@ public class FracturedArchiveTest
 		assertEquals(6.84, inFlight.get("blowpipe").got / 0.6, 0.01);
 		first(landed, "inquisitors-mace-in-inquisitor", "inquisitors-mace");
 		Map<String, SetCalcTest.Case> ezekiel = on(16652);
-		first(ezekiel, "harmonised-earth-surge", "harmonised-fire-surge");
+		// how much of a magic hit he takes is not published
+		assertEquals(-1, ezekiel.get("harmonised-earth-surge").got, 0);
 		Map<String, SetCalcTest.Case> bork = on(16640);
 		first(bork, "inquisitors-mace", "scythe");
 		// Dreadnoth: a quarter of the demonbane bonus (the wiki's 75% resistance): the Scythe first, the Emberlight

@@ -841,6 +841,8 @@ public class CombatCheckPlugin extends Plugin
 		ocellus.clear();
 		ocellusLast.clear();
 		guardian.clear();
+		phases.clear();
+		flickering.clear();
 		specWeapon = null;
 		specTarget = null;
 		specEnergy = -1;
@@ -959,10 +961,10 @@ public class CombatCheckPlugin extends Plugin
 		{
 			unlisted = null;
 		}
-		// whatever lowered its Defence is gone with it: a monster seen again is a new one to the game's index; but the
-		// Corporeal Beast the player leaves alive keeps its drains for when he comes back (DefenceDrains.keptOutOfSight)
+		// whatever lowered its Defence is gone with it: a monster seen again is a new one to the game's index; but one whose
+		// fight goes on out of sight keeps its drains for when it is seen again (DefenceDrains.keptOutOfSight)
 		NPC gone = event.getNpc();
-		if (DefenceDrains.keptOutOfSight(gone.getId()) && !gone.isDead() && gone.getHealthRatio() != 0)
+		if (phases.goesOn(gone))
 		{
 			drains.park(gone.getIndex(), gone, gone.getId(), client.getTickCount());
 		}
@@ -970,6 +972,8 @@ public class CombatCheckPlugin extends Plugin
 		{
 			drains.forget(gone.getIndex(), gone);
 		}
+		phases.gone(gone, client.getTickCount());
+		flickering.remove(gone);
 		hydra.forget(event.getNpc());
 		bork.forget(event.getNpc());
 		ezekiel.forget(event.getNpc());
@@ -991,6 +995,7 @@ public class CombatCheckPlugin extends Plugin
 	{
 		NPC npc = event.getNpc();
 		drains.resume(npc.getIndex(), npc, npc.getId(), client.getTickCount(), DefenceDrains.KEPT_OUT_OF_SIGHT_TICKS);
+		phases.spawned(npc, client.getTickCount());
 		hydra.form(npc, npc.getId(), client.getTickCount());
 		borkArmour.bork(npc.getId());
 		countWaitingSpecs(npc);
@@ -1008,7 +1013,7 @@ public class CombatCheckPlugin extends Plugin
 			ezekiel.says(npc, npc.getId(), event.getOverheadText());
 			if (ocellusLast.says(npc, npc.getId(), event.getOverheadText(), client.getTickCount()))
 			{
-				drains.forget(npc.getIndex(), npc);
+				drains.levelsBack(npc.getIndex(), npc);
 			}
 			borkArmour.says(npc.getId(), event.getOverheadText());
 		}
@@ -1039,6 +1044,10 @@ public class CombatCheckPlugin extends Plugin
 	private final OcellusLastPhase ocellusLast = new OcellusLastPhase();
 	/** The Archive Guardian's levels by the damage it took on the ground ({@link GuardianLevels}). */
 	private final GuardianLevels guardian = new GuardianLevels();
+	/** The bosses that change in the middle of the fight, and what some of them get back in it ({@link BossPhases}). */
+	private final BossPhases phases = new BossPhases(() -> client);
+	/** The Nylocas of the waves seen changing colour ({@link #changesColour}). */
+	private final java.util.Set<NPC> flickering = new java.util.HashSet<>();
 	/** Xarth out of melee's reach until his first charge ({@link XarthShield}). */
 	private final XarthShield xarth = new XarthShield();
 	/** The tick a Jelly of Dreadnoth's was last attacked. */
@@ -1136,7 +1145,9 @@ public class CombatCheckPlugin extends Plugin
 		List<Integer> carriedIds = BankHint.carriedWeapons(carried);
 		double minimum = minimumGain(config.bankMinimumGain());
 		SetCalc.Player stats = bank.prayed(stats(), client.getTickCount());
+		// the bank is not at hand in the Leviathan's last phase: its line does not follow the light there
 		SetCalc.Target target = target(monster);
+		target = target.pathfinder ? target(monster, false) : target;
 		List<Object> key = java.util.Arrays.asList(monster.id, npc == null ? -1 : npc.getIndex(), wornIds, bagIds,
 			client.getVarbitValue(VarbitID.AUTOCAST_SPELL), bank.version(), minimum, sameClassOnly,
 			BankHint.fight(stats, target, on, quiverAmmo(on)), new java.util.HashMap<>(blowpipeDarts), searingPages());
@@ -1457,8 +1468,7 @@ public class CombatCheckPlugin extends Plugin
 		}
 		if (hit != null)
 		{
-			// the damage rolled, where the Alchemical Hydra's reduction cut the hitsplat
-			int rolled = HydraShield.rolled(specWeapon, hit, hydra.shielded(specTarget, specTick));
+			int rolled = rolled(specTarget, specWeapon, hit, specTick);
 			// by the tick its hit lands: an Elder maul is read 2 ticks before it, the others on that tick
 			drains.add(specTarget.getIndex(), specTarget, specWeapon, rolled, DefenceDrains.tekton(specTarget.getId()),
 				specTick);
@@ -1466,6 +1476,22 @@ public class CombatCheckPlugin extends Plugin
 		specWeapon = null;
 		specTarget = null;
 		specHits.clear();
+	}
+
+	/**
+	 * The damage rolled, where the monster cut the hitsplat: by the Alchemical Hydra's reduction, or by half on the Corporeal
+	 * Beast, where the Bandos godsword's drain "is based on the damage rolled before the damage reduction is applied"
+	 * (Corporeal Beast/Strategies) and the Barrelchest anchor's is "10% of the damage rolled" (its page). The game's rounding
+	 * of the half is not known: up to 1 off.
+	 */
+	private int rolled(NPC npc, SpecialWeapon weapon, int hit, int hitTick)
+	{
+		if (npc.getId() == DefenceDrains.CORPOREAL_BEAST
+			&& (weapon == SpecialWeapon.BANDOS_GODSWORD || weapon == SpecialWeapon.BARRELCHEST_ANCHOR))
+		{
+			return hit * 2;
+		}
+		return HydraShield.rolled(weapon, hit, hydra.shielded(npc, hitTick));
 	}
 
 	@Inject
@@ -1497,15 +1523,14 @@ public class CombatCheckPlugin extends Plugin
 			{
 				drains.dropEstimated(npc.getIndex(), npc, event.getPlayerId(), event.getWeapon(),
 					client.getTickCount() - ESTIMATE_REPLACED_TICKS);
-				int rolled = HydraShield.rolled(event.getWeapon(), event.getHit(), hydra.shielded(npc,
-					partyHitTick(event.getWeapon(), client.getTickCount())));
+				int rolled = rolled(npc, event.getWeapon(), event.getHit(), partyHitTick(event.getWeapon(), client.getTickCount()));
 				drains.add(npc.getIndex(), npc, event.getWeapon(), rolled, DefenceDrains.tekton(npc.getId()),
 					partyHitTick(event.getWeapon(), client.getTickCount()));
 			}
 			else
 			{
 				// a monster not in the scene yet (the player is outside its room): counted when it comes in
-				// or back in, as long as the drains on it are kept (the Corporeal Beast)
+				// or back in, as long as the drains on it are kept (DefenceDrains.keptOutOfSight)
 				waitingSpecs.add(event.getNpcIndex(), event.getWeapon(), event.getHit(), client.getTickCount(),
 					event.getPlayerId(), drains.parked(event.getNpcIndex(), client.getTickCount(),
 						DefenceDrains.KEPT_OUT_OF_SIGHT_TICKS) ? DefenceDrains.KEPT_OUT_OF_SIGHT_TICKS
@@ -1531,7 +1556,9 @@ public class CombatCheckPlugin extends Plugin
 		{
 			if (!npc.isDead())
 			{
-				int rolled = HydraShield.rolled(s.weapon, s.hit, hydra.shielded(npc, partyHitTick(s.weapon, s.received)));
+				// it may have been seen landing, and estimated, before the monster went out of sight
+				drains.dropEstimated(npc.getIndex(), npc, s.playerId, s.weapon, s.received - ESTIMATE_REPLACED_TICKS);
+				int rolled = rolled(npc, s.weapon, s.hit, partyHitTick(s.weapon, s.received));
 				drains.add(npc.getIndex(), npc, s.weapon, rolled, DefenceDrains.tekton(npc.getId()),
 					partyHitTick(s.weapon, s.received));
 			}
@@ -1585,8 +1612,10 @@ public class CombatCheckPlugin extends Plugin
 	static final int PARTY_MESSAGE_TICKS = 1;
 
 	/**
-	 * A monster that changes into one with another Defence (a new phase) keeps nothing of the drains, nor one whose Defence
-	 * the game gives back on the change (the Phantom Muspah's shield, Galvek's phases: {@link DefenceDrains#resets}).
+	 * A monster that changes into one with another Defence (a new phase) has its levels back, and so has one the game gives
+	 * them back on the change (the Phantom Muspah's shield, Galvek's phases: {@link DefenceDrains#resets}, Vasa: {@link
+	 * BossPhases#changed}): of the drains, only what the Eye of Ayak took from its magic defence is kept. One that lies dead
+	 * keeps nothing ({@link DefenceDrains#dead}).
 	 */
 	@Subscribe
 	public void onNpcChanged(NpcChanged event)
@@ -1601,14 +1630,38 @@ public class CombatCheckPlugin extends Plugin
 		}
 		StyleData.Monster before = d.monster(event.getOld().getId(), event.getOld().getName());
 		StyleData.Monster now = tableMonster(npc);
+		if (changesColour(before, now))
+		{
+			flickering.add(npc);
+		}
+		if (DefenceDrains.dead(npc.getId()))
+		{
+			drains.forget(npc.getIndex(), npc);
+			return;
+		}
+		if (phases.changed(npc, event.getOld().getId()))
+		{
+			drains.levelsBack(npc.getIndex(), npc);
+		}
 		switch (formChange(before, now, event.getOld().getId(), npc.getId()))
 		{
 			case FORGET:
-				drains.forget(npc.getIndex(), npc);
+				drains.levelsBack(npc.getIndex(), npc);
 				break;
 			default:
 				break;
 		}
+	}
+
+	/**
+	 * Whether a Nylocas of the waves changes to another style of combat: "starting from wave 16, some of the nylocas will begin
+	 * to flicker, swapping between combat styles" (OSRS Wiki, Theatre of Blood/Strategies). The others have their colour for
+	 * good. A figure that changed with it would tell which style to use each time, so from the first change on the attacks
+	 * its colour stops are not counted.
+	 */
+	static boolean changesColour(StyleData.Monster before, StyleData.Monster now)
+	{
+		return before != null && now != null && now.name.startsWith(NYLOCAS + " ") && !before.immune.equals(now.immune);
 	}
 
 	/** What a change of form does to the drains counted on the monster. */
@@ -1616,7 +1669,7 @@ public class CombatCheckPlugin extends Plugin
 	{
 		/** They go on as they were: the same Defence (the Archive Guardian landing and rising). */
 		KEEP,
-		/** They are dropped: another Defence, or one the game gives back ({@link DefenceDrains#resets}). */
+		/** Its levels are full again: another Defence, or one the game gives back ({@link DefenceDrains#resets}). */
 		FORGET
 	}
 
@@ -1668,6 +1721,10 @@ public class CombatCheckPlugin extends Plugin
 		if (npc != null && monster.fracturedArchive && tableMonster(npc) == monster)
 		{
 			full = guardian.full(npc, ocellusLast.levels(npc, full));
+		}
+		if (npc != null && tableMonster(npc) == monster)
+		{
+			full = phases.levels(npc, monster, full);
 		}
 		return MonsterLevels.wardenEnraged(monster, full, wardenEnraged);
 	}
@@ -1996,7 +2053,7 @@ public class CombatCheckPlugin extends Plugin
 		int health = npc.getHealthScale() > 0 && npc.getHealthRatio() > 0
 			? Math.max(1, (int) ((long) full.hitpoints * npc.getHealthRatio() / npc.getHealthScale())) : 0;
 		full = MonsterLevels.enraged(monster, full, health);
-		full = guardian.full(npc, ocellusLast.levels(npc, full));
+		full = phases.levels(npc, monster, guardian.full(npc, ocellusLast.levels(npc, full)));
 		return MonsterLevels.wardenEnraged(monster, full, wardenEnraged);
 	}
 
@@ -2080,7 +2137,7 @@ public class CombatCheckPlugin extends Plugin
 
 	/**
 	 * Reads the phantom's form. On entering the enrage the Warden's Defence is set to 180 (OSRS Wiki, Tumeken's Warden):
-	 * the drains counted on it before are dropped.
+	 * what lowered it before is gone.
 	 */
 	private void readWardenEnrage()
 	{
@@ -2103,11 +2160,55 @@ public class CombatCheckPlugin extends Plugin
 				StyleData.Monster m = npc == null ? null : tableMonster(npc);
 				if (m != null && m.enragedDefence > 0)
 				{
-					drains.forget(npc.getIndex(), npc);
+					drains.levelsBack(npc.getIndex(), npc);
 				}
 			}
 		}
 		wardenEnraged = now;
+	}
+
+	/** Before the special attacks of the tick: what went out of sight in a fight that is over is dropped. */
+	private void readReturns()
+	{
+		if (client.getGameState() != GameState.LOGGED_IN)
+		{
+			return;
+		}
+		if (!client.getTopLevelWorldView().isInstance())
+		{
+			for (int index : phases.outOfInstances())
+			{
+				drains.dropParked(index);
+				waitingSpecs.drop(index);
+			}
+		}
+		for (NPC npc : client.getTopLevelWorldView().npcs())
+		{
+			if (npc != null && phases.anotherLife(npc))
+			{
+				drains.forget(npc.getIndex(), npc);
+			}
+		}
+	}
+
+	/** After them: what the monsters got back of what was drained, by what they did ({@link BossPhases#look}). */
+	private void readPhases()
+	{
+		if (client.getGameState() != GameState.LOGGED_IN)
+		{
+			return;
+		}
+		phases.look(client.getTopLevelWorldView().npcs()).forEach((npc, what) ->
+		{
+			if (what == BossPhases.Back.DEFENCE)
+			{
+				drains.defenceBack(npc.getIndex(), npc, client.getTickCount());
+			}
+			else
+			{
+				drains.forget(npc.getIndex(), npc);
+			}
+		});
 	}
 
 	/**
@@ -2337,8 +2438,7 @@ public class CombatCheckPlugin extends Plugin
 		estimate.bgs(true);
 		for (SpecEstimate.Landed l : estimate.resolve(client.getTickCount()))
 		{
-			// a Bandos godsword's drain is the damage rolled, where the Alchemical Hydra's reduction cut the hitsplat
-			int hit = HydraShield.rolled(l.weapon, l.hit, hydra.shielded(l.npc, l.hitTick));
+			int hit = rolled((NPC) l.npc, l.weapon, l.hit, l.hitTick);
 			drains.addEstimated(l.npcIndex, l.npc, l.weapon, hit, l.tekton, l.hitTick, l.playerId);
 		}
 		NPC npc = targetNpc;
@@ -2422,7 +2522,7 @@ public class CombatCheckPlugin extends Plugin
 			{
 				return false;
 			}
-			drains.forget(e.getKey().getIndex(), e.getKey());
+			drains.levelsBack(e.getKey().getIndex(), e.getKey());
 			return true;
 		});
 	}
@@ -2494,6 +2594,8 @@ public class CombatCheckPlugin extends Plugin
 			ocellus.clear();
 			ocellusLast.clear();
 			guardian.clear();
+			phases.clear();
+			flickering.clear();
 			xarth.clear();
 			lastJellyTick = Integer.MIN_VALUE / 2;
 			jellyMagicUntil = -1;
@@ -2539,11 +2641,13 @@ public class CombatCheckPlugin extends Plugin
 	{
 		try
 		{
+			readReturns();
 			bloatStomps();
 			landSpecialAttack();
 			countEstimates();
 			waitingSpecs.expire(client.getTickCount());
 			readWardenEnrage();
+			readPhases();
 			readSmorks();
 			readOcellus();
 			CoxScaling.Raid before = raid;
@@ -2814,7 +2918,7 @@ public class CombatCheckPlugin extends Plugin
 		{
 			advice = null;
 		}
-		// 1b. Dreadnoth's Jellies, which have no row (ArchiveNotices): a chinchompa thrown at them on Short fuse is shown
+		// 1b. Dreadnoth's Jellies (ArchiveNotices): a chinchompa thrown at them on Short fuse is shown
 		// the Medium fuse, at once, as a melee style is
 		boolean onJelly = interacting instanceof NPC && ((NPC) interacting).getId() == ArchiveNotices.JELLY;
 		if (onJelly)
@@ -2889,19 +2993,20 @@ public class CombatCheckPlugin extends Plugin
 		// (a monster melee does not reach: a ranged or a magic weapon too, and at once while the melee weapon in hand lands
 		// nothing)
 		WeaponAdvice better = null;
-		if (monster != null && config.weaponNotice())
+		boolean sameClassOnly = monster != null && sameClassOnly(monster.name, meleeOut);
+		// (on Dreadnoth's Jellies a chinchompa is the weapon, which hits several of them: the figures are for one)
+		if (monster != null && monster.id != ArchiveNotices.JELLY && config.weaponNotice())
 		{
 			if (pieces == null || !config.takeOffPieces())
 			{
 				pieces = MissingPieces.find(c.combatClass, c.meleeType, on, carried, true, damage);
 			}
-			better = betterWeapon(monster, worn, weaponId, on, pieces.finished, changesForm(monster.name) && !meleeOut);
+			better = betterWeapon(monster, worn, weaponId, on, pieces.finished, sameClassOnly);
 		}
 		boolean wait = !weaponTimer.due(tick, better != null, handOut ? 0 : WEAPON_DELAY_FLOOR);
 		weaponAdvice = wait ? null : better;
 		// 3a. the best weapon of the bank last seen open, outside the raids
-		bankAdvice = bankWeaponNow(monster, worn, weaponId, on, carried,
-			monster != null && changesForm(monster.name) && !meleeOut);
+		bankAdvice = bankWeaponNow(monster, worn, weaponId, on, carried, sameClassOnly);
 
 		// 3b. the other of ruby and diamond bolts (e), when it deals more at the monster's current health
 		boltAdvice = monster != null && targetTicks <= afterAttackTicks(config.boltsAfterAttack()) && config.boltReminder() && !boltPluginOn()
@@ -2950,7 +3055,7 @@ public class CombatCheckPlugin extends Plugin
 		if (defenceLine == null && config.showDefence() && interacting instanceof NPC
 			&& data.unmodelled(((NPC) interacting).getId()))
 		{
-			// a monster seen but never examined (Dreadnoth's Jellies): its Defence is not known, and no figure is given
+			// a monster seen but never examined: its Defence is not known, and no figure is given
 			defenceLine = DefenceLine.of(unknownDefenceText(config.language(), 0));
 		}
 		// 4c. what Dinh's bulwark's special attack would deal now
@@ -3160,17 +3265,25 @@ public class CombatCheckPlugin extends Plugin
 		circumstances(t, monster, levels, passing);
 		if (passing && targetNpc != null && targetNpc.getId() == monster.id && ocellusLast.open(targetNpc, client.getTickCount()))
 		{
+			// what an Eye of Ayak took of his magic defence stays taken
+			int taken = fullLevels(monster).magicDefence - t.magic;
 			OcellusLastPhase.open(t);
+			t.magic = Math.max(0, t.magic - taken);
 		}
 		return t;
 	}
 
 	/**
 	 * The monster as a weapon or bolts are chosen against it: itself; Ocellus in his third phase, in each of its moments, for
-	 * the choice not to follow them ({@link OcellusLastPhase#moments}).
+	 * the choice not to follow them ({@link OcellusLastPhase#moments}); the Leviathan in the light of his last phase, in it
+	 * and out of it ({@link BossPhases#apply}).
 	 */
 	private List<SetCalc.Target> moments(StyleData.Monster monster, SetCalc.Target now)
 	{
+		if (now.pathfinder)
+		{
+			return java.util.Arrays.asList(now, target(monster, false));
+		}
 		if (monster.id != OcellusLastPhase.OCELLUS)
 		{
 			return Collections.singletonList(now);
@@ -3187,6 +3300,14 @@ public class CombatCheckPlugin extends Plugin
 	{
 		surroundings(t, monster);
 		t.hitpointsNow = healthNow(monster, levels.hitpoints);
+		if (targetNpc != null && tableMonster(targetNpc) == monster)
+		{
+			phases.apply(targetNpc, monster, t, passing);
+			if (flickering.contains(targetNpc))
+			{
+				t.immune = "";
+			}
+		}
 		if (passing && (ocellusOutOfReach(monster) || moiaOutOfReach(monster) || xarthShielded(monster)))
 		{
 			// Ocellus flying from corner to corner, Moia outside the arena, Xarth before his first charge: melee lands
@@ -4115,6 +4236,17 @@ public class CombatCheckPlugin extends Plugin
 		"Galvek", "Balance Elemental", "Damis", "Koschei the deathless", "Vanstrom Klause",
 	};
 
+	private static final String NYLOCAS = "Nylocas";
+
+	/**
+	 * Whether only a weapon of the combat class in hand is pointed at: on the monsters above, but while melee does not reach
+	 * one. On a Nylocas always: which style each takes is told by its colour.
+	 */
+	static boolean sameClassOnly(String monsterName, boolean meleeOut)
+	{
+		return changesForm(monsterName) && (!meleeOut || monsterName.startsWith(NYLOCAS));
+	}
+
 	static boolean changesForm(String monsterName)
 	{
 		if (monsterName == null)
@@ -4378,9 +4510,14 @@ public class CombatCheckPlugin extends Plugin
 		in.corpbane = WeaponKinds.corpbane(weaponName);
 		in.twoHits = WeaponKinds.twoHits(weaponName);
 		in.defenceLevel = levels(monster).defence;
-		in.defenceStab = monster.stab;
-		in.defenceSlash = monster.slash;
-		in.defenceCrush = monster.crush;
+		SetCalc.Target bonuses = monster.target();
+		if (targetNpc != null && tableMonster(targetNpc) == monster)
+		{
+			phases.apply(targetNpc, monster, bonuses, false);
+		}
+		in.defenceStab = bonuses.stab;
+		in.defenceSlash = bonuses.slash;
+		in.defenceCrush = bonuses.crush;
 		// Bork after his stun, as the figures count him (BorkStun#stun): every melee attack lands, his defence bonuses lower
 		boolean borkStunned = sinceStun(monster) <= BorkStun.MELEE_LANDS_TICKS;
 		if (borkStunned)

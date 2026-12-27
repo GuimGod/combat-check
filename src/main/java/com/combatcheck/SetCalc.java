@@ -237,6 +237,11 @@ final class SetCalc
 		boolean everyAttackLands;
 		/** Every melee attack lands, the others roll as usual (Bork stunned: {@link BorkStun#stun}). */
 		boolean meleeLands;
+		/**
+		 * The Leviathan's enrage, in the abyssal pathfinder's light: every ranged attack lands and deals a fifth of its max hit
+		 * at least (OSRS Wiki, The Leviathan/Strategies); what magic deals is in {@link #magicMultiplier}.
+		 */
+		boolean pathfinder;
 		/** A hit that lands kills it, whatever the hit: every attack deals its hitpoints (Scurrius's rats, the Flowers). */
 		boolean oneHit;
 		/** One of Araxxor's araxytes that some attacks always deal their max hit to ({@link MonsterRules#araxyteTakesMaxHit}). */
@@ -733,7 +738,7 @@ final class SetCalc
 			boolean water = casts && "water".equals(SetEffects.autocastElement(l.spell));
 			boolean ancient = casts && l.spell >= 31 && l.spell <= 46;
 			return immune.contains("g") || immune.contains("w") && !water || immune.contains("a") && ancient ? 0
-				: levelNotKnown ? -1 : magic(l, p, t, lenient, scale);
+				: levelNotKnown || MonsterRules.magicNotKnown(t.npcId) ? -1 : magic(l, p, t, lenient, scale);
 		}
 		if (immune.contains("M") || (immune.contains("f") && !"Polearm".equals(l.category)))
 		{
@@ -1292,7 +1297,7 @@ final class SetCalc
 		in.toa = t.toa;
 		in.defenceRollInvocation = t.toaInvocation;
 		// the Scythe of vitur hits a large monster up to three times: full, half and a quarter, each rolled on its own
-		int hits = !n.contains("scythe of vitur") ? 1 : t.size >= 3 ? 3 : t.size == 2 ? 2 : 1;
+		int hits = !n.contains("scythe of vitur") || MonsterRules.firstHitOnly(t.npcId) ? 1 : t.size >= 3 ? 3 : t.size == 2 ? 2 : 1;
 		int[] limit = hitLimit(l, t, StyleCalc.MELEE);
 		int missed = missed(l, t);
 		// two hits, up to half the max each, rolled on their own
@@ -1356,7 +1361,7 @@ final class SetCalc
 			if (atMax)
 			{
 				// every attack lands at the max hit of all its hits together, then the monster's own rules take it
-				long all = top;
+				long all = MonsterRules.firstHitOnly(t.npcId) && (dualMacuahuitl || twoHits) ? top / 2 : top;
 				if (l.dharokSet)
 				{
 					all = all * (10000 + (long) Math.max(0, p.hitpointsMax - p.hitpoints) * p.hitpointsMax) / 10000;
@@ -1375,9 +1380,9 @@ final class SetCalc
 				// the best of its damage rolls, each the larger monster's share more, after one roll of accuracy
 				int rolls = ArchiveItems.obligatorRolls(t.stab, t.slash, t.crush);
 				Scale sized = obligatorSized(scale, t);
-				double value = cm[0] * bestOfRolls(top, rolls, t, sized, limit) + (1 - cm[0]) * missed;
+				double value = cm[0] * bestOfRolls(least, top, rolls, t, sized, limit) + (1 - cm[0]) * missed;
 				double[] damage = value / speed > best && listening() && limit == null
-					? KillTime.withChance(cm[0], bestOfRollsDamage(top, rolls, t, sized)) : null;
+					? KillTime.withChance(cm[0], bestOfRollsDamage(least, top, rolls, t, sized)) : null;
 				best = better(best, value / speed, damage, speed);
 				continue;
 			}
@@ -1424,10 +1429,13 @@ final class SetCalc
 		return best < 0 ? -1 : best;
 	}
 
-	/** The least a hit that lands deals, one rolled from {@code least} to {@code most}: half of it on the Respiratory systems. */
+	/**
+	 * The least a hit that lands deals, one rolled from {@code least} to {@code most}: half of it on the Respiratory systems,
+	 * 3 less on an Undead binder.
+	 */
 	private static long leastHit(Target t, long least, long most)
 	{
-		return t.leastHalfMax ? Math.max(least, MonsterRules.halfOf(most)) : least;
+		return Math.max(least, t.leastHalfMax ? MonsterRules.halfOf(most) : MonsterRules.leastHit(t.npcId, most));
 	}
 
 	/**
@@ -1451,33 +1459,33 @@ final class SetCalc
 	}
 
 	/**
-	 * Mean damage of the Obligator's Thrust once it has landed: the best of {@code rolls} damage rolls from 0 to {@code
-	 * max}, that roll scaled as {@code scale} says (the larger monster's 20% or 40% first, each roll rounded down),
+	 * Mean damage of the Obligator's Thrust once it has landed: the best of {@code rolls} damage rolls from {@code least} to
+	 * {@code max}, that roll scaled as {@code scale} says (the larger monster's 20% or 40% first, each roll rounded down),
 	 * raised to 1, and then taken by the monster's own rules, its flat armour once (off the final hit, once). One roll
 	 * of accuracy for all the damage rolls: a premise the game's posts do not state.
 	 */
-	static double bestOfRolls(long max, int rolls, Target t, Scale scale, int[] limit)
+	static double bestOfRolls(long least, long max, int rolls, Target t, Scale scale, int[] limit)
 	{
 		double sum = 0;
-		for (long k = 0; k <= max; k++)
+		for (long k = least; k <= max; k++)
 		{
-			sum += bestRollChance(k, max, rolls) * landed(k, k, t, scale, limit);
+			sum += bestRollChance(k - least, max - least, rolls) * landed(k, k, t, scale, limit);
 		}
 		return sum;
 	}
 
 	/** {@link #bestOfRolls} as chances, the damage of a landed Thrust on a monster with no {@link #hitLimit}. */
-	static double[] bestOfRollsDamage(long max, int rolls, Target t, Scale scale)
+	static double[] bestOfRollsDamage(long least, long max, int rolls, Target t, Scale scale)
 	{
 		int top = 0;
-		for (long k = 0; k <= max; k++)
+		for (long k = least; k <= max; k++)
 		{
 			top = Math.max(top, dealt(k, t, scale));
 		}
 		double[] p = new double[top + 1];
-		for (long k = 0; k <= max; k++)
+		for (long k = least; k <= max; k++)
 		{
-			p[dealt(k, t, scale)] += bestRollChance(k, max, rolls);
+			p[dealt(k, t, scale)] += bestRollChance(k - least, max - least, rolls);
 		}
 		return p;
 	}
@@ -1502,6 +1510,8 @@ final class SetCalc
 
 	/** The least a hit of Seeking arrows deals when it lands. */
 	static final int SEEKING_LEAST = 3;
+	/** The least a ranged hit deals in the abyssal pathfinder's light: the max hit divided by this. */
+	static final int PATHFINDER_LEAST = 5;
 
 	/**
 	 * True when the weapon shoots Seeking arrows ("Seeking bronze arrow" to "Seeking dragon arrow" and Seeking broad arrows):
@@ -1529,7 +1539,8 @@ final class SetCalc
 		boolean tonalztics = n.contains("tonalztics");
 		// two hits, each rolled on its own: the charged Tonalztics of Ralos (uncharged it hits once) and the Dark bow's two
 		// arrows (the calculator's)
-		int shots = tonalztics && !Weapons.uncharged(l.weaponName) || n.startsWith("dark bow") ? 2 : 1;
+		int shots = (tonalztics && !Weapons.uncharged(l.weaponName) || n.startsWith("dark bow"))
+			&& !MonsterRules.firstHitOnly(t.npcId) ? 2 : 1;
 		// the ogre bows: their max hit is the ranged level and 10 with the ammunition's strength alone, nothing else
 		boolean ogreBow = n.equals("ogre bow") || n.equals("comp ogre bow");
 		boolean ratBone = Weapons.isRatBone(n);
@@ -1612,7 +1623,9 @@ final class SetCalc
 			}
 			boolean bolts = l.bolt != 0 && "Crossbow".equals(c);
 			boolean zaryte = n.contains("zaryte crossbow");
-			if (t.alwaysMaxRanged || MonsterRules.takesMaxHit(t.npcId, StyleCalc.RANGED, "Thrown".equals(c)))
+			if (t.alwaysMaxRanged || MonsterRules.takesMaxHit(t.npcId, StyleCalc.RANGED, "Thrown".equals(c))
+				|| MonsterRules.takesMaxHitAtHighest(t.npcId, StyleCalc.RANGED,
+				WornBonuses.highestAttackBonus(l.stab, l.slash, l.crush, rangedAttack, l.magic)))
 			{
 				// every attack lands at the highest hit it can deal, a bolt's effect included
 				long top = shots * max;
@@ -1641,8 +1654,13 @@ final class SetCalc
 			{
 				scale = scale.raisedTo(SEEKING_LEAST);
 			}
+			if (t.pathfinder)
+			{
+				// "ensuring you hit for at least 20% of your max": a lower hit is raised to it, as Seeking arrows raise theirs
+				scale = scale.raisedTo((int) (max / PATHFINDER_LEAST));
+			}
 			int[] limit = hitLimit(l, t, StyleCalc.RANGED);
-			double chance = t.everyAttackLands ? 1 : withDefenceless(t, HitChance.standard(roll, defenceRoll));
+			double chance = t.everyAttackLands || t.pathfinder ? 1 : withDefenceless(t, HitChance.standard(roll, defenceRoll));
 			if (t.demonbaneKills && demonbaneWeapon(l, StyleCalc.RANGED))
 			{
 				// a demonbane weapon's shot that lands kills it, no bolt's effect or second hit counted (the calculator's)
@@ -1672,7 +1690,7 @@ final class SetCalc
 	 */
 	private static double secondHit(Loadout l, long min, long max, Target t, Scale scale, int[] limit)
 	{
-		if (!l.karilsSet || max < min)
+		if (!l.karilsSet || MonsterRules.firstHitOnly(t.npcId) || max < min)
 		{
 			return 0;
 		}
@@ -1836,10 +1854,11 @@ final class SetCalc
 		double freeze = !freezes ? Double.NaN : HitChance.freeze(
 			ice ? roll * (100 + WeaponKinds.iceSpellAccuracy(l.weaponName)) / 100 : roll,
 			p.magicUnboosted > 0 ? p.magicUnboosted : p.magic, t.freezeThreshold);
-		if (t.alwaysMaxMagic || MonsterRules.takesMaxHit(t.npcId, StyleCalc.MAGIC, false))
+		if (t.alwaysMaxMagic || MonsterRules.takesMaxHit(t.npcId, StyleCalc.MAGIC, false) || MonsterRules.takesMaxSpell(t.npcId, element)
+			|| MonsterRules.takesMaxHitAtHighest(t.npcId, StyleCalc.MAGIC, highestBonus(l)))
 		{
 			// every cast that lands is at its highest hit: the second hit of the Twinflame staff included
-			long top = twinflame ? Math.max(1, max) + Math.max(1, max) * 4 / 10 : max;
+			long top = twinflame && !MonsterRules.firstHitOnly(t.npcId) ? Math.max(1, max) + Math.max(1, max) * 4 / 10 : max;
 			// every spell lands but Ice Barrage on the warband's berserker, which has to freeze him (OSRS Wiki, Fremennik
 			// warband berserker), and those on the titans' elementals
 			double lands = freezes && l.spell == ICE_BARRAGE ? freeze : !t.titanElemental ? 1

@@ -165,9 +165,6 @@ public class ArchiveReportTest
 		assertTrue(ArchiveNotices.ancientsOnJelly(true, false, -1, 37));
 		assertFalse(ArchiveNotices.ancientsOnJelly(true, false, -1, 41));
 		assertFalse("not on Dreadnoth", ArchiveNotices.ancientsOnJelly(false, true, 10092, 45));
-
-		// the Jellies have no numbers: the style notice cannot work them out, so the rule is written for them
-		assertTrue(new StyleData().unmodelled(ArchiveNotices.JELLY));
 	}
 
 	/**

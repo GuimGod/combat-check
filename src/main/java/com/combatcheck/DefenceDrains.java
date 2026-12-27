@@ -59,21 +59,36 @@ final class DefenceDrains
 	/** On Tekton, the ones that take something even when they fail: these rules are for a damage of 0 too. */
 	private static final Map<SpecialWeapon, Drain> DRAINS_ON_TEKTON = drainsOnTekton();
 
-	/** The forms a monster comes back to its full Defence in, each after the forms it does so from. */
+	/** The forms a monster comes back to its full levels in, each after the forms it does so from. */
 	private static final int[][][] RESETS =
 	{
 		// "Phantom Muspah/Strategies": the drains last "until the shielded phase"
 		{{12077, 12078, 12080, 12082}, {12079}},
 		// "Kephri": the final phase
 		{{11719, 11720}, {11721}},
-		// "Vet'ion", "Calvar'ion": the second form; the pages say nothing of the way back to the first
-		{{6611}, {6612}},
-		{{11993}, {11994}},
+		// "Vet'ion", "Calvar'ion": the second form, by way of one that cannot be attacked; the pages say nothing of the way
+		// back to the first
+		{{6611}, {6612, 12002}},
+		{{11993}, {11994, 11995}},
 		// "Sotetseg": each time the maze starts, in Entry, normal and Hard Mode
 		{{10865}, {10864}},
 		{{8388}, {8387}},
 		{{10868}, {10867}},
+		// "Vanguard": "they will restore all drained stats upon retreating into their shell"
+		{{7527, 7528, 7529}, {7525, 7526}},
 	};
+
+	/**
+	 * The forms a boss lies dead in and gets up from as the same NPC: the Mad Angel's and Duke Sucellus's, in the quest too,
+	 * the Nightmare's, Phosani's and Araxxor's. (The Kalphite Queen's second form is no death: she keeps what was drained.)
+	 */
+	private static final int[] DEAD = {16308, 16312, 12192, 12196, 378, 377, 13669};
+
+	/** He is out of sight while the players are at his judge, some 50 tiles away: "drained stats still remain". */
+	static final int YAMA = 14176;
+
+	/** They go out of sight alive and come back as the same NPC: Moia at a third of her health, the Giant Mole burrowing. */
+	private static final int[] AWAY_FOR_A_MOMENT = {16667, 5779};
 
 	/** The bosses that have their full Defence in each new phase, by phase. */
 	private static final int[][][] PHASES =
@@ -85,6 +100,8 @@ final class DefenceDrains
 	};
 
 	private final List<Special> specials = new ArrayList<>();
+	/** How many of them came before the levels were full again: only what they took of the magic defence is left. */
+	private int beforeFull;
 
 	/** A special attack that landed: its rule, its damage and its tick. */
 	private static final class Special
@@ -453,6 +470,21 @@ final class DefenceDrains
 		add(weapon, hit, tekton, lastTick());
 	}
 
+	/**
+	 * Its Defence level is full again on this tick, and nothing else is: "any drained Defence levels will be restored after a
+	 * screech, though defence bonuses will remain", nor "its magic level" ("Maggot King/Strategies").
+	 */
+	void defenceBack(int tick)
+	{
+		specials.add(new Special((target, hit) -> target.now.defence = target.full.defence, 0, tick));
+	}
+
+	/** The levels are full again after the ones added so far: their minute starts with the next one. */
+	void levelsBack()
+	{
+		beforeFull = specials.size();
+	}
+
 	boolean none()
 	{
 		return specials.isEmpty();
@@ -500,11 +532,11 @@ final class DefenceDrains
 	{
 		// No page says if a monster's minute starts with the drain or runs on its own: it is counted from the first
 		// special attack, and once for all the levels.
-		int first = none() ? 0 : specials.get(0).tick;
+		int first = specials.size() > beforeFull ? specials.get(beforeFull).tick : lastTick();
 		int back = 0;
 		for (Special special : specials)
 		{
-			int due = recovered(npcId, special.tick - first);
+			int due = recovered(npcId, Math.max(0, special.tick - first));
 			target.restore(due - back);
 			back = due;
 			special.drain.land(target, special.hit);
@@ -566,7 +598,13 @@ final class DefenceDrains
 		return isOneOf(npcId, 13011, 13012, 13013, 15628, 15629);
 	}
 
-	/** Whether the monster has its full Defence again as it goes from one form to the other. */
+	/** Whether the monster lies dead in this form: the next time it is up is another kill. */
+	static boolean dead(int npcId)
+	{
+		return isOneOf(npcId, DEAD);
+	}
+
+	/** Whether the monster has its full levels again as it goes from one form to the other. */
 	static boolean resets(int oldId, int newId)
 	{
 		for (int[][] change : RESETS)
@@ -620,12 +658,13 @@ final class DefenceDrains
 	}
 
 	/**
-	 * Whether its drains still count when the player comes back within {@link #KEPT_OUT_OF_SIGHT_TICKS}. "Corporeal
-	 * Beast/Strategies": until then it does not heal, and its levels come back at the same pace with the room empty.
+	 * Whether its drains still count when the player sees it again within {@link #KEPT_OUT_OF_SIGHT_TICKS}: the Corporeal
+	 * Beast's, whose levels come back at the same pace with the room empty, and those of the ones that go out of sight in the
+	 * middle of the fight.
 	 */
 	static boolean keptOutOfSight(int npcId)
 	{
-		return npcId == CORPOREAL_BEAST;
+		return npcId == CORPOREAL_BEAST || npcId == YAMA || isOneOf(npcId, AWAY_FOR_A_MOMENT);
 	}
 
 	static boolean tekton(int npcId)

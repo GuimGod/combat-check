@@ -347,7 +347,13 @@ public class SetCalcTest
 	 * <li>a silver weapon on a vampyre of tier 2: no page puts a limit on its hits, which the calculator holds at 10, and the
 	 * Emberlight is one (Silver weaponry), which does nothing in the calculator;</li>
 	 * <li>the Keris partisan of the sun by a quarter of the hitpoints of a monster of the Tombs of Amascut: the full
-	 * hitpoints are not rounded as the calculator rounds them, or not known ({@link ToaScalingTest}).</li>
+	 * hitpoints are not rounded as the calculator rounds them, or not known ({@link ToaScalingTest});</li>
+	 * <li>a weapon with more than one hit on the Judge of Yama: only the first one counts (Yama/Strategies);</li>
+	 * <li>magic on Ezekiel: "reduced by roughly 85%" (Ezekiel), so there is no figure;</li>
+	 * <li>a Nylocas of the waves off its colour's style (Theatre of Blood/Strategies) and Zalcano and her golem (Zalcano): not
+	 * hurt;</li>
+	 * <li>Kephri's eggs and swarms and Venenatis' spiderlings, and the Volatile Baboon by ranged: they always take the max hit
+	 * (the pages of each).</li>
 	 * </ul>
 	 * And so far, at most:
 	 * <ul>
@@ -379,6 +385,12 @@ public class SetCalcTest
 			|| k.target.waterFreezes && "water".equals(SetEffects.autocastElement(k.loadout.spell))
 			|| magic && java.util.Arrays.asList(16684, 8375, 10836, 10853).contains(k.npc)
 			|| silver && k.target.vampyre == 2
+			|| magic && MonsterRules.magicNotKnown(k.npc)
+			|| MonsterRules.firstHitOnly(k.npc) && weapon != null
+				&& (weapon.matches("(?i).*scythe of vitur.*|twinflame staff|dual macuahuitl.*") || WeaponKinds.twoHits(weapon))
+			|| k.got == 0 && k.target.name != null && k.target.name.matches("Nylocas (Ischyros|Toxobolos|Hagios)|.*Zalcano.*")
+			|| java.util.Arrays.asList(11723, 11728, 11729, 12000).contains(k.npc)
+			|| k.npc == 11716 && StyleCalc.RANGED.equals(SetCalc.combatClass(k.loadout))
 			|| "Keris partisan of the sun".equals(weapon) && k.target.toa && (!ToaScaling.hitpointsKnown(k.monster)
 				|| Math.abs(4 * k.target.hitpointsNow - k.target.hitpoints) < 0.04 * k.target.hitpoints))
 		{

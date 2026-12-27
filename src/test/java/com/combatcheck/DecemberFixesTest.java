@@ -571,14 +571,13 @@ public class DecemberFixesTest
 		assertEquals(1100, data.monster(16660).hitpoints);
 		assertEquals(1000, data.monster(16675).hitpoints);
 		assertEquals(1000, data.monster(16676).hitpoints);
-		// the raid's own adds have no row: only the bosses' figures there
-		for (int id : new int[]{16670, 16650, 16662, 16678, 16679, 16680, 16681})
+		// the raid's own adds that have no row
+		for (int id : new int[]{16650, 16681})
 		{
 			assertNull("" + id, data.monster(id));
 		}
 		assertEquals(300, data.monster(16913).hitpoints);
 		assertEquals("R\u00e6un", data.monster(16944).name);
 		assertTrue(data.monster(16975).slayer.contains("skeleton"));
-		assertNull("its ranged defence is not on the wiki", data.monster(16653));
 	}
 }

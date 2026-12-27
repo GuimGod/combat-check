@@ -5,6 +5,7 @@
 package com.combatcheck;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,12 +27,15 @@ final class DrainTracker
 
 	private static final class Record
 	{
+		/** Null where no special attack landed but the monster's Defence level came back ({@link #defenceBack}). */
 		final SpecialWeapon weapon;
 		final int hit;
 		final boolean tekton;
 		final int tick;
 		/** The player's index for an estimated one, {@link #EXACT} otherwise. */
 		final int estimatedBy;
+		/** The monster had its levels back after it ({@link #levelsBack}). */
+		boolean beforeLevelsBack;
 
 		Record(SpecialWeapon weapon, int hit, boolean tekton, int tick, int estimatedBy)
 		{
@@ -62,7 +66,15 @@ final class DrainTracker
 			drains = new DefenceDrains();
 			for (Record r : records)
 			{
+				if (r.weapon == null)
+				{
+					drains.defenceBack(r.tick);
+				}
 				drains.add(r.weapon, r.hit, r.tekton, r.tick);
+				if (r.beforeLevelsBack)
+				{
+					drains.levelsBack();
+				}
 			}
 		}
 
@@ -181,7 +193,8 @@ final class DrainTracker
 	int counted(int index, Object npc)
 	{
 		Entry e = byIndex.get(index);
-		return e == null || e.npc != npc ? 0 : (int) e.records.stream().filter(r -> r.weapon != SpecialWeapon.BULWARK).count();
+		return e == null || e.npc != npc ? 0
+			: (int) e.records.stream().filter(r -> r.weapon != null && r.weapon != SpecialWeapon.BULWARK).count();
 	}
 
 	/** The special attacks of one weapon counted on a monster: how many, and the hits of theirs that landed. */
@@ -262,6 +275,53 @@ final class DrainTracker
 		return e == null || e.npc != npc || e.drains.none() ? null : e.drains;
 	}
 
+	/**
+	 * The monster has its levels back: what lowered them is dropped. What the Eye of Ayak took from its magic defence is not:
+	 * "NPCs cannot restore it, and the reduction remains until the target is killed or despawns" (OSRS Wiki, Eye of Ayak).
+	 */
+	void levelsBack(int index, Object npc)
+	{
+		if (keep(index, npc, SpecialWeapon.EYE_OF_AYAK))
+		{
+			Entry e = byIndex.get(index);
+			e.records.forEach(r -> r.beforeLevelsBack = true);
+			e.rebuild();
+		}
+	}
+
+	/**
+	 * The monster has its Defence level back on game tick {@code tick}, and nothing else ({@link DefenceDrains#defenceBack}):
+	 * what lowered that alone is dropped.
+	 */
+	void defenceBack(int index, Object npc, int tick)
+	{
+		if (keep(index, npc, SpecialWeapon.EYE_OF_AYAK, SpecialWeapon.ACCURSED_SCEPTRE, SpecialWeapon.SEERCULL))
+		{
+			Entry e = byIndex.get(index);
+			insert(e, new Record(null, 0, false, tick, EXACT));
+			e.rebuild();
+		}
+	}
+
+	/** Drops all but what these weapons did. True when something is left. */
+	private boolean keep(int index, Object npc, SpecialWeapon... weapons)
+	{
+		Entry e = byIndex.get(index);
+		if (e == null || e.npc != npc)
+		{
+			return false;
+		}
+		e.records.removeIf(r -> !Arrays.asList(weapons).contains(r.weapon));
+		if (e.records.isEmpty())
+		{
+			byIndex.remove(index);
+			return false;
+		}
+		e.rebuild();
+		e.landed();
+		return true;
+	}
+
 	/** Drops what was counted on this monster: it died, went away or changed into another. */
 	void forget(int index, Object npc)
 	{
@@ -285,6 +345,12 @@ final class DrainTracker
 			byIndex.remove(index);
 			parked.put(index, new Parked(e, npcId, tick));
 		}
+	}
+
+	/** Drops what was kept of the monster that went out of the scene at this index: its fight is over. */
+	void dropParked(int index)
+	{
+		parked.remove(index);
 	}
 
 	/** True when the drains of a monster gone from this index no more than {@code withinTicks} ago are kept for its return. */

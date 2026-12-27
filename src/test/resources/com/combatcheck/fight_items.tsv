@@ -1,0 +1,49 @@
+# id	name	slot	two-handed	speed	attack: stab	slash	crush	magic	ranged	strength	ranged strength	magic damage %	defence: stab	slash	crush	magic	ranged (OSRS Wiki)
+26382	Torva full helm	0	0	0	0	0	0	-5	-5	8	0	0.0	59	60	62	-2	57
+26384	Torva platebody	4	0	0	0	0	0	-18	-14	6	0	0.0	117	111	117	-11	142
+26386	Torva platelegs	7	0	0	0	0	0	-24	-11	4	0	0.0	87	78	79	-9	102
+29801	Amulet of rancour	2	0	0	25	25	25	-6	-8	12	0	0.0	0	0	0	0	0
+22981	Ferocious gloves	9	0	0	16	16	16	-16	-16	14	0	0.0	0	0	0	0	0
+13239	Primordial boots	10	0	0	2	2	2	-4	-1	5	0	0.0	22	22	22	0	0
+21295	Infernal cape	1	0	0	4	4	4	1	1	8	0	0.0	12	12	12	12	12
+28307	Ultor ring	12	0	0	0	0	0	0	0	12	0	0.0	0	0	0	0	0
+27235	Masori mask (f)	0	0	0	0	0	0	-1	12	0	2	0.0	8	10	12	12	9
+27238	Masori body (f)	4	0	0	0	0	0	-4	43	0	4	0.0	59	52	64	74	60
+27241	Masori chaps (f)	7	0	0	0	0	0	-2	27	0	2	0.0	35	30	39	46	37
+19547	Necklace of anguish	2	0	0	0	0	0	0	15	0	5	0.0	0	0	0	0	0
+26235	Zaryte vambraces	9	0	0	-8	-8	-8	0	18	0	2	0.0	8	8	8	5	8
+13237	Pegasian boots	10	0	0	0	0	0	-12	12	0	1	0.0	5	5	5	5	5
+22109	Ava's assembler	1	0	0	0	0	0	0	8	0	2	0.0	1	1	1	8	2
+28310	Venator ring	12	0	0	0	0	0	0	10	0	2	0.0	0	0	0	0	0
+21018	Ancestral hat	0	0	0	0	0	0	8	-2	0	0	3.0	12	11	13	5	0
+21021	Ancestral robe top	4	0	0	0	0	0	35	-8	0	0	3.0	42	31	51	28	0
+21024	Ancestral robe bottom	7	0	0	0	0	0	26	-7	0	0	3.0	27	24	30	20	0
+12002	Occult necklace	2	0	0	0	0	0	12	0	0	0	5.0	0	0	0	0	0
+19544	Tormented bracelet	9	0	0	0	0	0	10	0	0	0	5.0	0	0	0	0	0
+13235	Eternal boots	10	0	0	0	0	0	8	0	0	0	1.0	5	5	5	8	5
+21795	Imbued Zamorak cape	1	0	0	0	0	0	15	0	0	0	2.0	3	3	3	15	0
+28313	Magus ring	12	0	0	0	0	0	15	0	0	0	2.0	0	0	0	0	0
+22325	Scythe of Vitur	3	1	5	70	125	30	-6	0	75	0	0.0	-2	8	10	0	0
+20997	Twisted bow	3	1	6	0	0	0	0	70	0	20	0.0	0	0	0	0	0
+11227	Dragon arrow	13	0	0	0	0	0	0	0	0	60	0.0	0	0	0	0	0
+27275	Tumeken's shadow	3	1	5	0	0	0	35	0	0	0	0.0	0	0	0	20	0
+22323	Sanguinesti staff	3	0	4	0	0	0	25	-4	0	0	0.0	2	3	1	15	0
+29589	Emberlight	3	0	4	63	70	0	0	0	13	0	0.0	0	3	2	5	0
+28997	Dual macuahuitl	3	1	4	115	-4	121	-4	0	81	0	0.0	0	0	0	0	0
+4747	Torag's hammers	3	1	5	-4	-4	85	-4	0	72	0	0.0	0	0	0	0	0
+11235	Dark bow	3	1	9	0	0	0	0	95	0	0	0.0	0	0	0	0	0
+28922	Tonalztics of Ralos	3	0	7	0	0	0	0	115	0	55	0.0	0	0	0	0	0
+30634	Twinflame staff	3	0	6	7	-1	28	12	0	22	0	0.0	2	3	1	12	0
+4734	Karil's crossbow	3	1	4	0	0	0	0	84	0	0	0.0	0	0	0	0	0
+4740	Bolt rack	13	0	0	0	0	0	0	0	0	55	0.0	0	0	0	0	0
+11804	Bandos godsword	3	1	6	0	132	80	0	0	132	0	0.0	0	0	0	0	0
+21003	Elder maul	3	1	6	0	0	135	0	0	147	0	0.0	0	0	0	0	0
+31113	Eye of Ayak	3	0	3	0	0	0	30	0	0	0	0.0	1	5	5	10	0
+27665	Accursed sceptre	3	0	4	0	0	0	22	0	0	0	0.0	0	0	0	20	0
+24423	Harmonised Nightmare staff	3	0	5	0	0	0	16	0	0	0	15.0	0	0	0	14	0
+4151	Abyssal whip	3	0	4	0	82	0	0	0	82	0	0.0	0	0	0	0	0
+12899	Trident of the Swamp	3	0	4	0	0	0	25	0	0	0	0.0	2	3	1	15	0
+29796	Noxious halberd	3	1	5	80	132	0	0	0	142	0	0.0	0	0	0	0	0
+34715	Obligator	3	1	5	22	-8	120	0	0	40	0	0.0	0	16	0	3	8
+22322	Avernic defender	5	0	0	30	29	28	-5	-4	8	0	0.0	30	29	28	-5	-4
+13576	Dragon warhammer	3	0	6	-4	-4	95	-4	0	85	0	0.0	0	0	0	0	0

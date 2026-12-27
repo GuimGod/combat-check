@@ -355,8 +355,8 @@ final class StyleData
 	 */
 	private final Map<Integer, Monster> awakened = new HashMap<>();
 	/**
-	 * The NPC ids the table lists with no numbers at all (a monster seen but never examined: the Jellies of Dreadnoth the
-	 * Jellied): no row is given for them, by the id or by the name, so the plugin is quiet on them.
+	 * The NPC ids the table lists with no numbers at all (a monster seen but never
+	 * examined): no row is given for them, by the id or by the name, so the plugin is quiet on them.
 	 */
 	private final Set<Integer> unmodelled = new HashSet<>();
 	/** The first monster of each name, in lower case: for the ids of the same monster that the table does not list. */

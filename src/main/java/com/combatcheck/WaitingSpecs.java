@@ -84,6 +84,12 @@ final class WaitingSpecs
 		return out;
 	}
 
+	/** None waits for this index any more. */
+	void drop(int npcIndex)
+	{
+		waiting.removeIf(s -> s.npcIndex == npcIndex);
+	}
+
 	/** Drops the messages that waited too long on tick {@code now}. */
 	void expire(int now)
 	{
