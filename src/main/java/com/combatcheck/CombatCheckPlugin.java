@@ -3303,7 +3303,8 @@ public class CombatCheckPlugin extends Plugin
 		if (targetNpc != null && tableMonster(targetNpc) == monster)
 		{
 			phases.apply(targetNpc, monster, t, passing);
-			if (flickering.contains(targetNpc))
+			// (nor does the colour of the Nylocas under attack count for the pieces of a switch: the next one has another)
+			if (flickering.contains(targetNpc) || !passing && MonsterRules.waveNylocas(monster.id))
 			{
 				t.immune = "";
 			}

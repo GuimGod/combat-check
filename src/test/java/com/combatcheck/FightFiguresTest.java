@@ -361,6 +361,42 @@ public class FightFiguresTest
 		is(8347, 0, 0, 8.9170);
 	}
 
+	/** The versions before the rule read the same table: with these letters in it they would point at another weapon. */
+	@Test
+	public void theColoursAreNotInTheTable() throws java.io.IOException
+	{
+		int waves = 0;
+		for (String line : StyleData.resource("monsters.tsv").split("\n"))
+		{
+			String[] c = line.split("\t", -1);
+			if (!c[0].startsWith("#") && c.length > 14 && MonsterRules.waveNylocas(Integer.parseInt(c[0])))
+			{
+				waves++;
+				assertEquals(c[0], "", c[14]);
+			}
+		}
+		assertEquals(36, waves);
+	}
+
+	/** A piece left behind in a switch is shown at once, with the Nylocas of the other colour still the one attacked. */
+	@Test
+	public void aPieceLeftBehindInTheNylocasRoom()
+	{
+		for (int before : new int[]{8345, 8347, 10794})
+		{
+			FakeGame room = new FakeGame();
+			room.tob(5);
+			room.melee("Scythe of vitur");
+			room.inventory = new int[]{FakeGame.id("Masori body (f)"), FakeGame.id("Twisted bow")};
+			room.attack(room.spawn(before));
+			room.ticks(12);
+			room.ranged("Twisted bow", "Dragon arrow").wear("Torva platebody");
+			room.inventory = new int[]{FakeGame.id("Masori body (f)"), FakeGame.id("Scythe of vitur")};
+			room.ticks(2);
+			assertTrue("" + before, room.plugin.missing().contains(FakeGame.id("Masori body (f)")));
+		}
+	}
+
 	/** No notice tells the style of a Nylocas's colour: a weapon of another style in the inventory is not pointed at. */
 	@Test
 	public void noOtherStyleIsPointedAtOnANylocas()
@@ -442,9 +478,6 @@ public class FightFiguresTest
 		is(16666, 9.8177, 7.0354, 7.9755); // a Jelly
 		is(16662, 11.7819, 6.5252, 8.8138); // an Inert Guardian, whose flat armour is under 0
 		is(16678, 53 / FOUR_TICKS, 79 / FIVE_TICKS, 44 / FOUR_TICKS); // a Void Rift
-		// an Undead binder: "a minimum hit equal to the player's maximum hit minus 3", and how much ranged and magic deal is
-		// not published
-		is(16670, 51.5 / FOUR_TICKS, Double.NaN, Double.NaN);
 		// an Animated Sword is in the air, its ranged defence is not published, and wind spells always deal their max
 		is(16653, 0, Double.NaN, 6.9128);
 		assertEquals(64 / FOUR_TICKS, cast(WIND_SURGE, 16653), 0.001);

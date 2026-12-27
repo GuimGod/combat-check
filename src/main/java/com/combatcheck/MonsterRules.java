@@ -88,7 +88,9 @@ final class MonsterRules
 	/**
 	 * What does not hurt a monster, in the letters of the table, where a monster that flies has the one for melee without a
 	 * polearm whatever its form. With their health low Vespula and the Vespine soldiers drop to the ground: melee reaches
-	 * them there, and a soldier is immune to ranged (OSRS Wiki, Vespine soldier and Chambers of Xeric/Strategies).
+	 * them there, and a soldier is immune to ranged (OSRS Wiki, Vespine soldier and Chambers of Xeric/Strategies). The
+	 * Nylocas of the waves take only the style of their colour (Theatre of Blood/Strategies): it is told here and not in the
+	 * table, because the versions of the plugin before this rule read the same table and would point at another weapon.
 	 */
 	static String immunity(int npcId, String letters)
 	{
@@ -96,7 +98,19 @@ final class MonsterRules
 		{
 			return letters.replace("f", "");
 		}
+		if (waveNylocas(npcId))
+		{
+			// their ids go by threes: Ischyros (melee), Toxobolos (ranged), Hagios (magic)
+			int colour = (npcId - (npcId < 10000 ? 8342 : npcId < 10790 ? 10774 : 10791)) % 3;
+			return colour == 0 ? "rg" : colour == 1 ? "Mg" : "Mr";
+		}
 		return npcId == VESPINE_SOLDIER_ON_THE_GROUND ? letters.replace("f", "r") : letters;
+	}
+
+	/** The Nylocas of the Theatre of Blood's waves, small and big, that wait or attack: normal, Entry and Hard Mode. */
+	static boolean waveNylocas(int npcId)
+	{
+		return npcId >= 8342 && npcId <= 8353 || npcId >= 10774 && npcId <= 10785 || npcId >= 10791 && npcId <= 10802;
 	}
 
 	/**

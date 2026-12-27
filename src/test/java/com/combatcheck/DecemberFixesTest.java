@@ -572,7 +572,7 @@ public class DecemberFixesTest
 		assertEquals(1000, data.monster(16675).hitpoints);
 		assertEquals(1000, data.monster(16676).hitpoints);
 		// the raid's own adds that have no row
-		for (int id : new int[]{16650, 16681})
+		for (int id : new int[]{16670, 16650, 16681})
 		{
 			assertNull("" + id, data.monster(id));
 		}
